@@ -334,8 +334,7 @@ app.component('opportunity-registrations-table', {
             return null;
         },
         hasEvaluationMethodTechnical (){
-            const type = this.phase.evaluationMethodConfiguration?.type?.id;
-            const phases = $MAPAS.opportunityPhases;
+            const phases = $MAPAS.opportunityPhases || [];
             let result = false;
 
             for (const phase of phases){
@@ -343,7 +342,11 @@ app.component('opportunity-registrations-table', {
                     break;
                 }
 
-                const phaseType = phase.evaluationMethodConfiguration ? phase.evaluationMethodConfiguration.type?.id : phase.type.id;
+                // Fases de recurso/publicação podem ter type null e sem EMC —
+                // o fallback phase.type.id derrubava a lista inteira (TypeError).
+                const phaseType = phase.evaluationMethodConfiguration?.type?.id
+                    ?? phase.type?.id
+                    ?? phase.type;
 
                 if(phaseType == "technical"){
                     result = true;

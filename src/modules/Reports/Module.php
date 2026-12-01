@@ -263,12 +263,21 @@ class Module extends \MapasCulturais\Module
             return false;
         }
 
-        $merge = array_merge($date['sent'], $date['create_timestamp']);
+        $merge = array_values(array_filter(
+            array_merge($date['sent'], $date['create_timestamp']),
+            static fn ($date) => is_string($date) && $date !== ''
+        ));
 
-        $end = (new DateTime(max(array_column($merge,null))))->modify('+1 day');
+        // Empty/null dates (e.g. to_char(NULL)) must not reach DateTime — PHP 8.1+
+        // deprecates DateTime(null) and the HTML warning breaks the JSON response.
+        if (!$merge) {
+            return false;
+        }
+
+        $end = (new DateTime(max($merge)))->modify('+1 day');
 
         $period = new DatePeriod(
-            new DateTime(min(array_column($merge,null))),
+            new DateTime(min($merge)),
             new DateInterval('P1D'),
             $end
        );

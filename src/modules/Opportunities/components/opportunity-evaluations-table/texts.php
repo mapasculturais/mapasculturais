@@ -18,6 +18,8 @@ return [
     'Avaliação pendente' => i::__('Avaliação pendente'),
     'Dispensada por selos' => i::__('Dispensada por selos'),
     'isento' => i::__('Isento'),
+    'Isentos' => i::__('Isentos'),
+    'Não isentos' => i::__('Não isentos'),
     'isentoEm' => i::__('Isento em'),
     'as' => i::__('às'),
     'semAgenteTooltip' => i::__('Não foi possível identificar o agente proponente para verificar os selos.'),
