@@ -5,6 +5,10 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [UNRELEASED]
+### Correções
+- Corrige o erro 500 ao abrir a avaliação ou a ficha de uma inscrição cujo recurso foi devolvido a rascunho e enviado de novo: o reenvio fazia a inscrição de recurso apontar para ela mesma como próxima fase (`nextPhaseRegistrationId`), e a verificação de quem pode ver a inscrição e o recálculo das permissões seguiam essa sequência sem fim até estourar a pilha. O reenvio passa a deixar o recurso sem próxima fase, desfazendo também o vínculo com a inscrição removida, e a verificação de permissão e o recálculo passam a ignorar a inscrição que aponta para si mesma, de modo que dados já afetados deixam de derrubar a página
+
 ## [7.8.25] - 2026-11-27
 ### Melhorias
 - A fase de recurso passa a ter o status "Deferido parcialmente", com o mesmo comportamento do Deferido: a inscrição avança para a fase seguinte e aparece como selecionada na publicação final. O status vem desabilitado e é ativado pelo gestor na configuração de status do recurso; aparece no filtro, na aplicação de resultados em lote, nas planilhas e nas notificações ao proponente
