@@ -134,8 +134,12 @@ app.component('registration-status', {
                 EXCLUSIVAMENTE o resultado preliminar publicado (publishState,
                 multi-fonte do #66). O status da inscrição deixa de ser
                 condição — a JANELA da fase de recurso continua valendo acima.
+
+                Upstream: deferido parcialmente (9) avança como deferido e
+                não abre novo recurso.
             */
-            return this.publishState.preliminary;
+            return this.publishState.preliminary
+                && this.registration.status !== 9;
         },
 
         opportunity () {
