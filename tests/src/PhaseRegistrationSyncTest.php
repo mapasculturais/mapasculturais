@@ -737,6 +737,17 @@ class PhaseRegistrationSyncTest extends TestCase
     }
 
     /**
+     * Garante que os usuários extras do cache de permissão sejam calculados, sem recursão, quando a inscrição aponta para si mesma.
+     */
+    public function testExtraPermissionCacheUsersToleratesRegistrationPointingToItself(): void
+    {
+        $context = $this->buildSyncedContextWithAppealDraft('333');
+        $this->setNextPhasePointer($context->appeal, $context->appeal->id);
+
+        $this->assertIsArray($context->appeal->refreshed()->getExtraPermissionCacheUsers());
+    }
+
+    /**
      * Garante alinhamento dos ponteiros em sync entre fases comuns de coleta de dados (sem recurso).
      */
     function testDataCollectionPhaseRegistrationPointersAlignedAfterSync(): void
