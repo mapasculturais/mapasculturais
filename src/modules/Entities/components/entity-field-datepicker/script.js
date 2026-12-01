@@ -92,7 +92,7 @@ app.component('entity-field-datepicker', {
             isDateInputFocused: false,
             isTimeInputFocused: false,
             locale: $MAPAS.config.locale,
-            dayNames: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'],
+            dayNames: this.getDayNames($MAPAS.config.locale),
             dateTextInputOptions: { 'format': 'dd/MM/yyyy' },
             timeTextInputOptions: { 'format': 'HH:mm' },
         };
@@ -116,6 +116,20 @@ app.component('entity-field-datepicker', {
     },
 
     methods: {
+        // Abreviações dos dias da semana (começando no domingo, weekStart = 0) no idioma da instalação
+        getDayNames(locale) {
+            try {
+                const formatter = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+                // 07/01/2024 foi um domingo
+                return [0, 1, 2, 3, 4, 5, 6].map((i) => {
+                    const name = formatter.format(new Date(2024, 0, 7 + i)).replace('.', '');
+                    return name.charAt(0).toUpperCase() + name.slice(1);
+                });
+            } catch (e) {
+                return ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'];
+            }
+        },
+
         is(val) {
             return val === this.fieldType;
         },
