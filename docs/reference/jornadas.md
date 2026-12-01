@@ -93,6 +93,23 @@
 2. **Filtra** — palavra-chave, taxonomias e, desde a R05 (RF-B7 do [prd.md](prd.md)), **Estado e Município** com comportamento unificado nas cinco buscas — em eventos, pelo endereço do espaço. Vale para a lista sempre, e para o mapa onde ele existe (agentes, espaços, eventos).
 3. **Recorte da instalação** — com `SEARCH_FILTER_STATES` configurada, os resultados já vêm restritos à região e o seletor de estados lista apenas os estados configurados; com `SEARCH_FILTER_CITIES` adicional, o filtro de município também deixa de aparecer (matriz no RF-B7).
 
+## J10 — Termo de execução assinado (gestor e proponente selecionado) — R08
+
+> Jornada **especificada na R08** (épico #149; briefing em `docs/rounds/R08-2026-12-termo-execucao/briefing.md`) — torna-se as-built na entrega. Âncoras de código: a preencher no Stage 2.
+
+**Gestor:**
+1. **Configura a exigência** — na área de publicação de resultados da fase final (edição da fase, tema BaseV2), ativa "Exigir termo de execução assinado"; ao ativar, preenche a **janela de envio** (abertura/fechamento, obrigatórios), anexa opcionalmente o **documento-modelo** e decide o **bloqueio de progressão** (impedir inscrição sem termo de seguir para execução/prestação final). Desmarcar a exigência pede confirmação e limpa a configuração.
+2. **Acompanha pela lista de inscritos da fase** — coluna de status do termo por inscrição selecionada: **Rascunho** (não enviado, dentro do prazo) · **Pendente** (enviado) · **Perdeu prazo** (não enviado após o fechamento vigente).
+3. **Prorroga individualmente** — altera o prazo de uma inscrição (prevalece sobre o global da fase); o proponente é notificado.
+4. **Dispensa manualmente** — libera uma inscrição do bloqueio sem o envio do termo.
+5. **Baixa os termos** — download individual pela própria lista.
+
+**Proponente selecionado:**
+1. **É avisado** — notificação interna + e-mail na abertura do prazo (e lembrete perto do vencimento).
+2. **Abre o acompanhamento da inscrição** — com a exigência ativa e a inscrição selecionada, vê o **modelo** (se anexado), o **prazo vigente** (individual se houver, senão o global) e o **status do envio**.
+3. **Anexa o termo assinado** — um único arquivo; envio **recusado fora do prazo vigente**.
+4. **Efeito no fluxo** — com o bloqueio ligado, o envio libera a inscrição **automaticamente** para a fase de execução/prestação final; sem envio (e sem dispensa), a inscrição não participa dessas fases.
+
 ---
 
 ---
