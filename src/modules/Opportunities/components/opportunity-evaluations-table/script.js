@@ -230,6 +230,13 @@ app.component('opportunity-evaluations-table', {
             // Campos de isenção por selos (spec §4.3). Atribuídos explicitamente
             // para garantir disponibilidade independentemente de serem colunas
             // ou campos derivados no Registration.
+
+            // F4 (#20): `evaluation` é atribuído CRU (sem Entity.populate) —
+            // por isso as colunas computadas por slot (originalScore/
+            // correctedScore/scoreDifference, hook ApiQuery do módulo
+            // OpportunityAppealPhase) sobrevivem aqui sem cópia manual. Se
+            // este processor algum dia popular o evaluation via SDK, copiar
+            // as chaves como o rawProcessor da opportunity-registrations-table.
             reg.sealExemptionStatus = rawData.registration?.sealExemptionStatus ?? null;
             reg.sealExemptionTimestamp = rawData.registration?.sealExemptionTimestamp ?? null;
 
@@ -332,6 +339,23 @@ app.component('opportunity-evaluations-table', {
         dateFormat(date) {
             let mcdate = new McDate (date);
             return mcdate.date('2-digit year');
+        },
+
+        // F4 (#20): colunas de nota — null vira "-", números sem zeros à direita.
+        // R06 (#131) — CA-18: métodos não-técnicos retornam strings de exibição
+        // (rótulos do resultado no vocabulário do método) — passam direto.
+        formatScoreColumn(value) {
+            if (value === null || value === undefined || value === '') {
+                return '-';
+            }
+
+            if (typeof value === 'string' && value.trim() !== '' && !Number.isFinite(Number(value))) {
+                return value;
+            }
+
+            const number = Number(value);
+
+            return Number.isFinite(number) ? String(parseFloat(number.toFixed(2))) : '-';
         },
 
         onChange(event, onInput, entities) {

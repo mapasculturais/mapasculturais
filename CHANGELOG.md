@@ -30,13 +30,20 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Doctrine atualizado para versão 2.20.x
 
 ## [Unreleased]
+### Melhorias
+- Mostra um aviso na ficha de inscrição quando o agente principal está na lixeira, para quem consegue acessar a tela de acompanhamento
+- Permite ao Super Administrador da Rede (`saasSuperAdmin`) trocar o agente vinculado à inscrição pela barra de ações da ficha, atualizando também o snapshot dos dados do proponente (`agents_data`) em todas as fases com o mesmo número
+- Na correção de notas após recurso deferido, o gestor escolhe quais campos do formulário o corretor pode ver (seletor no padrão “Abrir lista de campos”); o corretor vê os valores liberados com links de anexo, registra parecer da correção no método técnico, e a lista de inscritos deixa de mostrar a coluna interna de snapshot preliminar (que duplicava a média original)
+
 ### Novas Funcionalidades
+- **Aplicação de resultados em massa na habilitação documental**: a lista de inscrições de fases com o método de avaliação de habilitação documental passa a ter o botão "Aplicar resultados das avaliações" (que já existia nos demais métodos), com modal nas abas "Por resultado" (Habilitado, Inabilitado e Não avaliada, com contagem de inscrições) e "Por inscrição" (lista de números de inscrição); os status de destino seguem a Configuração de status da fase, com os rótulos personalizados — exceto Rascunho, que não é oferecido
 - Substitui o iframe legado (AngularJS) da aba Relatórios da gestão de oportunidade por componentes Vue nativos, incluindo os gráficos estáticos e o construtor de gráficos personalizados (criar, editar, pré-visualizar e excluir)
 - Adiciona filtro por tipo de proponente e por faixa/linha aos relatórios da oportunidade, disponíveis como campos selecionáveis no construtor de gráficos e na exportação em CSV
 - Na comissão de avaliação, o gestor pode selecionar no modal uma ou mais avaliações enviadas para reabrir, ou reabrir todas as enviadas de uma pessoa avaliadora. Na seleção, apenas as escolhidas passam para concluídas.
 - Adiciona configuração na oportunidade para ocultar todas as datas das fases na página pública, na linha do tempo de acompanhamento da inscrição e nos avisos de prazo da ficha, mantendo as datas operacionais ativas para validações e gestão interna.
 - **Avaliação automática por selos**: o gestor pode indicar, em uma fase de avaliação, quais selos validam o proponente. Se a pessoa já tiver esses selos válidos no perfil, a inscrição é **dispensada automaticamente** daquela fase (marcada como “Dispensada por selos”) e segue para a próxima etapa, sem precisar de avaliador
 - **Novos anexos no cadastro do agente** (também usáveis como campos `@` no formulário de inscrição): CPF, CNPJ, CNH, RG, passaporte, comprovante de residência, vínculo territorial, currículo, portfólio, certidões fiscal, trabalhista e de prestação de contas, além de comprovantes de raça/cor, pessoa com deficiência e comunidades tradicionais. Os arquivos ficam no perfil e acompanham a inscrição automaticamente
+- **Filtros territoriais unificados nas buscas**: as cinco buscas públicas (agente, espaço, evento, projeto e oportunidade) passam a ter filtro de Estado e Município unificado. A variável de ambiente `EVENTS_FILTER_STATES_AND_CITIES` deixa de ter efeito e as novas `SEARCH_FILTER_STATES`/`SEARCH_FILTER_CITIES` permitem recortar resultados por território (com estados configurados, o seletor lista apenas esses estados); a API pública permanece sem restrição (detalhes no [UPGRADING.md](UPGRADING.md))
 - **Documentação navegável da API pública** em `/api/documentation`: página com os endpoints de leitura das entidades (Agentes, Eventos, Espaços, Projetos, Oportunidades), filtros, formatos e schemas de resposta, com opção de testar cada consulta no próprio navegador
 
 ### Correções

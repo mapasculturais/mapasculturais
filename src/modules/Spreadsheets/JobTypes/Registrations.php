@@ -7,6 +7,7 @@ use MapasCulturais\Entities\Job;
 use MapasCulturais\Entities\Registration;
 use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\i;
+use OpportunityAppealPhase\AppealReview\ResultFormatter;
 use \Spreadsheets\FieldParser;
 use Spreadsheets\SpreadsheetJob;
 
@@ -335,6 +336,33 @@ class Registrations extends SpreadsheetJob
 
              if($property == 'editableFields') {
                 unset($header[$property]);
+                continue;
+            }
+
+            // F4 (#20) — CA-11 / R06 (#131) — CA-18: colunas computadas de
+            // resultado por inscrição (módulo OpportunityAppealPhase); rótulo
+            // por método da fonte única (ResultFormatter — técnico mantém o
+            // trio de médias; demais métodos: resultado original/corrigido e
+            // SEM coluna de diferença, que não é registrada nem exportada).
+            $score_labels = ResultFormatter::headerLabels(
+                ResultFormatter::methodForOpportunity($job->owner),
+                'export'
+            );
+
+            if($property == 'averageOriginalScore') {
+                $header[$property] = $score_labels['original'];
+                continue;
+            }
+
+            if($property == 'averageCorrectedScore') {
+                $header[$property] = $score_labels['corrected'];
+                continue;
+            }
+
+            if($property == 'scoreDifference') {
+                if ($score_labels['difference'] !== null) {
+                    $header[$property] = $score_labels['difference'];
+                }
                 continue;
             }
 

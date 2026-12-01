@@ -6,6 +6,7 @@
 
 use MapasCulturais\i;
 use MapasCulturais\Entities\Registration;
+use OpportunityAppealPhase\AppealReview\ResultFormatter;
 use SealExemption\SealExemptionService;
 
 $committee = [];
@@ -173,17 +174,36 @@ if ($has_seal_exemption_config) {
 }
 
 
+// R06 (#131) — CA-18: rótulos das colunas de correção por slot conforme o
+// método da fase que origina os slots (na fase de recurso, o da fase
+// PRINCIPAL — ResultFormatter, fonte única com as exportações).
+$score_method = ResultFormatter::methodForOpportunity($opportunity);
+$score_labels = ResultFormatter::headerLabels($score_method, 'slot');
+
+$score_slot_headers = [
+    [ 'text' => $score_labels['original'], 'value' => 'evaluation?.originalScore', 'slug' => 'originalScore'],
+    [ 'text' => $score_labels['corrected'], 'value' => 'evaluation?.correctedScore', 'slug' => 'correctedScore'],
+];
+
+// CA-18: "Diferença" somente no método técnico.
+if ($score_labels['difference'] !== null) {
+    $score_slot_headers[] = [ 'text' => $score_labels['difference'], 'value' => 'evaluation?.scoreDifference', 'slug' => 'scoreDifference'];
+}
+
 $headers = [
-    [ 'text' => i::__('inscrição'), 'value' => 'number', 'slug' => 'number', 'exportField' => 'number', 'sticky' => true, 'width' => '160px' ],
-    [ 'text' => i::__('Nº avaliador'), 'value' => 'valuer?.committeeSequentialNumber', 'slug' => 'committeeSequentialNumber', 'exportField' => 'committeeSequentialNumber', 'visible' => true, 'width' => '100px' ],
-    [ 'text' => i::__('ID usuário avaliador'), 'value' => 'valuer?.user', 'slug' => 'valuerUserId', 'exportField' => 'valuerUserId', 'visible' => true, 'width' => '120px' ],
-    [ 'text' => i::__('ID agente avaliador'), 'value' => 'valuer?.id', 'slug' => 'valuerAgentId', 'exportField' => 'valuerAgentId', 'visible' => true, 'width' => '120px' ],
-    [ 'text' => i::__('avaliador'), 'value' =>  'valuer?.name', 'slug' => 'evaluator', 'exportField' => 'user', 'visible' => true],
-    [ 'text' => i::__('Resultado do avaliador'), 'value' => 'evaluation?.resultString', 'slug' => 'result', 'exportField' => 'result'],
-    [ 'text' => i::__('Tipo de proponente'), 'value' => 'proponentType', 'slug' => 'proponentType'],
-    [ 'text' => i::__('Categoria'), 'value' => 'category', 'slug' => 'category'],
-    [ 'text' => i::__('Faixa'), 'value' => 'range', 'slug' => 'range'],
-    [ 'text' => i::__('Ações'), 'value' => '', 'slug' => 'delete', 'exportField' => null, 'visible' => true, 'width' => '100px'],
+    [ 'text' => i::__('inscrição', 'opportunity-evaluations-table'), 'value' => 'number', 'slug' => 'number', 'exportField' => 'number', 'sticky' => true, 'width' => '160px' ],
+    [ 'text' => i::__('Nº avaliador', 'opportunity-evaluations-table'), 'value' => 'valuer?.committeeSequentialNumber', 'slug' => 'committeeSequentialNumber', 'exportField' => 'committeeSequentialNumber', 'visible' => true, 'width' => '100px' ],
+    [ 'text' => i::__('ID usuário avaliador', 'opportunity-evaluations-table'), 'value' => 'valuer?.user', 'slug' => 'valuerUserId', 'exportField' => 'valuerUserId', 'visible' => true, 'width' => '120px' ],
+    [ 'text' => i::__('ID agente avaliador', 'opportunity-evaluations-table'), 'value' => 'valuer?.id', 'slug' => 'valuerAgentId', 'exportField' => 'valuerAgentId', 'visible' => true, 'width' => '120px' ],
+    [ 'text' => i::__('avaliador', 'opportunity-evaluations-table'), 'value' =>  'valuer?.name', 'slug' => 'evaluator', 'exportField' => 'user', 'visible' => true],
+    [ 'text' => i::__('Resultado do avaliador', 'opportunity-evaluations-table'), 'value' => 'evaluation?.resultString', 'slug' => 'result', 'exportField' => 'result'],
+    // F4 (#20) — CA-11: nota original/corrigida/diferença por slot, computadas
+    // pelo módulo OpportunityAppealPhase no findEvaluations (via hook ApiQuery).
+    ...$score_slot_headers,
+    [ 'text' => i::__('Tipo de proponente', 'opportunity-evaluations-table'), 'value' => 'proponentType', 'slug' => 'proponentType'],
+    [ 'text' => i::__('Categoria', 'opportunity-evaluations-table'), 'value' => 'category', 'slug' => 'category'],
+    [ 'text' => i::__('Faixa', 'opportunity-evaluations-table'), 'value' => 'range', 'slug' => 'range'],
+    [ 'text' => i::__('Ações', 'opportunity-evaluations-table'), 'value' => '', 'slug' => 'delete', 'exportField' => null, 'visible' => true, 'width' => '100px'],
 ];
 
 if ($has_seal_exemption_config) {
@@ -208,4 +228,8 @@ $this->jsObject['config']['opportunityEvaluationsTable'] = [
     'defaultSelect' => $default_select,
     'headers' => $headers,
     'hasSealExemptionConfig' => $has_seal_exemption_config,
+    // R06 (#131) — CA-18: método das colunas de correção e presença da
+    // coluna "Diferença" (somente técnico) — consumido pelo template.
+    'appealScoreMethod' => $score_method,
+    'appealScoreShowDifference' => ResultFormatter::showDifference($score_method),
 ];

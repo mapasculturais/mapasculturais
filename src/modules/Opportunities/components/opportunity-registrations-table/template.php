@@ -42,7 +42,7 @@ $entity = $this->controller->requestedEntity;
             <?php $this->applyTemplateHook('registration-list-actions', 'after', ['entity' => $entity]); ?>
         </template>
         <div class="col-12"> 
-            <entity-table controller="opportunity" endpoint="findRegistrations" :identifier="identifier" type="registration" :query="query" :limit="100" :sort-options="sortOptions" :order="order" :select="select" :headers="headers" phase:="phase" :columns-config-entity="phase" required="number,options" :visible="visible" @clear-filters="clearFilters" @remove-filter="removeFilter($event)" show-index :hide-filters="hideFilters" :hide-sort="hideSort" :hide-actions='hideActions' :hide-header="hideHeader">
+            <entity-table controller="opportunity" endpoint="findRegistrations" :identifier="identifier" type="registration" :query="query" :limit="100" :sort-options="sortOptions" :order="order" :select="select" :headers="headers" phase:="phase" :columns-config-entity="phase" required="number,options" :visible="visible" :raw-processor="rawProcessor" @clear-filters="clearFilters" @remove-filter="removeFilter($event)" show-index :hide-filters="hideFilters" :hide-sort="hideSort" :hide-actions='hideActions' :hide-header="hideHeader">
                 <template #title>
                     <slot name="title"></slot>
                 </template>
@@ -53,6 +53,16 @@ $entity = $this->controller->requestedEntity;
                         <h4 class="bold"><?= i::__('Ações:') ?></h4>
                         <div class="opportunity-registration-table__actions-buttons">
                         <?php $this->applyTemplateHook('registration-list-actions-entity-table', 'begin', ['entity' => $entity]); ?>
+                            <?php /* R06 (#134) — CA-21: override 2026-11-18 (feedback do teste manual do PR #137): a seleção em lote saiu da tabela (a coluna de seleção quebrava o layout — cabeçalho duplicado) e virou botão na área de ações + modal de seleção. Gates do botão: fase de recurso com gestor @control e método não-técnico (mesma config do init do modal de designação). QA 2026-11-23: rótulo renomeado para deixar claro que a ação MARCA autoaplicação nas designações (não aplica o resultado direto, como o botão "Aplicar resultados das avaliações") e mesmas classes dos botões vizinhos (button button--primary, sem button--md) para altura idêntica. */ ?>
+                            <button
+                                v-if="appealBulkAutoApplyEnabled"
+                                class="button button--primary"
+                                title="<?= i::esc_attr__('Abrir seleção em lote para marcar autoaplicação nas designações de correção') ?>"
+                                aria-label="<?= i::esc_attr__('Abrir seleção em lote para marcar autoaplicação nas designações de correção') ?>"
+                                @click="openAppealBulkAutoApply()">
+
+                                <?= i::__('Autoaplicar nas designações de correção') ?>
+                            </button>
                             <mc-export-spreadsheet :owner="phase" endpoint="registrations" :params="{entityType: 'registration', '@select': spreadsheetQuery['@select'], '@order': spreadsheetQuery['@order'], query: spreadsheetQuery}" group="registrations-spreadsheets"></mc-export-spreadsheet>
                         <?php $this->applyTemplateHook('registration-list-actions-entity-table', 'end', ['entity' => $entity]); ?>
                         </div>
@@ -134,8 +144,29 @@ $entity = $this->controller->requestedEntity;
                     <span v-else>&nbsp;</span>
                 </template>
 
-                <template #consolidatedResult="{entity}"> 
+                <template #consolidatedResult="{entity}">
                     {{consolidatedResultToString(entity)}}
+                </template>
+
+                <!-- F4 (#20) — CA-11: médias por inscrição -->
+                <template #averageOriginalScore="{entity}">
+                    {{ formatScoreColumn(entity.averageOriginalScore) }}
+                </template>
+
+                <template #averageCorrectedScore="{entity}">
+                    {{ formatScoreColumn(entity.averageCorrectedScore) }}
+                </template>
+
+                <template #scoreDifference="{entity}">
+                    <span
+                        v-if="entity.scoreDifference !== null && entity.scoreDifference !== undefined"
+                        class="semibold"
+                        :class="entity.scoreDifference > 0
+                            ? 'success__color'
+                            : (entity.scoreDifference < 0 ? 'danger__color' : '')">
+                        {{ formatScoreColumn(entity.scoreDifference) }}
+                    </span>
+                    <span v-else>-</span>
                 </template>
 
                 <template #agent="{entity}">
@@ -193,6 +224,14 @@ $entity = $this->controller->requestedEntity;
 
                 <template #goalStatuses="{entity}">
                     <a v-if="entity.goalStatuses" :href="entity.singleUrl + '#ficha'" class="entity-table__goals">{{entity.goalStatuses['10']}}/{{entity.goalStatuses.numGoals}} <?= i::__('concluídas') ?></a>
+                </template>
+
+                <?php /* F1 (#17) — override 2026-09-08: ação de designação de correção na lista da FASE DE RECURSO — botão apenas nas linhas com status Deferido (10), valor nativo da lista (a coluna em si só existe em contexto elegível: fase de recurso ativa, pai técnico, gestor com @control na fase pai, via config do opportunity-appeal-correction-assignment). O clique deriva a inscrição da fase principal e abre o modal de designação (F2), que exibe acompanhamento quando já existem designações. */ ?>
+                <template #appealCorrection="{entity}">
+                    <button v-if="entity.status == 10" class="button button--icon button--sm button--text opportunity-registration-table__appeal-correction" @click="openAppealCorrectionAssignment(entity)">
+                        <mc-icon name="edit"></mc-icon> <?= i::__('Designar correção') ?>
+                    </button>
+                    <span v-else>&nbsp;</span>
                 </template>
 
             </entity-table>
