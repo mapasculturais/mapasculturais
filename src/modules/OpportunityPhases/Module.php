@@ -362,6 +362,7 @@ class Module extends \MapasCulturais\Module{
      *
      * Quando informada, a inscrição de recurso substitui o ponteiro nextPhaseRegistrationId das
      * inscrições que apontavam para a fase removida, evitando elo quebrado ou apontando para id deletado.
+     * A própria inscrição de recurso, quando apontava para a fase removida, fica sem próxima fase.
      */
     public static function removeDownstreamRegistrations(Registration $parent_registration, ?Registration $appeal_registration = null): void
     {
@@ -376,12 +377,16 @@ class Module extends \MapasCulturais\Module{
             ]);
         }
 
-        $redirect_next = function (Registration $registration, int $downstream_id) use ($appeal_registration): void {
+        $appeal_registration_id = $appeal_registration?->id;
+
+        // compara por id: o em->clear() do laço troca a instância das inscrições recarregadas
+        $redirect_next = function (Registration $registration, int $downstream_id) use ($appeal_registration_id): void {
             if ((int) $registration->nextPhaseRegistrationId !== $downstream_id) {
                 return;
             }
 
-            $registration->nextPhaseRegistrationId = $appeal_registration?->id;
+            $is_appeal_registration = $registration->id === $appeal_registration_id;
+            $registration->nextPhaseRegistrationId = $is_appeal_registration ? null : $appeal_registration_id;
             $registration->__skipQueuingPCacheRecreation = true;
             $registration->skipSync = true;
             $registration->save(true);
@@ -410,6 +415,10 @@ class Module extends \MapasCulturais\Module{
                 }
 
                 $redirect_next($parent_registration, $downstream_id);
+
+                if ($appeal_registration_id && ($appeal = $app->repo('Registration')->find($appeal_registration_id))) {
+                    $redirect_next($appeal, $downstream_id);
+                }
 
                 $downstream->skipSync = true;
                 $downstream->__skipQueuingPCacheRecreation = true;
@@ -1258,17 +1267,14 @@ class Module extends \MapasCulturais\Module{
             }
         });
 
-        $app->hook('entity(Registration).canUser(view)', function($user, &$result) use($app){
+        $app->hook('entity(Registration).canUser(view)', function($user, &$result){
             /** @var Registration $this */
             if($result){
                 return;
             }
 
-            if($registration_id = $this->nextPhaseRegistrationId){
-                $next_phase_registration = $app->repo('Registration')->find($registration_id);
-                if ($next_phase_registration) {
-                    $result = $next_phase_registration->canUser('view', $user);
-                }
+            if($next_phase_registration = $this->nextPhase){
+                $result = $next_phase_registration->canUser('view', $user);
             }
 
             if(!$result && ($appeal_phase = $this->appealPhase)) {
