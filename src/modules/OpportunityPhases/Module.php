@@ -416,6 +416,10 @@ class Module extends \MapasCulturais\Module{
 
                 $redirect_next($parent_registration, $downstream_id);
 
+                if ($appeal_registration_id && ($appeal = $app->repo('Registration')->find($appeal_registration_id))) {
+                    $redirect_next($appeal, $downstream_id);
+                }
+
                 $downstream->skipSync = true;
                 $downstream->__skipQueuingPCacheRecreation = true;
                 $downstream->delete(true);
