@@ -710,6 +710,20 @@ class PhaseRegistrationSyncTest extends TestCase
     }
 
     /**
+     * Garante que o recurso que aponta para a publicação removida, sem a publicação apontar de volta para ele, perca o ponteiro.
+     */
+    public function testResendingAppealClearsOneSidedPointerToRemovedRegistration(): void
+    {
+        $context = $this->buildSyncedContextWithAppealDraft('333');
+        $this->setNextPhasePointer($context->appeal, $context->publicacaoRegistration->id);
+
+        $this->sendAppealRegistration($context->appeal);
+
+        $this->assertAppealWithoutNextPhase($context->appeal);
+        $this->assertNull($this->findRegistration($context->publicacao, '333'));
+    }
+
+    /**
      * Garante alinhamento dos ponteiros em sync entre fases comuns de coleta de dados (sem recurso).
      */
     function testDataCollectionPhaseRegistrationPointersAlignedAfterSync(): void
