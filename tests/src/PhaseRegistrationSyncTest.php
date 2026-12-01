@@ -724,6 +724,19 @@ class PhaseRegistrationSyncTest extends TestCase
     }
 
     /**
+     * Garante que a permissão de ver responda, sem recursão, quando a inscrição aponta para si mesma como próxima fase.
+     */
+    public function testViewPermissionToleratesRegistrationPointingToItself(): void
+    {
+        $context = $this->buildSyncedContextWithAppealDraft('333');
+        $this->setNextPhasePointer($context->meritRegistration, $context->meritRegistration->id);
+        $registration = $context->meritRegistration->refreshed();
+        $this->logout();
+
+        $this->assertFalse($registration->canUser('view'));
+    }
+
+    /**
      * Garante alinhamento dos ponteiros em sync entre fases comuns de coleta de dados (sem recurso).
      */
     function testDataCollectionPhaseRegistrationPointersAlignedAfterSync(): void
