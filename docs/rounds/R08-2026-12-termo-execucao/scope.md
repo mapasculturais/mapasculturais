@@ -6,7 +6,7 @@
 
 - **RF-A31** — Configuração da exigência de termo de execução (toggle explícito; janela obrigatória; modelo opcional; desmarcar limpa com confirmação)
 - **RF-A32** — Envio do termo pelo proponente selecionado (modelo, prazo vigente, status, arquivo único, bloqueio fora do prazo)
-- **RF-A33** — Status do termo (Rascunho/Pendente/Perdeu prazo) e download individual na lista de inscritos
+- **RF-A33** — Status do termo (Rascunho/Pendente/Perdeu prazo) e download individual na lista de inscritos — *nota Stage 2 (2026-12-01): o download em lote entrou no escopo pela avaliação de viabilidade (#151), e a substituição do arquivo dentro do prazo foi permitida (ADR-0020).*
 - **RF-A34** — Prazo individual (prorrogação, prevalece sobre o global) e dispensa manual
 - **RF-A35** — Bloqueio de progressão para fase de execução/prestação final (liberação automática no envio ou por dispensa)
 - **RF-A36** — Notificações do termo (abertura do prazo, prorrogação, lembrete de vencimento)
@@ -27,8 +27,8 @@
 2. Geração automática do termo a partir de template dinâmico.
 3. Fluxo de rejeição/reenvio com parecer do gestor (possível fase 2).
 4. Tema BaseV1.
-5. Download em lote de termos (decisão adiada ao Stage 2 — pode entrar por reclassificação se o desenho mostrar custo marginal).
-6. Substituição do arquivo enviado dentro do prazo (decisão do Stage 2, padrão de referência: anexos de formulário).
+5. ~~Download em lote de termos~~ — **entrou no escopo no Stage 2** (2026-12-01): incluído na rodada pela avaliação de viabilidade (#151), justificado pela métrica de sucesso do briefing (baixar 100% dos termos pela lista).
+6. ~~Substituição do arquivo enviado dentro do prazo~~ — **permitida no Stage 2** (ADR-0020, item 2): o file group `executionTerm` é `unique` e a substituição automática dentro do prazo vigente é nativa do subsistema de uploads, coerente com os anexos de formulário.
 
 ## Interpretações declaradas (ver briefing)
 

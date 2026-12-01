@@ -292,7 +292,7 @@ Convenção: `{X}` = hook class path da entidade (`Entity::getHookClassPath`, `E
 | `destroy()` (hard delete) | `.destroy:before/:after` | EntitySoftDelete.php:112,118 |
 | `setStatus($status)` | `.setStatus({$status})` com `&$status` mutável | Entity.php:438-440 |
 
-**Domínio Registration**: `entity(Registration).status({draft|sent|invalid|notapproved|waitlist|approved})` (cada `setStatusTo*`, `Registration.php:1224-1268`); `entity({X}).send:before/:after` (`send()` :1274, :1292); `entity(RegistrationEvaluation).setStatus(<<*>>)`; `entity(Registration).consolidateResult` (contém o bug `nexPhase`, §14.3).
+**Domínio Registration**: `entity(Registration).status({draft|sent|invalid|notapproved|waitlist|approved})` (cada `setStatusTo*`, `Registration.php:1224-1268`); `entity({X}).send:before/:after` (`send()` :1274, :1292); `entity(RegistrationEvaluation).setStatus(<<*>>)`; `entity(Registration).consolidateResult` (contém o bug `nexPhase`, §14.3). Módulo `ExecutionTerm` (R08, §14.4): consome `entity(Registration).file(executionTerm).insert:before` (renomeação com nº da inscrição) e `.insert:after` (liberação automática do bloqueio de progressão, ADR-0021).
 
 **Satélites**: `entity({owner}).meta({key}).insert/update/remove:before/:after` — callbacks dedicados em **cada** classe `*Meta` (ex.: `AgentMeta.php:40-61`) e na base polimórfica (`Metadata.php:84-115`); a base `EntityMetadata` NÃO define esses callbacks — criar `{X}Meta` novo exige copiar o bloco (boilerplate duplicado). `entity({owner}).file({group}).insert/remove/update:before/:after` (`File.php:512-553`; `$_hook_class` = classe do owner).
 
@@ -347,6 +347,9 @@ Implementação: `src/core/Hooks.php` + fachada `App.php:2192-2240`.
 > **Armadilha operacional:** permissão recém-alterada sem processar a fila resulta em permissão velha até o worker rodar. Em testes, o par obrigatório é `TestCase::processPCache()` (`tests/src/Abstract/TestCase.php:97-108`) + `Builder::save()` que chama `persistPCachePendingQueue` (`tests/src/Abstract/Builder.php:32-38`).
 
 **401 × 403:** `requireAuthentication` (`Controller.php:455-463`; `AuthProvider.php:128-147`) → AJAX/JSON responde 401, senão redirect 302 para auth; `checkPermission`/`PermissionDenied` → 403 (`RoutesManager.php:94-97`). Matriz executável: `tests/src/RoutesTest.php:105-347`.
+
+
+**Override request-scoped de `canUser(modify)` (padrão R08)**: para anexos pós-envio em inscrições fora do status DRAFT (ex.: termo de execução), o grant de `modify` nunca é global — um route hook (`POST({controller}.upload):before`, prioridade 0) valida grupo + domínio + prazo e seta um flag estático request-scoped; o hook `entity({X}).canUser(modify)` só retorna `true` com o flag. Assim o alargamento de permissão existe apenas durante o request de upload já validado e não escreve pcache (ADR-0022, §14.4).
 
 ---
 
@@ -403,7 +406,7 @@ RETURNING id
 
 ### 8.3 Tipos de job registrados
 
-Core: `ReopenEvaluations` (`App.php:3653`). Módulos: `MailNotification` (SendMailNotification, MailMessage), `Spreadsheets`, um `Spreadsheet` por método de avaliação, `Seals` (NotifySealExpirations, diário), `OpportunityPhases` (SyncPhaseRegistrations), `Opportunities` (StartEvaluationPhase, StartDataCollectionPhase, FinishEvaluationPhase, FinishDataCollectionPhase, PublishResult, UpdateSummaryCaches, RedistributeCommitteeRegistrations, ImportFields — `Opportunities/Module.php:67-74`). Gatilhos por data de fase: `PublishResult` no `publishTimestamp` (:553), `StartDataCollectionPhase` no `registrationFrom` (:560), `FinishDataCollectionPhase` no `registrationTo` (:567), `StartEvaluationPhase` no `evaluationFrom` (:595), `FinishEvaluationPhase` no `evaluationTo` (:602).
+Core: `ReopenEvaluations` (`App.php:3653`). Módulos: `MailNotification` (SendMailNotification, MailMessage), `Spreadsheets`, um `Spreadsheet` por método de avaliação, `Seals` (NotifySealExpirations, diário), `ExecutionTerm` (ExecutionTermReminder, diário — lembrete de vencimento do termo de execução, R08, §14.4), `OpportunityPhases` (SyncPhaseRegistrations), `Opportunities` (StartEvaluationPhase, StartDataCollectionPhase, FinishEvaluationPhase, FinishDataCollectionPhase, PublishResult, UpdateSummaryCaches, RedistributeCommitteeRegistrations, ImportFields — `Opportunities/Module.php:67-74`). Gatilhos por data de fase: `PublishResult` no `publishTimestamp` (:553), `StartDataCollectionPhase` no `registrationFrom` (:560), `FinishDataCollectionPhase` no `registrationTo` (:567), `StartEvaluationPhase` no `evaluationFrom` (:595), `FinishEvaluationPhase` no `evaluationTo` (:602).
 
 ---
 
@@ -523,6 +526,8 @@ Driver `Storage\FileSystem` (default; abstração `Storage` com hooks `storage.a
 | `zips` | — | — | — | opportunity (pacotes de exportação) |
 
 **Anexos de inscrição (rfc dinâmicos)**: o gestor cria `RegistrationFileConfiguration` cujo file group dinâmico é **`rfc_{id}`** (`RegistrationFileConfiguration.php:169`); o controller `Registration` **registra os grupos dinamicamente no hook `POST(registration.upload):before`** (`Controllers/Registration.php:30`, :93-95) com mimes do campo ou lista default ampla, sempre `private=true`; hook `entity(Registration).file(rfc_<<*>>).insert:before` **renomeia** o arquivo para `{número-da-inscrição} - {uniqid} - {título-slug}.{ext}` (:99-116 — rastreabilidade no ZIP). Download: ZIP consolidado `GET /registration/createZipFiles/{id}` (:946-1013).
+
+**Termo de execução (R08)**: o módulo `ExecutionTerm` registra `executionTerm` na Registration (**unique, private** — substituição automática dentro do prazo, §10.1) e `executionTermModel` na Opportunity da fase final (unique, **público** — o proponente baixa o modelo sem `viewPrivateFiles` na oportunidade). Renomeação por hook próprio `entity(Registration).file(executionTerm).insert:before` para `{número} - {uniqid} - termo-execucao.{ext}`, pois o padrão `rfc_<<*>>` acima não cobre grupos fora do prefixo `rfc_`. Override de permissão de upload: ver §6.1 e ADR-0022.
 
 **Armadilhas:** `chmod 0666` no arquivo gravado (`src/core/Storage/FileSystem.php:77`); grupo não registrado = silêncio; `maxFiles` declarado sem enforcement no POST_upload; cascades DB de delete de dono não disparam `PostRemove` dos Files ⇒ **órfãos de disco** (hipótese forte).
 
@@ -774,6 +779,18 @@ O hook `entity(Registration).consolidateResult` do método técnico (`Evaluation
 
 **Sincronização entre fases**: cada fase é uma `Opportunity` filha; cada inscrição existe uma vez por fase, ligada por metadados-ponteiros `previousPhaseRegistrationId`/`nextPhaseRegistrationId` (`OpportunityPhases/Module.php:2378-2381`); `number` é a chave lógica cruzada. Job `SyncPhaseRegistrations` (id determinístico `SyncPhaseRegistrations:{opportunity_id}`) enfileirado por mudança de status/remoção de inscrição, jobs de abertura/fechamento de fase e endpoints manuais (:1162-1189, :1770-1792). O algoritmo (`syncRegistrations`, :1303-1372): importa qualificados da fase anterior (fases de coleta importam como rascunho; fases de avaliação importam e enviam direto via `send(false)`), remove órfãs, propaga em cascata com **guard anti-loop** (profundidade máxima `count(allPhases)+1`) e lock nomeado (:1486-1488). A fase final espelha o status de todas as enviadas da 1ª fase com rótulo textual em `consolidatedResult` (rascunho na origem vira Inválida — mapa :1575-1586); a fase final de prestação importa os status 10 como rascunho (:1639-1696). Recurso deferido **substitui** a exigência de aprovação na fase avaliativa de origem (`getPreviousPhaseQualificationDql`, :376-410).
 
+### 14.4 Termo de execução assinado (R08)
+
+Feature da rodada R08 (épico #149; RF-A31..A36 do PRD) no módulo `src/modules/ExecutionTerm/` (D1 do desenho — domínio com lifecycle próprio, precedentes OpportunityAppealPhase/OpportunityExecution/ProjectMonitoring). Desenho completo: `docs/rounds/R08-2026-12-termo-execucao/technical-design.md`; ADRs 0020–0022.
+
+**Modelagem (ADR-0020)**: sem entidade nova — metadados EAV `private` na Registration: `executionTermDeadline` (datetime; nulo = vigora o global) e `executionTermExempt` (checkbox, dispensa manual). Config na Opportunity da fase final (filha — ADR 0010): `executionTermRequired`, `executionTermWindowOpen`, `executionTermWindowClose`, `executionTermBlocksProgression`. **Status derivado, não armazenado** (`ExecutionTerm\Term::status`): Rascunho = sem arquivo e prazo vigente aberto; Pendente = arquivo presente; Perdeu prazo = sem arquivo e prazo fechado. Prazo vigente = individual ?? global. Auditoria de prorrogação/dispensa por `EntityRevision` (versiona EAV).
+
+**Bloqueio de progressão (ADR-0021)**: novo hook `OpportunityPhases.importPreviousPhaseRegistrations.candidates` (`&$candidates`) nos dois ramos do método-hook de importação — inclusive o ramo `isFinalReportingPhase` cuja DQL é fixa `status = 10` sem hook (`OpportunityPhases/Module.php:1779-1796`). `removeOrphanRegistrations` **não é tocado** (bloqueio não altera qualificação na origem). Guarda `POST(opportunity.createExecutionRequest)` com prioridade 0 (alta — `Hooks.php:113`) rejeita bloqueadas com 403 antes do handler do OpportunityExecution (default 10). **Liberação automática**: `file(executionTerm).insert:after` e transição false→true de `executionTermExempt` em `entity(Registration).save:after` → `importPreviousPhaseRegistrations(false, [$registration])` nas fases destino existentes (idempotente, dedup by number); para a fase de execução a liberação é o guarda deixar de rejeitar. **R3 (retroatividade)**: não-retroativa e não-destrutiva — o bloqueio só impede novas importações; inscrições já importadas em fases anteriores à ativação não são removidas.
+
+**Permissão de upload (ADR-0022)**: o proponente selecionado (status 10) é barrado por `File::canUserCreate` → `Registration::canUserModify` (exige DRAFT). Solução: **grant request-scoped** — `POST(registration.upload):before` prioridade 0 valida grupo `executionTerm` + exigência ativa + owner sem permissão nativa + prazo vigente aberto, e seta flag estático (`ExecutionTerm\UploadGrant`); o hook `entity(Registration).canUser(modify)` só retorna true com o grant (zero alargamento fora do request). Bloqueio por prazo no route hook (403 com mensagem), não no `insert:before` (exceção ali viraria 500 sem mensagem de domínio).
+
+**Regra de desseleção**: inscrição desselecionada após o envio — o arquivo permanece como histórico (não removido); a exigência deixa de se aplicar (sem status, sem bloqueio, sem notificações), pela verificação de seleção vigente no cálculo de status/bloqueio.
+
 ---
 
 ## 15. Limites da análise estática
@@ -793,6 +810,7 @@ O que esta documentação **não verificou** (herdado das análises-fonte, todas
 - [PRD as-built](prd.md) — requisitos funcionais/não-funcionais com critérios de aceitação, riscos e trade-offs.
 - [Jornadas rastreadas](jornadas.md) — os fluxos de usuário percorrendo rotas/controllers/views descritos aqui.
 - [INDEX de arquitetura](arquitetura/INDEX.md) — tabela de navegação por necessidade ("você precisa de... → o que ler").
-- ADRs em `decisions/` (0001–0017): decisões de arquitetura com consequências — ex.: `0001` (hooks regex), `0003` (permission cache), `0006` (ledger db-updates), `0007` (jobs no PostgreSQL), `0009` (métodos de avaliação), `0013` (coexistência BaseV1/V2), `0014` (pipeline duplo de assets).
+- ADRs em `decisions/` (0001–0019): decisões de arquitetura com consequências — ex.: `0001` (hooks regex), `0003` (permission cache), `0006` (ledger db-updates), `0007` (jobs no PostgreSQL), `0009` (métodos de avaliação), `0013` (coexistência BaseV1/V2), `0014` (pipeline duplo de assets).
+- ADRs da R08 (termo de execução): [`0020`](decisions/0020-termo-execucao-modelagem-metadados-file-group.md) (modelagem EAV + file group), [`0021`](decisions/0021-termo-execucao-bloqueio-progressao-hook-candidatos.md) (bloqueio de progressão), [`0022`](decisions/0022-termo-execucao-upload-override-permissao-request-scoped.md) (override request-scoped de upload). RECORD da rodada: `docs/rounds/R08-2026-12-termo-execucao/` (briefing + technical-design).
 - Análises-fonte com o rastreio completo: `.mesa/sessions/202608180036_fedb_mapasculturais-analise-zero-docs-profundas/analyses/` (r1 a r7, 8 especialistas).
 - Documentação legada (fonte histórica, não alvo): `documentation/docs/` — ex.: `mc_permission_cache.md`, `mc_config_api.md`.
