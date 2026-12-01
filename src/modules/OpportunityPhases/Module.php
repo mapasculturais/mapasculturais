@@ -362,6 +362,7 @@ class Module extends \MapasCulturais\Module{
      *
      * Quando informada, a inscrição de recurso substitui o ponteiro nextPhaseRegistrationId das
      * inscrições que apontavam para a fase removida, evitando elo quebrado ou apontando para id deletado.
+     * A própria inscrição de recurso, quando apontava para a fase removida, fica sem próxima fase.
      */
     public static function removeDownstreamRegistrations(Registration $parent_registration, ?Registration $appeal_registration = null): void
     {
@@ -376,12 +377,16 @@ class Module extends \MapasCulturais\Module{
             ]);
         }
 
-        $redirect_next = function (Registration $registration, int $downstream_id) use ($appeal_registration): void {
+        $appeal_registration_id = $appeal_registration?->id;
+
+        // compara por id: o em->clear() do laço troca a instância das inscrições recarregadas
+        $redirect_next = function (Registration $registration, int $downstream_id) use ($appeal_registration_id): void {
             if ((int) $registration->nextPhaseRegistrationId !== $downstream_id) {
                 return;
             }
 
-            $registration->nextPhaseRegistrationId = $appeal_registration?->id;
+            $is_appeal_registration = $registration->id === $appeal_registration_id;
+            $registration->nextPhaseRegistrationId = $is_appeal_registration ? null : $appeal_registration_id;
             $registration->__skipQueuingPCacheRecreation = true;
             $registration->skipSync = true;
             $registration->save(true);
