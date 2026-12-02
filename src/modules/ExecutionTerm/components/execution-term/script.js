@@ -74,6 +74,10 @@ app.component('execution-term', {
                 const uploaded = body.executionTerm;
                 this.currentFile = uploaded instanceof Array ? uploaded[0] : uploaded;
                 this.status = 'pending';
+
+                // Reseta o seletor de arquivo (o mc-file escuta o evento
+                // global 'mcFileClear' — ver Components/mc-file).
+                window.dispatchEvent(new Event('mcFileClear'));
             } catch (error) {
                 this.errorMessage = this.text('uploadError');
             } finally {

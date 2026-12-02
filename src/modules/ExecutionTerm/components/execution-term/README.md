@@ -3,11 +3,13 @@
 Bloco compacto na **timeline de fases** da aba **Acompanhamento** da tela da
 inscrição (BaseV2), renderizado no item da fase final ("Publicação final do
 resultado"), que exibe ao proponente selecionado a exigência do termo de
-execução assinado (RF-A32 do épico #149, retrabalho QA #155): status atual,
-prazo vigente (individual com fallback ao global) e um botão ("Enviar termo de
-execução" / "Ver termo de execução") que abre uma **modal** (mc-modal) com o
-documento-modelo (se anexado na fase final), o prazo vigente, o status do
-envio, o arquivo atual (com link) e o upload de um único arquivo.
+execução assinado (RF-A32 do épico #149, retrabalho QA #155). O bloco traz
+**apenas o título e o botão** ("Enviar termo de execução" / "Ver termo de
+execução") — mesma estrutura do bloco irmão "Fase de Execução" do
+OpportunityExecution. O botão abre uma **modal** (mc-modal) com o
+documento-modelo (se anexado na fase final), o prazo vigente (individual com
+fallback ao global), o status do envio (mc-alert com link do arquivo atual) e
+o upload de um único arquivo (mc-file, padrão da plataforma).
 
 ## Uso
 
@@ -41,14 +43,18 @@ O contexto é injetado pelo servidor em `$MAPAS.executionTerm`
 
 POST multipart para `registration/upload` com o grupo `executionTerm`
 (`Utils.createUrl('registration', 'upload', [registrationId])`), o mesmo
-endpoint usado pelos anexos de formulário (`rfc_*`). O grupo é `unique`, então
-um novo envio substitui o anterior dentro do prazo. Fora do prazo vigente o
-servidor responde 403 com mensagem de prazo encerrado, exibida pelo
-componente em `errorMessage`.
+endpoint usado pelos anexos de formulário (`rfc_*`). O seletor de arquivo é o
+**mc-file** (padrão da plataforma para anexo único — botão "Escolher arquivo"
++ nome do arquivo + tamanho máximo), que dispara o upload no
+`@file-selected`; após um envio bem-sucedido, o componente dispara o evento
+global `mcFileClear` para limpar o seletor (permitindo substituir o arquivo
+em um novo envio). O grupo é `unique`, então um novo envio substitui o
+anterior dentro do prazo. Fora do prazo vigente o servidor responde 403 com
+mensagem de prazo encerrado, exibida pelo componente em `errorMessage`.
 
 ## Estrutura
 
-- `template.php`: markup do bloco da timeline + modal (mc-modal + mc-alert,
-  sem SFC);
+- `template.php`: markup do bloco da timeline + modal (mc-modal + mc-alert +
+  mc-file, sem SFC);
 - `script.js`: registro global via `app.component` (sem import/export);
 - `texts.php`: textos i18n (`i::__()`), acessados por `Utils.getTexts`.
