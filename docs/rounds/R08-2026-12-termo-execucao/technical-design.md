@@ -70,7 +70,7 @@ Inscrição desselecionada **após** o envio: o arquivo permanece como históric
 
 ### T4 — Termo de execução assinado — prazo individual e dispensa manual *(RF-A34)*
 
-- **Fronteiras**: metadados Registration `executionTermDeadline` + `executionTermExempt` no `register()` do módulo; ações no slot `#actions` da lista com modal (mesmo precedente CA-21 de T3); gravação por `Entity::save()` (ciclo de domínio + `EntityRevision` para auditoria).
+- **Fronteiras**: metadados Registration `executionTermDeadline` + `executionTermExempt` no `register()` do módulo; ações na lista de inscritos com modal; gravação por `Entity::save()` (ciclo de domínio + `EntityRevision` para auditoria). *(Ajuste na implementação, desvio #2 de deviations.md: as ações são POR INSCRIÇÃO — coluna por linha + evento global + modal na view (precedente F1), não o slot `#actions`, que é a área de ações EM LOTE. E a gravação usa `Entity::save()` dentro de `disableAccessControl()` — padrão canônico de `Registration::_setStatusTo()` — porque inscrição fora de rascunho não concede `canUser('modify')` nem ao gestor; o ciclo de domínio e o histórico são preservados.)*
 - **Critérios de aceite** (PRD): após prorrogação, upload antes recusado volta a ser aceito até o novo prazo; dispensa remove a pendência da lista e libera a progressão (integra T5); ambas exigem `@control` e ficam registradas.
 - **Testes**: prazo individual prevalece sobre global no "prazo vigente"; dispensa muda status derivado e dispara a liberação.
 - **Acoplamento**: depende de T1/T2; gatilho de notificação de prorrogação vive em T6 (fronteira compartilhada declarada).
