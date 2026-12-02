@@ -1,22 +1,27 @@
 # Componente `<execution-term>`
 
-Cartão da aba **Acompanhamento** da tela da inscrição (BaseV2) que exibe ao
-proponente selecionado a exigência do termo de execução assinado (RF-A32 do
-épico #149): documento-modelo (se anexado na fase final), prazo vigente
-(individual com fallback ao global), status derivado do envio e upload de um
-único arquivo.
+Bloco compacto na **timeline de fases** da aba **Acompanhamento** da tela da
+inscrição (BaseV2), renderizado no item da fase final ("Publicação final do
+resultado"), que exibe ao proponente selecionado a exigência do termo de
+execução assinado (RF-A32 do épico #149, retrabalho QA #155): status atual,
+prazo vigente (individual com fallback ao global) e um botão ("Enviar termo de
+execução" / "Ver termo de execução") que abre uma **modal** (mc-modal) com o
+documento-modelo (se anexado na fase final), o prazo vigente, o status do
+envio, o arquivo atual (com link) e o upload de um único arquivo.
 
 ## Uso
 
-O componente é injetado pelo módulo `ExecutionTerm` no hook de template
-`template(registration.view.registration-acompanhamento-tab):end`
-(`Module::renderTermCard()`), **somente quando a exigência se aplica**
-(`Term::context()` retorna null para inscrição não selecionada, dispensada ou
-sem exigência ativa — e o cartão não é renderizado).
+O componente é injetado pelo módulo `ExecutionTerm` no hook de componente
+`component(opportunity-phases-timeline).item:end` (`Module::renderTermBlock()`)
+— o mesmo ponto de injeção do bloco "Fase de Execução" do OpportunityExecution
+— **somente quando a exigência se aplica** (`Term::context()` retorna null para
+inscrição não selecionada, dispensada ou sem exigência ativa — e o bloco não é
+renderizado). O `v-if="item.isLastPhase"` posiciona o bloco no item da fase
+final da timeline.
 
 ```php
 <?php $this->import('execution-term'); ?>
-<execution-term></execution-term>
+<execution-term v-if="item.isLastPhase"></execution-term>
 ```
 
 ## Dados de entrada
@@ -43,6 +48,7 @@ componente em `errorMessage`.
 
 ## Estrutura
 
-- `template.php`: markup do cartão (mc-card + mc-alert, sem SFC);
+- `template.php`: markup do bloco da timeline + modal (mc-modal + mc-alert,
+  sem SFC);
 - `script.js`: registro global via `app.component` (sem import/export);
 - `texts.php`: textos i18n (`i::__()`), acessados por `Utils.getTexts`.

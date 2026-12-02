@@ -38,6 +38,10 @@ app.component('execution-term', {
             };
             return types[this.status] || 'warning';
         },
+
+        buttonLabel() {
+            return this.currentFile ? this.text('viewTerm') : this.text('sendTerm');
+        },
     },
 
     methods: {

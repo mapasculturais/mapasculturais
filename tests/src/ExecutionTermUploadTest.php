@@ -302,6 +302,65 @@ class ExecutionTermUploadTest extends TestCase
         $this->assertNotEquals($first['body'][Term::GROUP]['id'], $files[0]->id, 'O arquivo original deve ter sido substituído.');
     }
 
+    /**
+     * Retrabalho QA (#155, achado 1): o proponente recebia "Não foi possível
+     * salvar o arquivo" ao enviar o termo. A causa raiz no ambiente era o
+     * diretório do storage privado criado por processo CLI como root
+     * (root-owned), que impedia o PHP do servidor web de criar o subdiretório
+     * da inscrição (Storage/FileSystem.php:56-58 — mkdir falha → SaveFileError).
+     *
+     * Este teste trava o CONTRATO da falha de escrita no storage: simula o
+     * diretório alvo indisponível (um arquivo regular no caminho do diretório
+     * `registration/{id}` faz o mkdir falhar independentemente de usuário/
+     * permissão) e garante que a resposta é 400 com o JSON de erro por grupo
+     * — e não 500 ou uma página HTML de erro —, mantendo a inscrição sem
+     * arquivo persistido.
+     */
+    function testStorageWriteFailureReturnsJsonErrorAndDoesNotPersistFile()
+    {
+        [$admin, $last_phase] = $this->createLastPhase(new DateTime('-1 day'), new DateTime('+5 days'));
+        $proponent = $this->userDirector->createUser();
+        $registration = $this->createSelectedRegistration($last_phase, $proponent);
+
+        $this->login($proponent);
+
+        // Bloqueia a criação do diretório do storage privado da inscrição:
+        // um ARQUIVO no caminho `registration/{id}` faz is_dir() falhar e o
+        // mkdir(..., recursive) retornar false (mesmo efeito do diretório
+        // root-owned do incidente), disparando o SaveFileError.
+        $registration_dir = PRIVATE_FILES_PATH . 'registration';
+        $blocker = $registration_dir . '/' . $registration->id;
+        $created_parent = !is_dir($registration_dir);
+        if ($created_parent) {
+            mkdir($registration_dir, 0775, true);
+        }
+        file_put_contents($blocker, 'not a dir');
+        $this->temporary_files[] = $blocker;
+
+        try {
+            $response = $this->uploadTerm($registration);
+        } finally {
+            if (is_file($blocker)) {
+                unlink($blocker);
+            }
+            if ($created_parent && is_dir($registration_dir)) {
+                rmdir($registration_dir);
+            }
+        }
+
+        $this->assertEquals(400, $response['status'], 'Falha de escrita no storage deve responder 400 (erro de negócio), não 500.');
+        $this->assertTrue((bool) ($response['body']['error'] ?? false), 'A resposta deve ser o JSON de erro do errorJson.');
+        $this->assertStringContainsString(
+            'Não foi possível salvar o arquivo',
+            (string) ($response['body']['data'][Term::GROUP] ?? ''),
+            'O erro deve vir indexado pelo grupo executionTerm, exibível pelo componente.'
+        );
+
+        $reloaded = $this->reload($registration);
+        $this->assertNull(Term::file($reloaded), 'Com a falha de escrita, nenhum arquivo pode ser persistido.');
+        $this->assertEquals(Term::STATUS_DRAFT, Term::status($reloaded), 'Sem arquivo e com prazo aberto, o status derivado permanece rascunho.');
+    }
+
     function testNotSelectedRegistrationHasNoTermRequirement()
     {
         [$admin, $last_phase] = $this->createLastPhase(new DateTime('-1 day'), new DateTime('+5 days'));

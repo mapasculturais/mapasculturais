@@ -20,8 +20,10 @@ use MapasCulturais\i;
  * file group privado `executionTerm` na Registration, override de
  * permissão request-scoped para o upload (grant gated por rota), bloqueio
  * de prazo no hook de rota (403 com mensagem de domínio), renomeação do
- * arquivo no insert e o cartão na aba "Acompanhamento" da inscrição com
- * modelo, prazo vigente, status derivado e upload de um arquivo.
+ * arquivo no insert e o bloco na timeline de fases da aba "Acompanhamento"
+ * da inscrição (item da fase final — retrabalho QA #155), com status,
+ * prazo vigente e botão que abre a modal com modelo, arquivo atual e
+ * upload de um arquivo.
  *
  * T3 (RF-A33): status derivado e downloads na lista de inscritos da fase
  * final — chaves virtuais `executionTermStatus`/`executionTermFile` no
@@ -318,13 +320,18 @@ class Module extends \MapasCulturais\Module
             UploadGrant::allow($registration->id, $user->id);
         }, 0);
 
-        // Injeta o cartão do termo na aba "Acompanhamento" da tela da
-        // inscrição (BaseV2), só quando a exigência se aplica à inscrição da
-        // fase final correspondente (Term::context retorna null caso
-        // contrário — regra de desseleção e não selecionada).
-        $app->hook('template(registration.view.registration-acompanhamento-tab):end,template(registration.single.registration-acompanhamento-tab):end', function ($registration) {
+        // Injeta o bloco do termo na TIMELINE de fases da aba
+        // "Acompanhamento" da inscrição (BaseV2), dentro do item da fase
+        // final ("Publicação final do resultado") — mesmo ponto de injeção
+        // do bloco "Fase de Execução: Abrir novo pedido" do
+        // OpportunityExecution (component(opportunity-phases-timeline).item:end).
+        // O v-if="item.isLastPhase" posiciona o bloco no item da fase final;
+        // o gate server-side (Term::context retorna null) garante que o bloco
+        // só exista quando a exigência se aplica à inscrição da fase final
+        // correspondente (regra de desseleção, dispensa e não selecionada).
+        $app->hook('component(opportunity-phases-timeline).item:end', function () {
             /** @var \MapasCulturais\Themes\BaseV2\Theme $this */
-            Module::renderTermCard($this, $registration);
+            Module::renderTermBlock($this);
         });
 
         // ================= T4 (RF-A34): prazo individual e dispensa manual =================
@@ -516,12 +523,23 @@ class Module extends \MapasCulturais\Module
     }
 
     /**
-     * Renderiza o cartão "Termo de execução" na aba Acompanhamento da
-     * inscrição (RF-A32). A inscrição exibida na tela é a da primeira fase;
-     * o termo é anexado na inscrição da fase final correspondente.
+     * Renderiza o bloco "Termo de execução" na timeline de fases da aba
+     * Acompanhamento da inscrição (RF-A32 + retrabalho QA #155), no item da
+     * fase final. A inscrição exibida na tela é a da primeira fase; o termo
+     * é anexado na inscrição da fase final correspondente.
+     *
+     * O componente só é emitido quando a exigência se aplica (Term::context
+     * não nulo) e a página em contexto é a da inscrição — nas demais telas
+     * que usam a timeline (ex.: single da oportunidade), o hook é não-op.
      */
-    public static function renderTermCard($theme, Registration $registration): void
+    public static function renderTermBlock($theme): void
     {
+        $registration = $theme->controller->requestedEntity ?? null;
+
+        if (!$registration instanceof Registration) {
+            return;
+        }
+
         $term_registration = Term::lastPhaseRegistration($registration);
 
         if (!$term_registration || !($context = Term::context($term_registration))) {
@@ -530,7 +548,7 @@ class Module extends \MapasCulturais\Module
 
         $theme->jsObject['executionTerm'] = $context;
         $theme->import('execution-term');
-        echo '<execution-term></execution-term>';
+        echo '<execution-term v-if="item.isLastPhase"></execution-term>';
     }
 
     // ================= T5 (RF-A35): liberação automática (ADR-0021, item 5) =================
