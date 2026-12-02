@@ -23,6 +23,21 @@ use MapasCulturais\i;
  * arquivo no insert e o cartão na aba "Acompanhamento" da inscrição com
  * modelo, prazo vigente, status derivado e upload de um arquivo.
  *
+ * T4 (RF-A34): prazo individual e dispensa manual pelo gestor — metadados
+ * privados `executionTermDeadline` (datetime) e `executionTermExempt`
+ * (checkbox) na Registration, controller próprio com ações que exigem
+ * `@control` na fase final (extendDeadline / exempt / removeExemption),
+ * coluna "Termo de execução" na lista de inscritos da fase final (slot na
+ * opportunity-registrations-table + modal execution-term-actions por
+ * evento global). Gravação por Entity::save() → EntityRevision (auditoria).
+ *
+ * Pontos de plugue declarados para as próximas tarefas:
+ * - T5 (bloqueio/liberação de progressão): hook `entity(Registration).save:after`
+ *   observando a transição de `executionTermExempt` (e o insert do arquivo,
+ *   já coberto em T2) para reimportar a inscrição nas fases destino;
+ * - T6 (notificações): mesmo hook observando a mudança de
+ *   `executionTermDeadline` para o e-mail de prorrogação.
+ *
  * @see docs/reference/decisions/0020-termo-execucao-modelagem-metadados-file-group.md
  * @see docs/reference/decisions/0022-termo-execucao-upload-override-permissao-request-scoped.md
  * @see docs/rounds/R08-2026-12-termo-execucao/technical-design.md (T1 e T2)
@@ -199,6 +214,44 @@ class Module extends \MapasCulturais\Module
             /** @var \MapasCulturais\Themes\BaseV2\Theme $this */
             Module::renderTermCard($this, $registration);
         });
+
+        // ================= T4 (RF-A34): prazo individual e dispensa manual =================
+
+        // Metadados do termo no @select da lista de inscritos da FASE FINAL:
+        // a linha exibe o prazo individual vigente / a dispensa e alimenta o
+        // modal de ações (execution-term-actions). Mesmo gate da coluna
+        // (exigência ativa + gestor @control — a presença do contexto no
+        // $MAPAS.config.executionTermActions é o gate da coluna).
+        $app->hook('component(opportunity-registrations-table).additionalHeaders', function (&$default_headers, &$default_select, &$available_fields) {
+            /** @var \MapasCulturais\Themes\BaseV2\Theme $this */
+            if (Module::isTermActionsContext($this)) {
+                $default_select .= ',executionTermDeadline,executionTermExempt';
+            }
+        });
+
+        // O modal de ações do gestor (execution-term-actions) é renderizado
+        // uma única vez na view opportunity/registrations.php e aberto por
+        // evento global pela coluna da tabela — mesmo padrão do CA-21 (R06).
+        // Não existe hook genérico template(controller.action):before-end,
+        // então a view é editada diretamente (precedente R06).
+    }
+
+    /**
+     * Contexto elegível às ações do gestor sobre o termo (T4): a entidade
+     * em contexto é a fase final, com a exigência ativa, e o usuário tem
+     * `@control` nela. Usado pelo hook do @select da tabela e pelo init do
+     * componente execution-term-actions (gate da coluna e do modal — o
+     * servidor recheca `@control` em cada ação do controller).
+     */
+    public static function isTermActionsContext($theme): bool
+    {
+        $requested_entity = $theme->controller->requestedEntity ?? null;
+        $opportunity = $requested_entity ? $theme->getOpportunityFromEntity($requested_entity) : null;
+
+        return $opportunity instanceof Opportunity
+            && $opportunity->isLastPhase
+            && (bool) $opportunity->executionTermRequired
+            && $opportunity->canUser('@control');
     }
 
     /**
@@ -292,6 +345,36 @@ class Module extends \MapasCulturais\Module
             'type' => 'checkbox',
             'default' => false,
             'private' => false,
+            'serialize' => [self::class, 'serializeCheckbox'],
+            'unserialize' => [self::class, 'unserializeCheckbox'],
+        ]);
+
+        // ================= T4 (RF-A34): prazo individual e dispensa manual =================
+
+        // Ações do gestor (prorrogar prazo / dispensar / remover dispensa),
+        // com @control checado server-side em cada ação — decisão de endpoint
+        // documentada no docblock do controller (o PATCH genérico da API de
+        // registration abriria a escrita desses metadados ao proponente).
+        $app->registerController('executionTerm', Controllers\TermActions::class);
+
+        // Prazo INDIVIDUAL de envio do termo (ADR-0020): prevalece sobre o
+        // global da fase (executionTermWindowClose) na leitura de
+        // Term::deadline(). Privado: visível na API somente ao dono da
+        // inscrição e a gestores com @control (viewPrivateData).
+        $this->registerRegistrationMetadata('executionTermDeadline', [
+            'label' => i::__('Prazo individual de envio do termo de execução'),
+            'type' => 'datetime',
+            'private' => true,
+            'serialize' => [self::class, 'serializeDateTime'],
+            'unserialize' => [self::class, 'unserializeDateTime'],
+        ]);
+
+        // Dispensa manual da exigência (ADR-0020): remove a pendência e
+        // libera a progressão (Term::applies() retorna false). Privado.
+        $this->registerRegistrationMetadata('executionTermExempt', [
+            'label' => i::__('Dispensado da exigência do termo de execução'),
+            'type' => 'checkbox',
+            'private' => true,
             'serialize' => [self::class, 'serializeCheckbox'],
             'unserialize' => [self::class, 'unserializeCheckbox'],
         ]);

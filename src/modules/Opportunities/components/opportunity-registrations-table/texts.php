@@ -46,4 +46,5 @@ return [
     'Elegível para as cotas' => i::__('Elegível para cotas'),
     'Designar correção' => i::__('Designar correção'),
     'inscrição da fase principal não encontrada' => i::__('Não foi possível localizar a inscrição da fase principal deste recurso'),
+    'Termo de execução' => i::__('Termo de execução'),
 ];

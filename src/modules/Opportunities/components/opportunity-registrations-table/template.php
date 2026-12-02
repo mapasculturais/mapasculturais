@@ -234,6 +234,32 @@ $entity = $this->controller->requestedEntity;
                     <span v-else>&nbsp;</span>
                 </template>
 
+                <?php /* T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" na lista de inscritos da FASE FINAL — visível apenas com a exigência ativa e gestor @control (gate via $MAPAS.config.executionTermActions, injetado pelo init do componente execution-term-actions; a presença da chave já carrega a checagem de permissão). Ações POR INSCRIÇÃO (não lote): prorrogar o prazo individual e dispensar/remover dispensa da exigência — ambas abrem o modal execution-term-actions por evento global (mesmo padrão do CA-21/F1), que grava pelo controller executionTerm com @control rechecado no servidor. Botões só nas linhas selecionadas (status 10), espelhando Term::applies(). */ ?>
+                <template #executionTerm="{entity, refresh}">
+                    <div v-if="entity.status == 10" class="opportunity-registration-table__execution-term">
+                        <template v-if="entity.executionTermExempt">
+                            <span class="opportunity-registration-table__execution-term-exempt warning__color semibold">
+                                <?= i::__('Dispensada') ?>
+                            </span>
+                            <button class="button button--icon button--sm button--text" @click="openExecutionTermActions(entity, 'removeExemption', refresh)">
+                                <mc-icon name="close"></mc-icon> <?= i::__('Remover dispensa') ?>
+                            </button>
+                        </template>
+                        <template v-else>
+                            <span v-if="entity.executionTermDeadline" class="opportunity-registration-table__execution-term-deadline">
+                                <?= i::__('Prazo individual') ?>: <strong>{{ formatExecutionTermDate(entity.executionTermDeadline) }}</strong>
+                            </span>
+                            <button class="button button--icon button--sm button--text" @click="openExecutionTermActions(entity, 'extend', refresh)">
+                                <mc-icon name="clock"></mc-icon> <?= i::__('Prorrogar prazo') ?>
+                            </button>
+                            <button class="button button--icon button--sm button--text" @click="openExecutionTermActions(entity, 'exempt', refresh)">
+                                <mc-icon name="circle-checked"></mc-icon> <?= i::__('Dispensar') ?>
+                            </button>
+                        </template>
+                    </div>
+                    <span v-else>&nbsp;</span>
+                </template>
+
             </entity-table>
         </div>
     </template>

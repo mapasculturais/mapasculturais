@@ -11,9 +11,10 @@ use MapasCulturais\Entities\RegistrationFile;
  * Regras de domínio do termo de execução por inscrição (ADR-0020).
  *
  * O estado do termo é DERIVADO (não persistido): combina a exigência ativa
- * na fase final, a seleção vigente da inscrição, o arquivo anexado e o prazo
- * vigente (individual — metadado `executionTermDeadline` registrado na T4 —
- * com fallback ao global `executionTermWindowClose` da fase final).
+ * na fase final, a seleção vigente da inscrição, a dispensa manual
+ * (metadado `executionTermExempt` — T4), o arquivo anexado e o prazo
+ * vigente (individual — metadado `executionTermDeadline`, T4 — com
+ * fallback ao global `executionTermWindowClose` da fase final).
  */
 class Term
 {
@@ -46,8 +47,9 @@ class Term
             return false;
         }
 
-        // Dispensa manual (executionTermExempt — T4): se o metadado ainda não
-        // está registrado, a dispensa simplesmente não existe.
+        // Dispensa manual (executionTermExempt — T4): a guarda de metadado
+        // registrado protege a leitura caso o módulo esteja pela metade
+        // (metadado não registrado lança exceção no acesso).
         if (self::isMetadataRegistered('executionTermExempt') && $registration->executionTermExempt) {
             return false;
         }
@@ -82,9 +84,9 @@ class Term
     }
 
     /**
-     * Prazo vigente: o individual (`executionTermDeadline`, registrado na T4)
-     * prevalece sobre o global (`executionTermWindowClose` da fase final).
-     * Enquanto o metadado individual não existir, cai no global sem quebrar.
+     * Prazo vigente: o individual (`executionTermDeadline` — T4) prevalece
+     * sobre o global (`executionTermWindowClose` da fase final). Sem valor
+     * individual (ou sem o metadado registrado), cai no global sem quebrar.
      */
     public static function deadline(Registration $registration): ?DateTime
     {
@@ -195,9 +197,8 @@ class Term
     }
 
     /**
-     * Guarda para leitura de metadados registrados por tarefas posteriores
-     * (T4): metadado não registrado lança exceção no acesso
-     * (Traits/EntityMetadata.php:330).
+     * Guarda para leitura dos metadados da T4: metadado não registrado
+     * lança exceção no acesso (Traits/EntityMetadata.php:330).
      */
     private static function isMetadataRegistered(string $metakey): bool
     {

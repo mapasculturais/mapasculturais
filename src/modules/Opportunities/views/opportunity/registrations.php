@@ -12,6 +12,7 @@ $this->addOpportunityPhasesToJs($entity);
 $this->import('
     entity-header
     entity-actions
+    execution-term-actions
     mc-breadcrumb
     mc-link
     opportunity-appeal-bulk-auto-apply
@@ -41,4 +42,7 @@ $this->import('
 
     <?php /* R06 (#134) — CA-21 (override 2026-11-18): modal de autoaplicação em lote, aberto por evento global pelo botão "Autoaplicar nas designações de correção" na área de ações da tabela acima (rótulo ajustado no QA 2026-11-23); renderizado uma única vez na view. Reutiliza o config de contexto injetado pelo init do modal de designação (appealContexts/mainPhaseMethods/evaluators). */ ?>
     <opportunity-appeal-bulk-auto-apply></opportunity-appeal-bulk-auto-apply>
+
+    <?php /* T4 (#157) — RF-A34 (épico #149): modal de ações do termo de execução (prorrogar prazo individual / dispensar / remover dispensa), aberto por evento global pela coluna "Termo de execução" da tabela acima; renderizado uma única vez na view. O init do componente injeta o contexto de fase final + exigência ativa + @control ($MAPAS.config.executionTermActions.contexts) — gate da coluna na tabela. */ ?>
+    <execution-term-actions></execution-term-actions>
 </div>

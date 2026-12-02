@@ -143,6 +143,18 @@ app.component('opportunity-registrations-table', {
             && !!appeal_score_method
             && appeal_score_method !== 'technical';
 
+        /*
+            T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" com
+            ações por inscrição (prorrogar prazo individual / dispensar da
+            exigência). O contexto (contexts) é injetado pelo init.php do
+            componente execution-term-actions SOMENTE quando a fase em
+            contexto é a final, com a exigência ativa, e o usuário tem
+            @control nela (ExecutionTerm\Module::isTermActionsContext) — a
+            presença da chave já carrega a checagem de permissão.
+        */
+        const execution_term_contexts = $MAPAS.config.executionTermActions?.contexts || {};
+        const execution_term_enabled = (execution_term_contexts[this.phase.id] ?? null) != null;
+
         const fieldTypes = ['select', 'boolean', 'checkbox', 'multiselect', 'checkboxes', 'agent-owner-field', 'agent-collective-field'];
 
         for(let key of Object.keys($DESC)) {
@@ -239,6 +251,11 @@ app.component('opportunity-registrations-table', {
             visible += ',appealCorrection';
         }
 
+        // T4 (#157): coluna do termo de execução visível apenas no contexto elegível
+        if(execution_term_enabled) {
+            visible += ',executionTerm';
+        }
+
         // bankFields: subcolunas devem aparecer por padrão (antes o campo único
         // "Dados bancários" ficava oculto até o usuário marcar; com a expansão
         // em colunas, sem isso a tabela some o campo por completo).
@@ -266,6 +283,7 @@ app.component('opportunity-registrations-table', {
             avaliableFields,
             visible,
             appealCorrectionEnabled: appeal_correction_enabled,
+            executionTermEnabled: execution_term_enabled,
             appealMainPhaseId: appeal_context?.mainPhaseId ?? null,
             appealMainRegistrations: {},
             appealScoreShowDifference,
@@ -418,6 +436,16 @@ app.component('opportunity-registrations-table', {
                 itens.splice(itens.length - 1, 0, {
                     text: __('Designar correção', 'opportunity-registrations-table'),
                     value: 'appealCorrection',
+                });
+            }
+
+            // T4 (#157): coluna do termo de execução (fase final com
+            // exigência ativa + gestor @control), imediatamente antes da
+            // coluna de status (sticky right).
+            if(this.executionTermEnabled && !itens.some(item => item.value === 'executionTerm')) {
+                itens.splice(itens.length - 1, 0, {
+                    text: __('Termo de execução', 'opportunity-registrations-table'),
+                    value: 'executionTerm',
                 });
             }
 
@@ -934,6 +962,55 @@ app.component('opportunity-registrations-table', {
             window.dispatchEvent(new CustomEvent('opportunity-appeal-bulk-auto-apply:open', {
                 detail: { phase: { id: this.phase.id } },
             }));
+        },
+
+        /**
+         * T4 (#157) — RF-A34: abre o modal de ações do termo de execução
+         * (prorrogar prazo individual / dispensar / remover dispensa) pela
+         * interface pública documentada no init.php do componente
+         * execution-term-actions, com a inscrição da linha (fase final).
+         * Após a gravação, a linha/lista é recarregada pelo refresh do
+         * slot do entity-table.
+         */
+        openExecutionTermActions(entity, mode, refresh) {
+            if (!this.executionTermEnabled) {
+                return;
+            }
+
+            window.dispatchEvent(new CustomEvent('execution-term-actions:open', {
+                detail: {
+                    registration: { id: entity.id, number: entity.number },
+                    phaseId: this.phase.id,
+                    mode,
+                    onSaved: () => refresh?.(),
+                },
+            }));
+        },
+
+        /**
+         * T4 (#157): formata o prazo individual da linha — o valor pode
+         * chegar como McDate (populate do SDK) ou string crua.
+         */
+        formatExecutionTermDate(value) {
+            if (!value) {
+                return '';
+            }
+
+            if (typeof value === 'object' && typeof value.date === 'function') {
+                return `${value.date('2-digit year')} ${value.time()}`;
+            }
+
+            const raw = value instanceof Date ? value : new Date(typeof value === 'object' ? (value.date ?? value) : value);
+            if (Number.isNaN(raw.getTime())) {
+                return String(value);
+            }
+
+            try {
+                const mcdate = new McDate(raw);
+                return `${mcdate.date('2-digit year')} ${mcdate.time()}`;
+            } catch (error) {
+                return raw.toLocaleString();
+            }
         },
     }
 });
