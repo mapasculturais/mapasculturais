@@ -23,6 +23,14 @@ use MapasCulturais\i;
  * arquivo no insert e o cartão na aba "Acompanhamento" da inscrição com
  * modelo, prazo vigente, status derivado e upload de um arquivo.
  *
+ * T3 (RF-A33): status derivado e downloads na lista de inscritos da fase
+ * final — chaves virtuais `executionTermStatus`/`executionTermFile` no
+ * @select da opportunity-registrations-table, computadas em lote no hook
+ * `ApiQuery(registration).findResult` (sem N+1); download individual pela
+ * rota nativa `file/privateFile` e download em lote pelo endpoint
+ * `GET_executionTermsZip` do controller executionTerm (ZIP só com as
+ * inscrições que têm termo presente — as ausentes não bloqueiam).
+ *
  * T4 (RF-A34): prazo individual e dispensa manual pelo gestor — metadados
  * privados `executionTermDeadline` (datetime) e `executionTermExempt`
  * (checkbox) na Registration, controller próprio com ações que exigem
@@ -259,11 +267,25 @@ class Module extends \MapasCulturais\Module
         // modal de ações (execution-term-actions). Mesmo gate da coluna
         // (exigência ativa + gestor @control — a presença do contexto no
         // $MAPAS.config.executionTermActions é o gate da coluna).
+        //
+        // T3 (RF-A33): a mesma checagem expõe as chaves VIRTUAIS
+        // executionTermStatus / executionTermFile — o parse do @select aceita
+        // chaves desconhecidas (o processEntities as preenche com null) e o
+        // hook ApiQuery(registration).findResult abaixo as computa em lote
+        // (precedente OpportunityAppealPhase\Module.php:141-144).
         $app->hook('component(opportunity-registrations-table).additionalHeaders', function (&$default_headers, &$default_select, &$available_fields) {
             /** @var \MapasCulturais\Themes\BaseV2\Theme $this */
             if (Module::isTermActionsContext($this)) {
-                $default_select .= ',executionTermDeadline,executionTermExempt';
+                $default_select .= ',executionTermDeadline,executionTermExempt,executionTermStatus,executionTermFile';
             }
+        });
+
+        // T3 (RF-A33): status derivado do termo + dados do arquivo para
+        // download individual, computados na lista de inscritos. Só atua
+        // quando o @select pede as chaves virtuais (a tabela da fase final
+        // com exigência ativa + gestor @control — mesma defesa do padrão F4).
+        $app->hook('ApiQuery(registration).findResult', function (&$result) {
+            Module::enrichExecutionTermColumns($result);
         });
 
         // O modal de ações do gestor (execution-term-actions) é renderizado
@@ -335,6 +357,44 @@ class Module extends \MapasCulturais\Module
             /** @var Registration $this */
             Module::releaseOnExemption($this);
         });
+    }
+
+    /**
+     * Enrich da lista de inscritos (T3 — RF-A33): preenche as chaves
+     * virtuais `executionTermStatus` (draft/pending/missed — ADR-0020, item
+     * 1: derivado, não persistido) e `executionTermFile` (download
+     * individual por file/privateFile), computadas EM LOTE por
+     * Term::listData (sem N+1). Não-op quando o @select não pede as chaves.
+     *
+     * @param array<int, array<string, mixed>> $result
+     */
+    public static function enrichExecutionTermColumns(array &$result): void
+    {
+        if (!$result) {
+            return;
+        }
+
+        $first = reset($result);
+        if (!is_array($first) || (!array_key_exists('executionTermStatus', $first) && !array_key_exists('executionTermFile', $first))) {
+            return;
+        }
+
+        $registration_ids = [];
+        foreach ($result as $row) {
+            if (!empty($row['id'])) {
+                $registration_ids[] = (int) $row['id'];
+            }
+        }
+
+        $list_data = Term::listData($registration_ids);
+
+        foreach ($result as &$row) {
+            $id = (int) ($row['id'] ?? 0);
+            $data = $list_data[$id] ?? ['status' => null, 'file' => null];
+
+            $row['executionTermStatus'] = $data['status'];
+            $row['executionTermFile'] = $data['file'];
+        }
     }
 
     /**

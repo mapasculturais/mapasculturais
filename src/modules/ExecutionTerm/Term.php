@@ -4,6 +4,7 @@ namespace ExecutionTerm;
 
 use DateTime;
 use MapasCulturais\App;
+use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\Entities\Registration;
 use MapasCulturais\Entities\RegistrationFile;
 
@@ -203,6 +204,226 @@ class Term
     private static function isMetadataRegistered(string $metakey): bool
     {
         return (bool) App::i()->getRegisteredMetadataByMetakey($metakey, Registration::class);
+    }
+
+    // ================= T3 (RF-A33): status derivado e downloads na lista =================
+
+    /**
+     * Dados do termo EM LOTE para a lista de inscritos da fase final
+     * (T3 — RF-A33), alimentando as chaves virtuais `executionTermStatus`
+     * e `executionTermFile` do @select (computadas pelo hook
+     * `ApiQuery(registration).findResult` — precedente
+     * OpportunityAppealPhase\Module::enrichRegistrationScoreColumns).
+     *
+     * A semântica é a mesma de Term::status(), recomputada com os dados
+     * pré-carregados em consultas em lote (sem N+1): exigência ativa na
+     * fase final + seleção vigente + dispensa + arquivo + prazo vigente
+     * (individual com fallback ao global).
+     *
+     * @param array<int> $registration_ids
+     * @return array<int,array{status:?string,file:?array{id:int,name:string,url:string}}>
+     */
+    public static function listData(array $registration_ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $registration_ids)));
+        if (!$ids) {
+            return [];
+        }
+
+        $app = App::i();
+        $em = $app->em;
+
+        // Inscrições + fase a que pertencem
+        $registration_rows = $em->createQuery('
+                SELECT r.id AS id, r.status AS status, o.id AS opportunity_id
+                FROM MapasCulturais\Entities\Registration r
+                JOIN r.opportunity o
+                WHERE r.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getArrayResult();
+
+        $opportunity_ids = array_values(array_unique(array_map(fn ($row) => (int) $row['opportunity_id'], $registration_rows)));
+        if (!$opportunity_ids) {
+            return [];
+        }
+
+        // Configuração das fases (lote): fase final + exigência + fechamento
+        // global da janela de envio.
+        $opportunity_meta = ['isLastPhase' => [], 'executionTermRequired' => [], 'executionTermWindowClose' => []];
+        $meta_rows = $em->createQuery("
+                SELECT IDENTITY(m.owner) AS owner_id, m.key AS meta_key, m.value
+                FROM MapasCulturais\Entities\OpportunityMeta m
+                WHERE m.key IN ('isLastPhase', 'executionTermRequired', 'executionTermWindowClose')
+                AND m.owner IN (:ids)")
+            ->setParameter('ids', $opportunity_ids)
+            ->getArrayResult();
+
+        foreach ($meta_rows as $meta_row) {
+            $opportunity_meta[$meta_row['meta_key']][(int) $meta_row['owner_id']] = $meta_row['value'];
+        }
+
+        // Metadados das inscrições (lote): dispensa e prazo individual.
+        $exempt_ids = [];
+        $individual_deadlines = [];
+        $registration_meta_rows = $em->createQuery("
+                SELECT IDENTITY(m.owner) AS owner_id, m.key AS meta_key, m.value
+                FROM MapasCulturais\Entities\RegistrationMeta m
+                WHERE m.key IN ('executionTermExempt', 'executionTermDeadline')
+                AND m.owner IN (:ids)")
+            ->setParameter('ids', $ids)
+            ->getArrayResult();
+
+        foreach ($registration_meta_rows as $meta_row) {
+            $owner_id = (int) $meta_row['owner_id'];
+            if ($meta_row['meta_key'] === 'executionTermExempt') {
+                if ($meta_row['value'] === '1') {
+                    $exempt_ids[$owner_id] = true;
+                }
+            } elseif ($meta_row['value'] !== null && $meta_row['value'] !== '') {
+                $individual_deadlines[$owner_id] = new DateTime($meta_row['value']);
+            }
+        }
+
+        // Arquivos do termo (lote): grupo único — o de maior id por inscrição.
+        $file_rows = $em->createQuery('
+                SELECT f.id AS file_id, f.name AS name, IDENTITY(f.owner) AS owner_id
+                FROM MapasCulturais\Entities\RegistrationFile f
+                WHERE f.group = :group AND f.owner IN (:ids)
+                ORDER BY f.id DESC')
+            ->setParameter('group', self::GROUP)
+            ->setParameter('ids', $ids)
+            ->getArrayResult();
+
+        $files_by_owner = [];
+        foreach ($file_rows as $file_row) {
+            $owner_id = (int) $file_row['owner_id'];
+            if (!isset($files_by_owner[$owner_id])) {
+                $file_id = (int) $file_row['file_id'];
+                $files_by_owner[$owner_id] = [
+                    'id' => $file_id,
+                    'name' => $file_row['name'],
+                    // Grupo registrado como privado (ADR-0020, item 2): a URL
+                    // é a rota file/privateFile, que checa canUser(view) no
+                    // arquivo — o gestor com @control e o dono acessam.
+                    'url' => $app->createUrl('file', 'privateFile', [$file_id]),
+                ];
+            }
+        }
+
+        $now = new DateTime();
+        $result = [];
+
+        foreach ($registration_rows as $row) {
+            $id = (int) $row['id'];
+            $opportunity_id = (int) $row['opportunity_id'];
+
+            $is_last_phase = ($opportunity_meta['isLastPhase'][$opportunity_id] ?? null) === '1';
+            $required = ($opportunity_meta['executionTermRequired'][$opportunity_id] ?? null) === '1';
+            $applies = ((int) $row['status'] === Registration::STATUS_APPROVED)
+                && $is_last_phase
+                && $required
+                && !isset($exempt_ids[$id]);
+
+            $file = $files_by_owner[$id] ?? null;
+
+            // Prazo vigente: o individual prevalece sobre o global da fase
+            // (mesma regra de Term::deadline()).
+            $deadline = $individual_deadlines[$id] ?? null;
+            if (!$deadline) {
+                $global_close = $opportunity_meta['executionTermWindowClose'][$opportunity_id] ?? null;
+                $deadline = $global_close ? new DateTime($global_close) : null;
+            }
+
+            $status = null;
+            if ($applies) {
+                if ($file) {
+                    $status = self::STATUS_PENDING;
+                } elseif ($deadline && $now > $deadline) {
+                    $status = self::STATUS_MISSED;
+                } else {
+                    $status = self::STATUS_DRAFT;
+                }
+            }
+
+            $result[$id] = [
+                'status' => $status,
+                // O link de download só é exposto para inscrições sob a
+                // exigência (desselcionada mantém o arquivo como histórico,
+                // mas não aparece na coluna).
+                'file' => $applies ? $file : null,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Monta o ZIP com os termos de execução enviados na fase final
+     * (T3 — RF-A33): somente inscrições com termo presente entram no
+     * arquivo (as ausentes não bloqueiam o lote). O nome da entrada é o
+     * número da inscrição + o nome do arquivo — o arquivo já é renomeado
+     * no insert para "{number} - {uniqid} - termo-execucao.{ext}"
+     * (ADR-0020, item 3), então o prefixo só é reaplicado defensivamente.
+     *
+     * @return string|null caminho do ZIP temporário a ser enviado e
+     *         removido pelo chamador; null quando não há termos.
+     */
+    public static function buildTermsZip(Opportunity $opportunity): ?string
+    {
+        $app = App::i();
+
+        $file_rows = $app->em->createQuery('
+                SELECT f.id AS file_id, f.name AS name, r.number AS number, r.id AS registration_id
+                FROM MapasCulturais\Entities\RegistrationFile f
+                JOIN f.owner r
+                WHERE f.group = :group AND r.opportunity = :opportunity
+                ORDER BY r.id ASC, f.id DESC')
+            ->setParameter('group', self::GROUP)
+            ->setParameter('opportunity', $opportunity)
+            ->getArrayResult();
+
+        if (!$file_rows) {
+            return null;
+        }
+
+        // Grupo único: uma entrada por inscrição (o arquivo mais recente).
+        $entries = [];
+        foreach ($file_rows as $row) {
+            $registration_id = (int) $row['registration_id'];
+            if (isset($entries[$registration_id])) {
+                continue;
+            }
+
+            $file = $app->repo('RegistrationFile')->find((int) $row['file_id']);
+            $path = $file?->path;
+            if (!$path || !is_file($path)) {
+                continue;
+            }
+
+            $name = str_starts_with($row['name'], "{$row['number']} - ")
+                ? $row['name']
+                : "{$row['number']} - {$row['name']}";
+
+            $entries[$registration_id] = [$name, $path];
+        }
+
+        if (!$entries) {
+            return null;
+        }
+
+        $tmp_zip_path = sys_get_temp_dir() . '/' . uniqid('execution-terms-zip_') . '.zip';
+
+        $zip = new \ZipArchive();
+        if ($zip->open($tmp_zip_path, \ZipArchive::CREATE) !== true) {
+            return null;
+        }
+
+        foreach ($entries as [$name, $path]) {
+            $zip->addFile($path, $name);
+        }
+        $zip->close();
+
+        return is_file($tmp_zip_path) ? $tmp_zip_path : null;
     }
 
     // ================= T5 (RF-A35): bloqueio de progressão (ADR-0021) =================

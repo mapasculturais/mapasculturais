@@ -1012,5 +1012,43 @@ app.component('opportunity-registrations-table', {
                 return raw.toLocaleString();
             }
         },
+
+        /**
+         * T3 (#156) — RF-A33: rótulo do status derivado do termo (chave
+         * virtual executionTermStatus — draft/pending/missed, computada em
+         * lote no ApiQuery(registration).findResult do módulo ExecutionTerm).
+         */
+        executionTermStatusLabel(status) {
+            const labels = {
+                draft: __('termo: rascunho', 'opportunity-registrations-table'),
+                pending: __('termo: pendente', 'opportunity-registrations-table'),
+                missed: __('termo: perdeu prazo', 'opportunity-registrations-table'),
+            };
+
+            return labels[status] ?? status;
+        },
+
+        /**
+         * T3 (#156) — RF-A33: classe semântica do badge de status do termo
+         * (pendente = enviado; perdeu prazo = pendência vencida).
+         */
+        executionTermStatusClass(status) {
+            const classes = {
+                draft: 'warning__color',
+                pending: 'success__color',
+                missed: 'danger__color',
+            };
+
+            return classes[status] ?? '';
+        },
+
+        /**
+         * T3 (#156) — RF-A33: URL do download em lote (ZIP) dos termos da
+         * fase final (GET_executionTermsZip do controller executionTerm;
+         * @control rechecado no servidor).
+         */
+        executionTermsZipUrl() {
+            return Utils.createUrl('executionTerm', 'executionTermsZip', { id: this.phase.id });
+        },
     }
 });

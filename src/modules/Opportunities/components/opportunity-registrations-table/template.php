@@ -63,6 +63,16 @@ $entity = $this->controller->requestedEntity;
 
                                 <?= i::__('Autoaplicar nas designações de correção') ?>
                             </button>
+                            <?php /* T3 (#156) — RF-A33 (épico #149): download em lote (ZIP) dos termos de execução da fase final, na área de ações da tabela (mesmo slot do "Autoaplicar nas designações"). Visível no mesmo gate da coluna (fase final + exigência ativa + gestor @control); o endpoint GET_executionTermsZip do controller executionTerm recheca @control no servidor e inclui só as inscrições com termo presente (as ausentes não bloqueiam). */ ?>
+                            <a
+                                v-if="executionTermEnabled"
+                                class="button button--primary"
+                                :href="executionTermsZipUrl()"
+                                title="<?= i::esc_attr__('Baixar todos os termos de execução enviados nesta fase (ZIP)') ?>"
+                                aria-label="<?= i::esc_attr__('Baixar todos os termos de execução enviados nesta fase (ZIP)') ?>">
+
+                                <mc-icon name="download"></mc-icon> <?= i::__('Baixar termos de execução') ?>
+                            </a>
                             <mc-export-spreadsheet :owner="phase" endpoint="registrations" :params="{entityType: 'registration', '@select': spreadsheetQuery['@select'], '@order': spreadsheetQuery['@order'], query: spreadsheetQuery}" group="registrations-spreadsheets"></mc-export-spreadsheet>
                         <?php $this->applyTemplateHook('registration-list-actions-entity-table', 'end', ['entity' => $entity]); ?>
                         </div>
@@ -234,9 +244,17 @@ $entity = $this->controller->requestedEntity;
                     <span v-else>&nbsp;</span>
                 </template>
 
-                <?php /* T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" na lista de inscritos da FASE FINAL — visível apenas com a exigência ativa e gestor @control (gate via $MAPAS.config.executionTermActions, injetado pelo init do componente execution-term-actions; a presença da chave já carrega a checagem de permissão). Ações POR INSCRIÇÃO (não lote): prorrogar o prazo individual e dispensar/remover dispensa da exigência — ambas abrem o modal execution-term-actions por evento global (mesmo padrão do CA-21/F1), que grava pelo controller executionTerm com @control rechecado no servidor. Botões só nas linhas selecionadas (status 10), espelhando Term::applies(). */ ?>
+                <?php /* T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" na lista de inscritos da FASE FINAL — visível apenas com a exigência ativa e gestor @control (gate via $MAPAS.config.executionTermActions, injetado pelo init do componente execution-term-actions; a presença da chave já carrega a checagem de permissão). Ações POR INSCRIÇÃO (não lote): prorrogar o prazo individual e dispensar/remover dispensa da exigência — ambas abrem o modal execution-term-actions por evento global (mesmo padrão do CA-21/F1), que grava pelo controller executionTerm com @control rechecado no servidor. Botões só nas linhas selecionadas (status 10), espelhando Term::applies(). T3 (#156) — RF-A33: a mesma coluna exibe o STATUS DERIVADO do termo (Rascunho / Pendente / Perdeu prazo — chave virtual executionTermStatus, computada em lote no ApiQuery(registration).findResult; null nas linhas fora da exigência, que ficam com traço) e o link de download individual do termo (executionTermFile.url — rota nativa file/privateFile, que recheca a permissão no arquivo). */ ?>
                 <template #executionTerm="{entity, refresh}">
                     <div v-if="entity.status == 10" class="opportunity-registration-table__execution-term">
+                        <span v-if="entity.executionTermStatus" class="opportunity-registration-table__execution-term-status semibold" :class="executionTermStatusClass(entity.executionTermStatus)">
+                            {{ executionTermStatusLabel(entity.executionTermStatus) }}
+                        </span>
+                        <span v-else-if="entity.executionTermExempt">&nbsp;</span>
+                        <span v-else>-</span>
+                        <a v-if="entity.executionTermFile" :href="entity.executionTermFile.url" class="button button--icon button--sm button--text" :title="entity.executionTermFile.name" download>
+                            <mc-icon name="download"></mc-icon> <?= i::__('Baixar') ?>
+                        </a>
                         <template v-if="entity.executionTermExempt">
                             <span class="opportunity-registration-table__execution-term-exempt warning__color semibold">
                                 <?= i::__('Dispensada') ?>

@@ -47,4 +47,8 @@ return [
     'Designar correção' => i::__('Designar correção'),
     'inscrição da fase principal não encontrada' => i::__('Não foi possível localizar a inscrição da fase principal deste recurso'),
     'Termo de execução' => i::__('Termo de execução'),
+    // T3 (#156) — RF-A33: status derivado do termo na coluna da lista
+    'termo: rascunho' => i::__('Rascunho'),
+    'termo: pendente' => i::__('Pendente'),
+    'termo: perdeu prazo' => i::__('Perdeu prazo'),
 ];

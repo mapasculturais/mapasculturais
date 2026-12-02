@@ -6,6 +6,7 @@ use DateTime;
 use Exception;
 use MapasCulturais\App;
 use MapasCulturais\Controller;
+use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\Entities\Registration;
 use MapasCulturais\i;
 use ExecutionTerm\Term;
@@ -50,6 +51,64 @@ use ExecutionTerm\Term;
  */
 class TermActions extends Controller
 {
+    /**
+     * Download em lote (ZIP) dos termos de execução enviados na fase final
+     * (T3 — RF-A33), no padrão de Registration::GET_createZipFiles
+     * (Controllers/Registration.php:986-1074): autenticação + permissão +
+     * ZipArchive temporário + headers + readfile + unlink + exit.
+     *
+     * GET /executionTerm/executionTermsZip/{id} — {id} é a FASE FINAL
+     * (oportunidade), não a inscrição. O ZIP inclui somente as inscrições
+     * com termo presente (as ausentes não bloqueiam o lote), uma entrada
+     * por inscrição nomeada "{number} - {nome do arquivo}".
+     *
+     * Segurança: exige autenticação e `@control` na fase final — checado
+     * ANTES de qualquer validação de domínio.
+     */
+    function GET_executionTermsZip()
+    {
+        $this->requireAuthentication();
+
+        $app = App::i();
+
+        $opportunity_id = (int) ($this->data['id'] ?? $this->urlData['id'] ?? 0);
+        if (!$opportunity_id) {
+            $this->errorJson(i::__('O ID da fase é obrigatório.'), 400);
+        }
+
+        /** @var Opportunity|null $opportunity */
+        $opportunity = $app->repo('Opportunity')->find($opportunity_id);
+        if (!$opportunity) {
+            $this->errorJson(i::__('Fase não encontrada.'), 404);
+        }
+
+        $opportunity->checkPermission('@control');
+
+        if (!$opportunity->isLastPhase || !$opportunity->executionTermRequired) {
+            $this->errorJson(i::__('Esta fase não é a fase final com exigência de termo de execução ativa.'), 400);
+        }
+
+        $zip_path = Term::buildTermsZip($opportunity);
+        if (!$zip_path) {
+            $this->errorJson(i::__('Não há termos de execução enviados nesta fase.'), 400);
+        }
+
+        $filename = preg_replace('/[^a-zA-Z0-9_\-.]/', '_', 'termos-execucao-' . $opportunity->id . '-' . uniqid()) . '.zip';
+
+        // Cabeçalhos para forçar download (mesmo padrão de GET_createZipFiles)
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . basename($filename) . '"');
+        header('Content-Length: ' . filesize($zip_path));
+        header('Pragma: public');
+        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+        header('Expires: 0');
+
+        // Envia e remove o arquivo temporário
+        readfile($zip_path);
+        unlink($zip_path);
+        exit;
+    }
+
     /**
      * Define (ou limpa) o prazo individual de envio do termo.
      *
