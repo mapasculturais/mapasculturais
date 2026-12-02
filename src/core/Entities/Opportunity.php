@@ -431,7 +431,7 @@ abstract class Opportunity extends \MapasCulturais\Entity
             'opportunity_id' => $this->id,
             'user_id' => $user->id,
             'action' => 'view',
-            'object_type' => Registration::getPCacheObjectType(),
+            'object_type' => Registration::getPCacheDbObjectType(),
         ];
 
         $missing_view = "

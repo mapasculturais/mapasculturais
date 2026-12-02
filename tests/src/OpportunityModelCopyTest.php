@@ -95,7 +95,8 @@ class OpportunityModelCopyTest extends TestCase
 
         $this->assertNotEmpty($rows);
         foreach ($rows as $row) {
-            $this->assertSame('MapasCulturais\Entities\Agent', $row['object_type'], "oportunidade {$row['id']}");
+            // Na 8.0 object_type é o discriminator STI (agentopportunity), não a classe do ownerEntity.
+            $this->assertSame('agentopportunity', $row['object_type'], "oportunidade {$row['id']}");
             $this->assertEquals($targetAgent->id, $row['object_id'], "oportunidade {$row['id']}");
         }
     }

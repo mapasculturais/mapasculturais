@@ -379,6 +379,9 @@ trait EntityManagerModel {
             $cloned->__magicGetterCache = new \stdClass();
         }
 
+        // clone shallow copia __createdMetadata; sem limpar, getters reusam meta da origem
+        $cloned->clearCreatedMetadata();
+
         return $cloned;
     }
 
@@ -710,6 +713,7 @@ trait EntityManagerModel {
         $meta->value = (string) $appeal;
         $meta->save(true);
 
+        $phase->clearCreatedMetadata('appealPhase');
         if (is_object($phase->__magicGetterCache ?? null)) {
             unset($phase->__magicGetterCache->appealPhase);
         }
@@ -904,6 +908,12 @@ trait EntityManagerModel {
         }
 
         foreach ($app->repo('Opportunity')->findBy(['parent' => $this->entityOpportunityModel]) as $phase) {
+            // recurso já remapeado via ->appealPhase; se entrar aqui de novo o 2º passe
+            // descarta field_* já remapeados (chaves novas não estão no map).
+            if ($this->isGeneratedAppealPhaseOpportunity($phase)) {
+                continue;
+            }
+
             $this->remapAvaliableEvaluationFields($phase);
             // recurso filho de fase de mérito intermediária não aparece no findBy do root
             if ($appeal = $phase->appealPhase) {

@@ -64,9 +64,9 @@ trait EntityPermissionCache {
     /**
      * Valor do discriminator em pcache (8.0+: short name em minúsculas + permissioncache).
      */
-    function getPCacheDbObjectType(): string
+    public static function getPCacheDbObjectType(): string
     {
-        $class_parts = explode('\\', $this->getPCacheObjectType());
+        $class_parts = explode('\\', static::getPCacheObjectType());
         return strtolower(end($class_parts)) . 'permissioncache';
     }
 

@@ -260,6 +260,18 @@ trait EntityMetadata{
                 if (is_null($metadata_object)) {
                     $metadata_entity_class = $this->getMetadataClassName();
 
+                    // Coleção in-memory pode estar inicializada e desatualizada (ex.: meta
+                    // gravado fora do inverse side em persistAppealPhaseMetadata). Espelha
+                    // o fallback de setMetadata para não criar fantasma com valor default.
+                    $metadata_object = $app->repo($metadata_entity_class)->findOneBy(
+                        ['owner' => $this, 'key' => $meta_key],
+                        ['id' => 'ASC']
+                    );
+                }
+
+                if (is_null($metadata_object)) {
+                    $metadata_entity_class = $this->getMetadataClassName();
+
                     $metadata_object = new $metadata_entity_class;
                     $metadata_object->key = $meta_key;
                     $metadata_object->owner = $this;
@@ -310,6 +322,20 @@ trait EntityMetadata{
      */
     function getChangedMetadata(){
         return $this->__changedMetadata;
+    }
+
+    /**
+     * Descarta metadados criados só em memória (ex.: após clone shallow ou gravação
+     * direta em opportunity_meta fora do inverse side).
+     */
+    function clearCreatedMetadata(?string $key = null): void
+    {
+        if ($key === null) {
+            $this->__createdMetadata = [];
+            return;
+        }
+
+        unset($this->__createdMetadata[$key]);
     }
 
     /**

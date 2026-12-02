@@ -92,6 +92,8 @@ trait EntityOpportunityDuplicator {
             $cloned->__magicGetterCache = new \stdClass();
         }
 
+        $cloned->clearCreatedMetadata();
+
         return $cloned;
     }
 
@@ -349,6 +351,7 @@ trait EntityOpportunityDuplicator {
         $meta->value = (string) $appeal;
         $meta->save(true);
 
+        $phase->clearCreatedMetadata('appealPhase');
         if (is_object($phase->__magicGetterCache ?? null)) {
             unset($phase->__magicGetterCache->appealPhase);
         }
@@ -453,9 +456,19 @@ trait EntityOpportunityDuplicator {
         $app = App::i();
 
         $this->remapDuplicatedAvaliableEvaluationFields($this->entityNewOpportunity);
+        if ($appeal = $this->entityNewOpportunity->appealPhase) {
+            $this->remapDuplicatedAvaliableEvaluationFields($appeal);
+        }
 
         foreach ($app->repo('Opportunity')->findBy(['parent' => $this->entityNewOpportunity]) as $phase) {
+            if ($this->isAppealPhaseOpportunity($phase)) {
+                continue;
+            }
+
             $this->remapDuplicatedAvaliableEvaluationFields($phase);
+            if ($appeal = $phase->appealPhase) {
+                $this->remapDuplicatedAvaliableEvaluationFields($appeal);
+            }
         }
     }
 

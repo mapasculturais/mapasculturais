@@ -510,6 +510,10 @@ class RegistrationPdfExportTest extends TestCase
 
         $evaluateRegistration($evaluationPhaseBuilder, $evaluationRegistration, $context);
         $evaluationRegistration = $evaluationRegistration->refreshed();
+        $this->assertNotEmpty(
+            $evaluationRegistration->sentEvaluations,
+            'A avaliação enviada precisa existir na inscrição da fase antes de gerar o PDF.'
+        );
 
         /** @var Registration $secondPhaseRegistration */
         $secondPhaseRegistration = $phasesModule->createPhaseRegistration($context['secondDataCollectionPhase'], $evaluationRegistration);
@@ -530,6 +534,10 @@ class RegistrationPdfExportTest extends TestCase
         $this->assertSame('data_collection', $historyItems[0]['type']);
         $this->assertSame('evaluation', $historyItems[1]['type']);
         $this->assertSame('data_collection', $historyItems[2]['type']);
+        $this->assertNotEmpty(
+            $historyItems[1]['evaluations'] ?? [],
+            'O item de avaliação do PDF deve incluir as avaliações enviadas.'
+        );
 
         $html = $this->app->view->partialRender(
             'registration/pdf',

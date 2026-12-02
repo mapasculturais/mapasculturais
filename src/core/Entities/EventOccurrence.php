@@ -81,7 +81,7 @@ class EventOccurrence extends \MapasCulturais\Entity
     protected $status = self::STATUS_ENABLED;
 
     #[ORM\Column(name: "type", type: "text", nullable: false)]
-    protected $type;
+    protected $type = 'in-person';
 
     #[ORM\Column(name: "metadata", type: "json", nullable: true)]
     protected $metadata;

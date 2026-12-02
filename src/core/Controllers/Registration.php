@@ -1214,6 +1214,10 @@ class Registration extends EntityController {
     }
 
     private function getPDFEvaluationHistoryItem(EntityRegistration $registration): array {
+        $app = App::i();
+        // Re-hidrata a inscrição da fase: o findBy(number) pode devolver
+        // instância detached sem o mesmo grafo da avaliação enviada no teste/fluxo.
+        $registration = $app->repo('Registration')->find($registration->id) ?: $registration;
         $opportunity = $registration->opportunity;
         $evaluationConfiguration = $opportunity->evaluationMethodConfiguration;
         $evaluationMethod = $evaluationConfiguration->getEvaluationMethod();

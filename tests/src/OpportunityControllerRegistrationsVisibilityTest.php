@@ -153,7 +153,7 @@ class OpportunityControllerRegistrationsVisibilityTest extends TestCase
         $ids = App::i()->em->getConnection()->fetchFirstColumn(
             "SELECT object_id FROM pcache
               WHERE object_type = :type AND action = 'view' AND user_id = :user AND object_id IN (:ids)",
-            ['type' => Registration::getClassName(), 'user' => $user->id, 'ids' => $registration_ids],
+            ['type' => Registration::getPCacheDbObjectType(), 'user' => $user->id, 'ids' => $registration_ids],
             ['ids' => \Doctrine\DBAL\ArrayParameterType::INTEGER]
         );
         sort($ids);

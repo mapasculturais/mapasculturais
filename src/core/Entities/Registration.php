@@ -718,9 +718,11 @@ class Registration extends \MapasCulturais\Entity
      */
     function getSentEvaluations() {
         $app = App::i();
-        
+
+        // Preferir id numérico: com entidades detached/proxy após em->clear(),
+        // findBy(registration => $entity) pode não casar a linha gravada.
         $evaluations = $app->repo('RegistrationEvaluation')->findBy([
-            'registration' => $this, 
+            'registration' => $this->id,
             'status' => RegistrationEvaluation::STATUS_SENT
         ]);
 
