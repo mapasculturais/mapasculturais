@@ -50,9 +50,23 @@ use MapasCulturais\i;
  * enviado ou a dispensa é concedida (fila request-scoped drenada no
  * postFlush do Doctrine — ver PostFlushReleaseListener).
  *
+ * T6 (RF-A36): notificações do termo (TermNotifier) — notificação interna
+ * sempre + e-mail gated pela config `sendMailNotification.executionTerm`
+ * (env SEND_MAIL_EXECUTION_TERM, default false), nos 3 eventos: (1)
+ * ABERTURA do prazo — par save:before/save:after na Opportunity detecta a
+ * TRANSIÇÃO para configuração completa (exigência ativa + janela) ou a
+ * alteração da janela, com snapshot dos valores persistidos (idempotente:
+ * re-salvar sem mudança não re-notifica); (2) PRORROGAÇÃO individual —
+ * mesmo padrão de snapshot sobre `executionTermDeadline` na Registration
+ * (criado ou alterado; remoção não notifica); (3) LEMBRETE de vencimento —
+ * job diário recorrente `ExecutionTermReminder` (Jobs\TermReminder),
+ * idempotente pelo metadado privado `executionTermReminderSent`, que guarda
+ * o prazo vigente já lembrado (prorrogação re-habilita o lembrete).
+ *
  * Pontos de plugue declarados para as próximas tarefas:
  * - T6 (notificações): hook `entity(Registration).save:after` observando a
  *   mudança de `executionTermDeadline` para o e-mail de prorrogação.
+ *   [IMPLEMENTADO nesta T6 — ver notifyDeadlineExtension]
  *
  * @see docs/reference/decisions/0020-termo-execucao-modelagem-metadados-file-group.md
  * @see docs/reference/decisions/0021-termo-execucao-bloqueio-progressao-hook-candidatos.md
@@ -61,6 +75,26 @@ use MapasCulturais\i;
  */
 class Module extends \MapasCulturais\Module
 {
+    /**
+     * Snapshot dos metadados do termo PERSISTIDOS da Opportunity (fase
+     * final), capturado no save:before para detectar, no save:after, a
+     * transição que dispara a notificação de ABERTURA do prazo (T6): a
+     * gravação dos metadados ocorre depois do save:after (Entity::save).
+     *
+     * @var array<int,array{required:bool,open:?string,close:?string}>
+     */
+    private static array $termConfigSnapshot = [];
+
+    /**
+     * Snapshot do executionTermDeadline PERSISTIDO, capturado no
+     * save:before para detectar, no save:after, a criação/alteração que
+     * dispara a notificação de PRORROGAÇÃO (T6). Mesmo padrão do snapshot
+     * de dispensa da T5.
+     *
+     * @var array<int,?string>
+     */
+    private static array $deadlineSnapshot = [];
+
     /**
      * Snapshot do executionTermExempt PERSISTIDO, capturado no save:before
      * para detectar a transição false→true no save:after (a gravação dos
@@ -89,9 +123,42 @@ class Module extends \MapasCulturais\Module
      */
     private static array $pendingReleaseFiles = [];
 
+    function __construct($config = [])
+    {
+        $config += [
+            // Gate de envio de E-MAIL do termo (T6 — RF-A36): cobre somente
+            // o e-mail; a notificação interna é sempre criada (mesmo recorte
+            // do precedente OpportunityAppealPhase).
+            'sendMailNotification.executionTerm' => env('SEND_MAIL_EXECUTION_TERM', false),
+            // Antecedência do lembrete de vencimento, em dias.
+            'executionTermReminderDaysBefore' => (int) env('EXECUTION_TERM_REMINDER_DAYS_BEFORE', 3),
+        ];
+
+        parent::__construct($config);
+    }
+
     public function _init()
     {
         $app = App::i();
+
+        // ================= T6 (RF-A36): job diário de lembrete de vencimento =================
+
+        // Agenda o job diário para executar à meia-noite (precedente
+        // Seals\Module:17-32). Em ambientes onde a tabela job ainda não
+        // existe (bootstrap de migração), o agendamento é ignorado e será
+        // feito automaticamente em uma próxima inicialização.
+        $app->registerJobType(new Jobs\TermReminder(Jobs\TermReminder::SLUG));
+        try {
+            $app->enqueueJob(
+                Jobs\TermReminder::SLUG,
+                [],
+                'tomorrow 00:00:00',
+                '1 day',
+                Jobs\TermReminder::DAILY_ITERATIONS
+            );
+        } catch (\Doctrine\DBAL\Exception\TableNotFoundException $e) {
+            // tabela job ainda não criada (migração em andamento)
+        }
 
         // Expõe a configuração do termo nos dados simplificados das fases
         // ($MAPAS.opportunityPhases e endpoint opportunity/phases), usados
@@ -357,6 +424,39 @@ class Module extends \MapasCulturais\Module
             /** @var Registration $this */
             Module::releaseOnExemption($this);
         });
+
+        // ================= T6 (RF-A36): gatilhos de notificação =================
+
+        // (1) ABERTURA do prazo: par save:before/save:after na Opportunity
+        // da fase final. O snapshot dos valores PERSISTIDOS (a gravação dos
+        // metadados ocorre depois do save:after) permite notificar só na
+        // TRANSIÇÃO — configuração completada ou janela alterada — sem spam
+        // nos salvamentos seguintes com os mesmos valores (idempotência).
+        $app->hook('entity(Opportunity).save:before', function () {
+            /** @var Opportunity $this */
+            Module::captureTermConfigSnapshot($this);
+        });
+
+        $app->hook('entity(Opportunity).save:after', function () {
+            /** @var Opportunity $this */
+            Module::notifyOpeningOnTransition($this);
+        });
+
+        // (2) PRORROGAÇÃO individual: par save:before/save:after na
+        // Registration observando o executionTermDeadline — criado ou
+        // alterado notifica; removido não (mesmo padrão de snapshot da T5).
+        $app->hook('entity(Registration).save:before', function () {
+            /** @var Registration $this */
+            Module::captureDeadlineSnapshot($this);
+        });
+
+        $app->hook('entity(Registration).save:after', function () {
+            /** @var Registration $this */
+            Module::notifyDeadlineExtension($this);
+        });
+
+        // (3) LEMBRETE de vencimento: job diário Jobs\TermReminder,
+        // registrado e agendado no início do _init.
     }
 
     /**
@@ -622,6 +722,141 @@ class Module extends \MapasCulturais\Module
             ->getResult();
     }
 
+    // ================= T6 (RF-A36): gatilhos de notificação =================
+
+    /**
+     * Captura, no save:before, os valores PERSISTIDOS dos metadados de
+     * configuração do termo na fase final, para a detecção da transição de
+     * abertura no save:after. Só consulta o banco quando a exigência está
+     * ativa NO VALOR NOVO — nos demais salvamentos (caminho quente) não há
+     * abertura possível e nada é consultado.
+     */
+    public static function captureTermConfigSnapshot(Opportunity $opportunity): void
+    {
+        $id = (int) $opportunity->id;
+        if (!$id || !$opportunity->executionTermRequired) {
+            return;
+        }
+
+        $rows = App::i()->conn->fetchAllKeyValue(
+            "SELECT key, value FROM opportunity_meta WHERE object_id = :id AND key IN ('executionTermRequired', 'executionTermWindowOpen', 'executionTermWindowClose')",
+            ['id' => $id]
+        );
+
+        self::$termConfigSnapshot[$id] = [
+            'required' => ($rows['executionTermRequired'] ?? null) === '1',
+            'open' => $rows['executionTermWindowOpen'] ?? null,
+            'close' => $rows['executionTermWindowClose'] ?? null,
+        ];
+    }
+
+    /**
+     * No save:after, dispara a notificação de ABERTURA do prazo (T6) só na
+     * TRANSIÇÃO: a configuração ficou completa neste salvamento (exigência
+     * ativa + janela com abertura e fechamento) e o estado persistido era
+     * incompleto ou tinha janela diferente. Re-salvar com os mesmos valores
+     * não re-notifica (idempotência obrigatória — anti-spam).
+     */
+    public static function notifyOpeningOnTransition(Opportunity $opportunity): void
+    {
+        $id = (int) $opportunity->id;
+        if (!$id || !array_key_exists($id, self::$termConfigSnapshot)) {
+            return;
+        }
+
+        $old = self::$termConfigSnapshot[$id];
+        unset(self::$termConfigSnapshot[$id]);
+
+        if (!$opportunity->isLastPhase || !$opportunity->executionTermRequired) {
+            return;
+        }
+
+        $new_open = $opportunity->executionTermWindowOpen;
+        $new_close = $opportunity->executionTermWindowClose;
+
+        // Configuração incompleta (sem janela): nada a notificar — a T1 já
+        // impede a gravação inválida pela validação, mas o save direto pode
+        // passar; a abertura será notificada no salvamento que completar.
+        if (!$new_open || !$new_close) {
+            return;
+        }
+
+        $new_open_string = self::dateTimeString($new_open);
+        $new_close_string = self::dateTimeString($new_close);
+
+        $was_configured = $old['required'] && $old['open'] && $old['close'];
+        $same_window = $was_configured
+            && $old['open'] === $new_open_string
+            && $old['close'] === $new_close_string;
+
+        if ($same_window) {
+            return;
+        }
+
+        TermNotifier::notifyOpening($opportunity);
+    }
+
+    /**
+     * Captura, no save:before, o valor PERSISTIDO de executionTermDeadline
+     * para detectar a criação/alteração no save:after. Só consulta o banco
+     * quando o valor NOVO é preenchido — a remoção não notifica e os demais
+     * salvamentos (caminho quente) não consultam nada.
+     */
+    public static function captureDeadlineSnapshot(Registration $registration): void
+    {
+        $id = (int) $registration->id;
+        if (!$id || !$registration->executionTermDeadline) {
+            return;
+        }
+
+        $value = App::i()->conn->fetchOne(
+            "SELECT value FROM registration_meta WHERE object_id = :id AND key = 'executionTermDeadline'",
+            ['id' => $id]
+        );
+
+        self::$deadlineSnapshot[$id] = $value === false ? null : (string) $value;
+    }
+
+    /**
+     * No save:after, detecta a criação/alteração do executionTermDeadline
+     * (prorrogação individual — T6) e notifica o proponente. Remoção (valor
+     * novo nulo) e regravação do mesmo valor não notificam.
+     */
+    public static function notifyDeadlineExtension(Registration $registration): void
+    {
+        $id = (int) $registration->id;
+        if (!$id || !array_key_exists($id, self::$deadlineSnapshot)) {
+            return;
+        }
+
+        $old = self::$deadlineSnapshot[$id];
+        unset(self::$deadlineSnapshot[$id]);
+
+        $new = $registration->executionTermDeadline;
+        if (!$new) {
+            return; // remoção do prazo individual não notifica
+        }
+
+        if ($old === self::dateTimeString($new)) {
+            return; // sem mudança efetiva
+        }
+
+        TermNotifier::notifyExtension($registration);
+    }
+
+    /**
+     * Normaliza um valor de data/hora para a comparação com o persistido
+     * (os metadados datetime do módulo são gravados como 'Y-m-d H:i:s').
+     */
+    private static function dateTimeString($value): ?string
+    {
+        if ($value instanceof \DateTime) {
+            return $value->format('Y-m-d H:i:s');
+        }
+
+        return $value ? (new \DateTime((string) $value))->format('Y-m-d H:i:s') : null;
+    }
+
     public function register()
     {
         $app = App::i();
@@ -727,6 +962,20 @@ class Module extends \MapasCulturais\Module
             'private' => true,
             'serialize' => [self::class, 'serializeCheckbox'],
             'unserialize' => [self::class, 'unserializeCheckbox'],
+        ]);
+
+        // ================= T6 (RF-A36): flag de idempotência do lembrete =================
+
+        // Guarda O PRAZO VIGENTE para o qual o lembrete de vencimento já foi
+        // enviado (não um booleano): uma prorrogação posterior muda o prazo
+        // vigente e re-habilita o lembrete, sem reset de flag. Gravado pelo
+        // job Jobs\TermReminder via saveMetadata (sem ciclo de domínio).
+        $this->registerRegistrationMetadata('executionTermReminderSent', [
+            'label' => i::__('Lembrete do prazo do termo de execução enviado para o prazo'),
+            'type' => 'datetime',
+            'private' => true,
+            'serialize' => [self::class, 'serializeDateTime'],
+            'unserialize' => [self::class, 'unserializeDateTime'],
         ]);
     }
 
