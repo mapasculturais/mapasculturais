@@ -1796,8 +1796,16 @@ class Module extends \MapasCulturais\Module{
                 ]);
 
                 $ids = $query->getSingleColumnResult();
-                
-                foreach($ids as $registration_id) {
+
+                // Ponto de extensão (ADR-0021): permite que módulos filtrem os
+                // candidatos à importação sem alterar a consulta. Recebe os ids
+                // das inscrições da fase de origem (na prestação final, a
+                // $previous_phase é a última fase) e a fase de destino ($this).
+                // Sem consumidor registrado, o comportamento é idêntico.
+                $candidates = $ids;
+                $app->applyHook('OpportunityPhases.importPreviousPhaseRegistrations.candidates', [&$candidates, $this, $previous_phase]);
+
+                foreach($candidates as $registration_id) {
                     $count++;
 
                     $registration = $repo->find($registration_id);
@@ -1839,7 +1847,7 @@ class Module extends \MapasCulturais\Module{
 
                 $dql = "
                     SELECT
-                        r1
+                        r1.id
                     FROM
                         MapasCulturais\Entities\Registration r1
                     WHERE
@@ -1857,15 +1865,29 @@ class Module extends \MapasCulturais\Module{
                     ORDER BY r1.id ASC";
 
                 $query = $app->em->createQuery($dql);
-                $query->setMaxResults(1);
 
                 $query->setParameters([
                     'previous_opportunity' => $previous_phase,
                     'target_opportunity' => $this
                 ] + $appeal_params);
 
+                // Ponto de extensão (ADR-0021): permite que módulos filtrem os
+                // candidatos à importação sem alterar a consulta. A lista de
+                // ids é materializada ANTES do loop porque o filtro pode remover
+                // candidatos — no laço anterior com setMaxResults(1), um
+                // candidato removido por um filtro externo faria a consulta
+                // retornar sempre o mesmo registro (loop infinito). Sem
+                // consumidor registrado, o comportamento é idêntico.
+                $candidates = $query->getSingleColumnResult();
+                $app->applyHook('OpportunityPhases.importPreviousPhaseRegistrations.candidates', [&$candidates, $this, $previous_phase]);
 
-                while ($registration = $query->getOneOrNullResult()) {
+                foreach ($candidates as $registration_id) {
+                    $registration = $repo->find($registration_id);
+
+                    if (!$registration) {
+                        continue;
+                    }
+
                     $count++;
                     if ($app->config['app.log.syncRegistrations']) {
                         $app->log->debug("   >>> [{$count}] Importando inscrição {$registration->number} para a fase {$first_phase->name}/{$this->name} ({$this->id})");

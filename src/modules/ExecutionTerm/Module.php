@@ -31,19 +31,56 @@ use MapasCulturais\i;
  * opportunity-registrations-table + modal execution-term-actions por
  * evento global). Gravação por Entity::save() → EntityRevision (auditoria).
  *
+ * T5 (RF-A35): bloqueio de progressão por termo pendente — com
+ * `executionTermBlocksProgression` ligado na fase final, a inscrição
+ * selecionada sem termo e sem dispensa (a) é removida dos candidatos das
+ * importações entre fases (hook
+ * `OpportunityPhases.importPreviousPhaseRegistrations.candidates`), (b) tem
+ * o pedido de execução recusado com 403 (guarda de alta prioridade em
+ * `POST(opportunity.createExecutionRequest)`) e (c) é reimportada
+ * automaticamente nas fases de destino já existentes quando o termo é
+ * enviado ou a dispensa é concedida (fila request-scoped drenada no
+ * postFlush do Doctrine — ver PostFlushReleaseListener).
+ *
  * Pontos de plugue declarados para as próximas tarefas:
- * - T5 (bloqueio/liberação de progressão): hook `entity(Registration).save:after`
- *   observando a transição de `executionTermExempt` (e o insert do arquivo,
- *   já coberto em T2) para reimportar a inscrição nas fases destino;
- * - T6 (notificações): mesmo hook observando a mudança de
- *   `executionTermDeadline` para o e-mail de prorrogação.
+ * - T6 (notificações): hook `entity(Registration).save:after` observando a
+ *   mudança de `executionTermDeadline` para o e-mail de prorrogação.
  *
  * @see docs/reference/decisions/0020-termo-execucao-modelagem-metadados-file-group.md
+ * @see docs/reference/decisions/0021-termo-execucao-bloqueio-progressao-hook-candidatos.md
  * @see docs/reference/decisions/0022-termo-execucao-upload-override-permissao-request-scoped.md
- * @see docs/rounds/R08-2026-12-termo-execucao/technical-design.md (T1 e T2)
+ * @see docs/rounds/R08-2026-12-termo-execucao/technical-design.md (T1, T2 e T5)
  */
 class Module extends \MapasCulturais\Module
 {
+    /**
+     * Snapshot do executionTermExempt PERSISTIDO, capturado no save:before
+     * para detectar a transição false→true no save:after (a gravação dos
+     * metadados ocorre depois do save:after — Entity::save).
+     *
+     * @var array<int,bool>
+     */
+    private static array $exemptSnapshot = [];
+
+    /**
+     * Ids das inscrições da fase final a reimportar nas fases de destino,
+     * enfileirados pelos gatilhos de liberação e drenados no postFlush.
+     *
+     * @var array<int,int>
+     */
+    private static array $pendingRelease = [];
+
+    /**
+     * Arquivos do termo inseridos neste request, por id de inscrição.
+     * Guardados para reanexar o owner após a reimportação: o em->clear()
+     * da rotina de importação destaca TODAS as entidades do request, e o
+     * jsonSerialize da resposta do upload faz refresh no owner do arquivo
+     * (File::getChildren), que precisa estar managed.
+     *
+     * @var array<int,\MapasCulturais\Entities\File>
+     */
+    private static array $pendingReleaseFiles = [];
+
     public function _init()
     {
         $app = App::i();
@@ -234,6 +271,70 @@ class Module extends \MapasCulturais\Module
         // evento global pela coluna da tabela — mesmo padrão do CA-21 (R06).
         // Não existe hook genérico template(controller.action):before-end,
         // então a view é editada diretamente (precedente R06).
+
+        // ================= T5 (RF-A35): bloqueio de progressão (ADR-0021) =================
+
+        // (1-2) Filtro de candidatos à importação entre fases: remove as
+        // inscrições bloqueadas (selecionada na fase final + exigência e
+        // bloqueio ativos + sem arquivo + sem dispensa). A consulta é em
+        // lote (Term::filterBlockedCandidates); com o checkbox de bloqueio
+        // desligado, a lista passa intacta e o fluxo atual fica 100% intacto.
+        // R3: removeOrphanRegistrations NÃO é tocado — inscrições já
+        // importadas antes da exigência permanecem nas fases de destino.
+        $app->hook('OpportunityPhases.importPreviousPhaseRegistrations.candidates', function (&$candidates, $target_phase, $previous_phase) {
+            $candidates = Term::filterBlockedCandidates($candidates, $previous_phase);
+        });
+
+        // (4) Guarda do pedido de execução — prioridade 0 (alta), antes do
+        // handler do OpportunityExecution (registrado com a prioridade
+        // default 10). Só responde quando a inscrição está bloqueada; caso
+        // contrário devolve o fluxo ao handler nativo sem nenhuma mudança.
+        $app->hook('POST(opportunity.createExecutionRequest)', function () use ($app) {
+            /** @var \MapasCulturais\Controllers\Opportunity $this */
+            if ($app->user->is('guest')) {
+                return;
+            }
+
+            $registration_id = (int) ($this->data['registration_id'] ?? 0);
+            if (!$registration_id) {
+                return;
+            }
+
+            $registration = $app->repo('Registration')->find($registration_id);
+            if (!$registration) {
+                return;
+            }
+
+            if (Term::isBlocked($registration)) {
+                $this->errorJson(i::__('Esta inscrição está com o termo de execução pendente. Envie o termo assinado (ou aguarde a dispensa do gestor) para dar entrada no pedido de execução.'), 403);
+            }
+        }, 0);
+
+        // (5) Liberação automática — envio do termo: o insert do arquivo
+        // acontece no meio do flush do Doctrine (File::_postPersist), então
+        // a reimportação é apenas enfileirada aqui e executada no postFlush
+        // (PostFlushReleaseListener) — em->clear() da importação não pode
+        // rodar durante o commit.
+        $app->hook('entity(Registration).file(executionTerm).insert:after', function () {
+            /** @var \MapasCulturais\Entities\File $this */
+            if ($this->owner instanceof Registration) {
+                Module::queueRelease($this->owner, $this);
+            }
+        });
+
+        // (5) Liberação automática — dispensa manual: o save:before captura
+        // o valor PERSISTIDO de executionTermExempt e o save:after detecta a
+        // transição false→true (a gravação dos metadados ocorre depois do
+        // save:after, então a comparação usa o snapshot, não o banco).
+        $app->hook('entity(Registration).save:before', function () {
+            /** @var Registration $this */
+            Module::captureExemptionSnapshot($this);
+        });
+
+        $app->hook('entity(Registration).save:after', function () {
+            /** @var Registration $this */
+            Module::releaseOnExemption($this);
+        });
     }
 
     /**
@@ -270,6 +371,195 @@ class Module extends \MapasCulturais\Module
         $theme->jsObject['executionTerm'] = $context;
         $theme->import('execution-term');
         echo '<execution-term></execution-term>';
+    }
+
+    // ================= T5 (RF-A35): liberação automática (ADR-0021, item 5) =================
+
+    /**
+     * Captura, no save:before, o valor PERSISTIDO de executionTermExempt
+     * para a detecção da transição false→true no save:after. Só consulta o
+     * banco quando o valor NOVO é "dispensado" — nos demais salvamentos
+     * (caminho quente) não há transição possível e nada é consultado.
+     */
+    public static function captureExemptionSnapshot(Registration $registration): void
+    {
+        $id = (int) $registration->id;
+        if (!$id || !$registration->executionTermExempt) {
+            return;
+        }
+
+        $value = App::i()->conn->fetchOne(
+            "SELECT value FROM registration_meta WHERE object_id = :id AND key = 'executionTermExempt'",
+            ['id' => $id]
+        );
+
+        self::$exemptSnapshot[$id] = $value === '1';
+    }
+
+    /**
+     * No save:after, detecta a transição executionTermExempt false→true
+     * (dispensa manual) e enfileira a reimportação da inscrição nas fases
+     * de destino.
+     */
+    public static function releaseOnExemption(Registration $registration): void
+    {
+        $id = (int) $registration->id;
+        if (!$id || !array_key_exists($id, self::$exemptSnapshot)) {
+            return;
+        }
+
+        $was_exempt = self::$exemptSnapshot[$id];
+        unset(self::$exemptSnapshot[$id]);
+
+        if ($was_exempt || !$registration->executionTermExempt) {
+            return; // não é transição false→true
+        }
+
+        self::queueRelease($registration);
+    }
+
+    /**
+     * Enfileira a inscrição (da fase final) para reimportação no postFlush.
+     * Não-op quando o bloqueio de progressão não está ativo na fase final
+     * (checkbox desligado → comportamento atual 100% intacto).
+     */
+    public static function queueRelease(Registration $registration, ?\MapasCulturais\Entities\File $file = null): void
+    {
+        if (!Term::blocksProgression($registration->opportunity)) {
+            return;
+        }
+
+        $id = (int) $registration->id;
+        self::$pendingRelease[$id] = $id;
+
+        if ($file) {
+            self::$pendingReleaseFiles[$id] = $file;
+        }
+
+        self::ensurePostFlushListener();
+    }
+
+    /**
+     * Registra o ouvinte de postFlush no EntityManager corrente (uma vez
+     * por EntityManager — o App::reset() dos testes pode recriá-lo).
+     */
+    private static function ensurePostFlushListener(): void
+    {
+        $event_manager = App::i()->em->getEventManager();
+
+        foreach ($event_manager->getListeners('postFlush') as $listener) {
+            if ($listener instanceof PostFlushReleaseListener) {
+                return;
+            }
+        }
+
+        $event_manager->addEventListener(['postFlush'], new PostFlushReleaseListener());
+    }
+
+    /**
+     * Drena a fila de liberações no postFlush (chamado pelo
+     * PostFlushReleaseListener). A fila é esvaziada ANTES de processar: o
+     * flush disparado pela reimportação dispara um novo postFlush, que
+     * encontraria a fila ainda cheia (reentrância).
+     */
+    public static function processPendingReleases(): void
+    {
+        if (!self::$pendingRelease) {
+            return;
+        }
+
+        $registration_ids = self::$pendingRelease;
+        self::$pendingRelease = [];
+
+        $app = App::i();
+
+        // A liberação pode ser disparada pelo proponente (upload) — sem
+        // @control na fase. A importação exige checkPermission('@control'),
+        // então o access control é desligado apenas para a reimportação
+        // (mesmo padrão da rotina de sync e de TermActions::saveRegistration).
+        $app->disableAccessControl();
+        try {
+            foreach ($registration_ids as $registration_id) {
+                $registration = $app->repo('Registration')->find($registration_id);
+
+                if ($registration) {
+                    self::releaseRegistration($registration);
+                }
+
+                // Reanexa o owner do arquivo recém-enviado, destacado pelo
+                // em->clear() da importação (ver $pendingReleaseFiles).
+                $file = self::$pendingReleaseFiles[$registration_id] ?? null;
+                unset(self::$pendingReleaseFiles[$registration_id]);
+
+                if ($file && ($owner = $file->owner) && !$app->em->contains($owner)) {
+                    $file->owner = $app->repo('Registration')->find($owner->id);
+                }
+            }
+        } finally {
+            $app->enableAccessControl();
+        }
+    }
+
+    /**
+     * Reimporta a inscrição recém-liberada em cada fase de destino
+     * aplicável JÁ existente (prestação final / fases de acompanhamento
+     * posteriores à fase final). A importação é idempotente (dedup por
+     * número). Para a fase de execução não há o que reimportar — a entrada
+     * é por pedido e a guarda do createExecutionRequest deixa de rejeitar.
+     *
+     * Falhas por fase são logadas sem abortar a ação de origem (o upload
+     * do termo ou a dispensa não podem falhar por causa da reimportação).
+     */
+    public static function releaseRegistration(Registration $registration): void
+    {
+        $app = App::i();
+        $last_phase = $registration->opportunity;
+
+        if (!$last_phase || !$last_phase->isLastPhase) {
+            return;
+        }
+
+        foreach (self::getDownstreamReportingPhases($last_phase) as $phase) {
+            try {
+                $phase->importPreviousPhaseRegistrations(false, [$registration]);
+            } catch (\Throwable $e) {
+                $app->log->warning("ExecutionTerm: falha na reimportação automática da inscrição {$registration->number} na fase '{$phase->name}' ({$phase->id}): {$e->getMessage()}");
+            }
+        }
+    }
+
+    /**
+     * Fases de acompanhamento/prestação posteriores à fase final
+     * (isReportingPhase = '1' — cobre também a prestação final, pois
+     * isFinalReportingPhase é sempre gravado junto com isReportingPhase,
+     * ProjectMonitoring/Controller.php:23-24).
+     *
+     * Consulta própria em vez de OpportunityPhases\Module::getDownstreamMainPhases:
+     * o encadeamento nextPhase NÃO alcança as fases de prestação a partir da
+     * fase final — o getter entity(Opportunity).get(lastPhase) usa
+     * `return $this` (OpportunityPhases/Module.php:1115-1117) em vez de
+     * atribuir $value, e o retorno é descartado pelo sistema de hooks (o
+     * valor trafega por referência). Com o $last_phase interno null, a
+     * condição `o.id <> :lastPhase` do getter nextPhase zera o resultado.
+     * Comportamento pré-existente, fora do escopo da T5 (corrigir
+     * alteraria a cascata de sync entre fases).
+     *
+     * @return Opportunity[]
+     */
+    private static function getDownstreamReportingPhases(Opportunity $last_phase): array
+    {
+        $app = App::i();
+
+        return $app->em->createQuery("
+                SELECT o FROM MapasCulturais\Entities\Opportunity o
+                JOIN o.__metadata mr WITH mr.key = 'isReportingPhase' AND mr.value = '1'
+                WHERE o.parent = :parent AND o.id > :last_phase AND o.status > -10
+                ORDER BY o.id ASC")
+            ->setParameters([
+                'parent' => $last_phase->firstPhase,
+                'last_phase' => $last_phase,
+            ])
+            ->getResult();
     }
 
     public function register()

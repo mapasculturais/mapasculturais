@@ -204,4 +204,108 @@ class Term
     {
         return (bool) App::i()->getRegisteredMetadataByMetakey($metakey, Registration::class);
     }
+
+    // ================= T5 (RF-A35): bloqueio de progressão (ADR-0021) =================
+
+    /**
+     * O bloqueio de progressão está ativo na oportunidade? Exige a fase
+     * final com a exigência ligada e o checkbox `executionTermBlocksProgression`.
+     */
+    public static function blocksProgression($opportunity): bool
+    {
+        return (bool) $opportunity
+            && (bool) $opportunity->isLastPhase
+            && (bool) $opportunity->executionTermRequired
+            && (bool) $opportunity->executionTermBlocksProgression;
+    }
+
+    /**
+     * A inscrição está bloqueada para progredir (execução/prestação final)?
+     *
+     * Bloqueada = exigência se aplica (selecionada na fase final, sem
+     * dispensa) + bloqueio ativo na fase + sem arquivo do termo enviado.
+     */
+    public static function isBlocked(Registration $registration): bool
+    {
+        if (!self::applies($registration)) {
+            return false;
+        }
+
+        if (!self::blocksProgression($registration->opportunity)) {
+            return false;
+        }
+
+        return !self::file($registration);
+    }
+
+    /**
+     * Filtro em lote dos candidatos à importação entre fases (ADR-0021,
+     * item 2) — consumidor do hook
+     * `OpportunityPhases.importPreviousPhaseRegistrations.candidates`.
+     *
+     * Remove os candidatos bloqueados: selecionados (status 10) na fase
+     * final de origem, com exigência e bloqueio ativos, SEM arquivo no
+     * grupo executionTerm E SEM dispensa (executionTermExempt = '1').
+     *
+     * Só atua quando a fase de origem é a última fase com bloqueio ativo;
+     * nos demais casos (incl. checkbox desligado) devolve a lista intacta.
+     * Consultas em lote (uma por critério), sem N+1.
+     *
+     * @param array $candidate_ids ids das inscrições candidatas na fase de origem
+     * @param mixed $previous_phase fase de origem dos candidatos
+     */
+    public static function filterBlockedCandidates(array $candidate_ids, $previous_phase): array
+    {
+        if (!$candidate_ids || !($previous_phase instanceof \MapasCulturais\Entities\Opportunity)) {
+            return $candidate_ids;
+        }
+
+        if (!self::blocksProgression($previous_phase)) {
+            return $candidate_ids;
+        }
+
+        $app = App::i();
+
+        // A exigência só alcança inscrições SELECIONADAS (status 10) na fase
+        // final (mesmo recorte de Term::applies); as demais seguem o fluxo.
+        $approved_ids = $app->em->createQuery('
+                SELECT r.id FROM MapasCulturais\Entities\Registration r
+                WHERE r.id IN (:ids) AND r.status = 10')
+            ->setParameter('ids', $candidate_ids)
+            ->getSingleColumnResult();
+
+        if (!$approved_ids) {
+            return $candidate_ids;
+        }
+
+        // Com termo enviado (grupo único executionTerm)
+        $with_term = $app->em->createQuery('
+                SELECT IDENTITY(f.owner) FROM MapasCulturais\Entities\RegistrationFile f
+                WHERE f.group = :group AND f.owner IN (:ids)')
+            ->setParameter('group', self::GROUP)
+            ->setParameter('ids', $approved_ids)
+            ->getSingleColumnResult();
+
+        // Dispensadas pelo gestor (executionTermExempt = '1')
+        $exempt = $app->em->createQuery("
+                SELECT IDENTITY(m.owner) FROM MapasCulturais\Entities\RegistrationMeta m
+                WHERE m.key = 'executionTermExempt' AND m.value = '1' AND m.owner IN (:ids)")
+            ->setParameter('ids', $approved_ids)
+            ->getSingleColumnResult();
+
+        $released = array_flip(array_map('strval', array_merge($with_term, $exempt)));
+
+        $blocked = [];
+        foreach ($approved_ids as $id) {
+            if (!isset($released[(string) $id])) {
+                $blocked[(string) $id] = true;
+            }
+        }
+
+        if (!$blocked) {
+            return $candidate_ids;
+        }
+
+        return array_values(array_filter($candidate_ids, fn($id) => !isset($blocked[(string) $id])));
+    }
 }
