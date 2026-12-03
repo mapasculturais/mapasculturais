@@ -1,0 +1,14 @@
+/**
+ * QA #155 — No mc-file, a zona clicável é o label .mc-file__field
+ * (display: grid, block-level, grid-template-columns: 200px 1fr), que
+ * ocupa a largura inteira do container; como o label tem :for apontando
+ * para o input de arquivo, qualquer clique na linha — inclusive na área
+ * vazia à direita — abria o seletor de arquivo.
+ *
+ * Com inline-grid o label encolhe ao conteúdo (botão "Escolher arquivo"
+ * + nome do arquivo), restringindo o clique ao componente sem alterar o
+ * mc-file globalmente (escopo: apenas a modal do termo de execução).
+ */
+.execution-term-modal .mc-file__field {
+    display: inline-grid;
+}
