@@ -218,6 +218,33 @@ class Module extends \MapasCulturais\Module
             }
         });
 
+        // ================= QA #154/#156: a config sobrevive à recriação da fase final =================
+
+        // A migração da plataforma "criando fases de resultado final para
+        // as oportunidades existentes sem fase final" (src/mc-updates.php)
+        // cria uma NOVA fase final quando o tail da cadeia não é
+        // isLastPhase — ex.: cadeia estendida com fase de execução
+        // (OpportunityExecution) ou prestação final (ProjectMonitoring)
+        // DEPOIS da "Publicação final do resultado". A migração NÃO
+        // desmarca a final anterior: ficam duas fases com isLastPhase=1
+        // (bug da plataforma, mesmo recorte do #162 — registrado como
+        // product-feedback, sem reescrita da mecânica de fases do core).
+        // Nesse estado o getter allPhases (OpportunityPhases/Module.php)
+        // descarta uma das finais (a variável $last_phase é sobrescrita a
+        // cada fase com a flag) e a UI passa a exibir a final nova, vazia
+        // — "a configuração do termo sumiu" para o gestor.
+        //
+        // Contorno no escopo da feature: ao ser INSERIDA uma nova fase
+        // final numa cadeia cuja final anterior tem a exigência ativa, a
+        // configuração executionTerm* (e o documento-modelo) é COPIADA
+        // para a nova fase. Cópia, não movimentação: as inscrições da fase
+        // anterior continuam governadas pela config dela (Term::applies
+        // lê a oportunidade da própria inscrição).
+        $app->hook('entity(Opportunity).insert:after', function () {
+            /** @var Opportunity $this */
+            Module::carryTermConfigToNewLastPhase($this);
+        });
+
         // ================= T2 (RF-A32): envio do termo pelo proponente =================
 
         // Renomeação do arquivo anexado (ADR-0020, item 3): o padrão
@@ -520,6 +547,130 @@ class Module extends \MapasCulturais\Module
             && $opportunity->isLastPhase
             && (bool) $opportunity->executionTermRequired
             && $opportunity->canUser('@control');
+    }
+
+    // ================= QA #154/#156: cópia da config para a nova fase final =================
+
+    /**
+     * Copia a configuração do termo (metadados executionTerm* + documento-
+     * modelo) da fase final anterior para uma NOVA fase final inserida na
+     * mesma cadeia — contorno do isLastPhase duplo gerado pela migração da
+     * plataforma (ver o hook entity(Opportunity).insert:after no _init).
+     *
+     * Não-op quando:
+     * - a entidade inserida não é uma fase (sem parent) ou não é final;
+     * - a nova fase já tem config própria (ex.: importação de oportunidade
+     *   com os metadados no payload);
+     * - a cadeia não tem final anterior com a exigência ativa (fluxo normal
+     *   de criação de oportunidade: a final auto-criada nasce sem config).
+     */
+    public static function carryTermConfigToNewLastPhase(Opportunity $new_phase): void
+    {
+        if (!$new_phase->id || !$new_phase->parent || !$new_phase->isLastPhase) {
+            return;
+        }
+
+        if ($new_phase->executionTermRequired || $new_phase->executionTermWindowOpen || $new_phase->executionTermWindowClose) {
+            return;
+        }
+
+        $app = App::i();
+        $first_phase = $new_phase->firstPhase;
+
+        if (!$first_phase || !$first_phase->id) {
+            return;
+        }
+
+        // Fase final anterior da cadeia com a exigência ativa (a mais
+        // recente). Consulta direta ao banco: o getter allPhases DESCARTA
+        // fases no estado de isLastPhase duplo (a variável $last_phase é
+        // sobrescrita a cada fase com a flag), então não pode ser usado
+        // para localizar a origem da configuração.
+        $source_id = $app->conn->fetchOne(
+            "SELECT m.object_id
+               FROM opportunity_meta m
+               JOIN opportunity o ON o.id = m.object_id
+              WHERE m.key = 'executionTermRequired' AND m.value = '1'
+                AND o.parent_id = :parent AND o.id <> :current AND o.status > -10
+              ORDER BY m.object_id DESC
+              LIMIT 1",
+            ['parent' => $first_phase->id, 'current' => $new_phase->id]
+        );
+
+        if (!$source_id || !($source = $app->repo('Opportunity')->find((int) $source_id))) {
+            return;
+        }
+
+        $new_phase->executionTermRequired = true;
+        $new_phase->executionTermWindowOpen = $source->executionTermWindowOpen;
+        $new_phase->executionTermWindowClose = $source->executionTermWindowClose;
+        $new_phase->executionTermBlocksProgression = (bool) $source->executionTermBlocksProgression;
+
+        self::carryModelFile($source, $new_phase);
+
+        // save() (não saveMetadata): a gravação passa pelo ciclo de domínio
+        // — revisão de auditoria e os gatilhos de notificação da T6, que
+        // são no-op aqui (a fase recém-criada não tem inscrições).
+        $new_phase->save(true);
+
+        $app->log->info("ExecutionTerm: configuração do termo copiada da fase {$source->id} para a nova fase final {$new_phase->id} (oportunidade {$first_phase->id}).");
+    }
+
+    /**
+     * Copia o documento-modelo (file group executionTermModel) da fase de
+     * origem para o destino. O storage faz rename() do tmp_name no save,
+     * então a cópia passa por um arquivo temporário — o original da fase de
+     * origem é preservado.
+     */
+    private static function carryModelFile(Opportunity $source, Opportunity $target): void
+    {
+        // Consulta direta ao repositório (não $source->getFile()): quando a
+        // origem já está no identity map com a coleção __files inicializada
+        // (ex.: acabou de ser salva no mesmo processo), o getFile itera a
+        // coleção em memória e não enxerga arquivos anexados depois.
+        $model = App::i()->repo($source->getFileClassName())->findOneBy([
+            'owner' => $source,
+            'group' => 'executionTermModel',
+        ]);
+
+        if (!$model) {
+            return;
+        }
+
+        $path = $model->path;
+
+        if (!$path || !is_file($path)) {
+            return;
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'execution-term-model_');
+
+        if ($tmp === false || !copy($path, $tmp)) {
+            return;
+        }
+
+        // Preserva a extensão no tmp: o tipo/validação do arquivo derivam
+        // do nome no storage.
+        $extension = pathinfo($model->name, PATHINFO_EXTENSION);
+        if ($extension) {
+            $tmp_with_extension = "{$tmp}.{$extension}";
+            rename($tmp, $tmp_with_extension);
+            $tmp = $tmp_with_extension;
+        }
+
+        $file_class = $target->getFileClassName();
+        $file = new $file_class([
+            'error' => UPLOAD_ERR_OK,
+            'name' => $model->name,
+            'type' => $model->mimeType,
+            'tmp_name' => $tmp,
+            'size' => filesize($tmp) ?: 0,
+        ]);
+
+        $file->owner = $target;
+        $file->group = 'executionTermModel';
+        $file->description = $model->description;
+        $file->save(true);
     }
 
     /**

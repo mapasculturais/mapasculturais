@@ -47,9 +47,14 @@ app.component('opportunity-subscribe-results', {
 
             if (phase.isLastPhase) {
                 return true;
-            } else if (phase.__objectType == 'opportunity' && nextPhase.__objectType != 'evaluationmethodconfiguration' && phase.publishTimestamp) {
+            // QA #154/#156: previousPhase/nextPhase são undefined nas pontas
+            // da lista — com fase de prestação final (ProjectMonitoring) ou
+            // isLastPhase duplo (bug da plataforma), o tail pode ser uma fase
+            // sem a flag e o acesso direto quebrava o render da aba
+            // "Inscrições e Resultados" (TypeError: __objectType de undefined).
+            } else if (phase.__objectType == 'opportunity' && nextPhase?.__objectType != 'evaluationmethodconfiguration' && phase.publishTimestamp) {
                 return true;
-            } else if (phase.__objectType == 'evaluationmethodconfiguration' && previousPhase.__objectType == 'opportunity' && previousPhase.publishTimestamp) {
+            } else if (phase.__objectType == 'evaluationmethodconfiguration' && previousPhase?.__objectType == 'opportunity' && previousPhase.publishTimestamp) {
                 return true;
             } else {
                 return false;
