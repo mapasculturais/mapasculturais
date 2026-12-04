@@ -118,7 +118,8 @@
     color: var(--mc-white);
 }
 
-/* Seção de dispensa: separada do bloco de prazo por uma hairline. */
+/* Aviso da dispensa vigente: separado do bloco de prazo por uma
+   hairline (a ação em si foi para o rodapé — QA #157). */
 .execution-term-actions .execution-term-actions__exemption {
     display: flex;
     flex-direction: column;
@@ -126,6 +127,25 @@
     gap: 0.75rem;
     padding-top: 1rem;
     border-top: 1px solid var(--mc-gray-100);
+}
+
+/**
+ * QA (#157): "Dispensar da exigência" / "Remover dispensa" no rodapé da
+ * modal com o MESMO outline danger de escopo do "Remover prazo
+ * individual" (vocabulário --mc-danger-500/700 do status "perdeu
+ * prazo"). Sem margin-left:auto: o rodapé já alinha os botões à direita
+ * (.modal__action usa justify-content: flex-end).
+ */
+.execution-term-actions .execution-term-actions__exemption-action {
+    background-color: var(--mc-white);
+    border: 2px solid var(--mc-danger-500);
+    color: var(--mc-danger-500);
+}
+
+.execution-term-actions .execution-term-actions__exemption-action:hover {
+    background-color: var(--mc-danger-700);
+    border-color: var(--mc-danger-700);
+    color: var(--mc-white);
 }
 
 /* Rodapé no padrão mc-modal: botões alinhados à direita (.modal__action

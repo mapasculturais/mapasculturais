@@ -76,27 +76,11 @@ $this->import('
                         </div>
                     </div>
 
-                    <?php /* Dispensa: ação sai da coluna e vive aqui na modal (QA #156/#157) */ ?>
-                    <div class="execution-term-actions__exemption">
-                        <p v-if="exempt" class="execution-term-actions__hint">
+                    <?php /* QA (#157): ação de dispensa movida do corpo para o rodapé da modal (entre "Fechar" e "Salvar prazo"); o aviso da dispensa vigente permanece no corpo. */ ?>
+                    <div v-if="exempt" class="execution-term-actions__exemption">
+                        <p class="execution-term-actions__hint">
                             {{ text('exempted hint') }}
                         </p>
-
-                        <button
-                            v-if="!exempt"
-                            class="button button--md button--primary-outline"
-                            @click="mode = 'exempt'">
-
-                            {{ text('exempt action') }}
-                        </button>
-
-                        <button
-                            v-else
-                            class="button button--md button--primary-outline"
-                            @click="mode = 'removeExemption'">
-
-                            {{ text('remove exemption action') }}
-                        </button>
                     </div>
                 </template>
             </template>
@@ -110,6 +94,23 @@ $this->import('
 
         <button v-else class="button button--text" @click="mode = 'manage'">
             <?= i::__('Voltar') ?>
+        </button>
+
+        <?php /* QA (#157): "Dispensar da exigência" / "Remover dispensa" no rodapé, entre "Fechar" e "Salvar prazo", com outline danger de escopo (vocabulário do "Remover prazo individual"). Abre o passo de confirmação como antes. */ ?>
+        <button
+            v-if="mode === 'manage' && !exempt"
+            class="button button--md execution-term-actions__exemption-action"
+            @click="mode = 'exempt'">
+
+            {{ text('exempt action') }}
+        </button>
+
+        <button
+            v-if="mode === 'manage' && exempt"
+            class="button button--md execution-term-actions__exemption-action"
+            @click="mode = 'removeExemption'">
+
+            {{ text('remove exemption action') }}
         </button>
 
         <button
