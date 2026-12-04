@@ -7,6 +7,15 @@
  * Os overrides abaixo espelham os de _seals-certifier.scss (BaseV2).
  */
 
+/* O componente é injetado pelo hook 'component(opportunity-phase-config-results):bottom'
+   DENTRO de um <div class="col-12 sm:col-12"> (wrapper do hook), ou seja, não é filho
+   direto do grid .config-phase como o seals-certifier. Sem isso, a regra global
+   [class*="col-"] { float: left } faz a raiz encolher para o conteúdo (shrink-to-fit)
+   e a hairline do header não pega a largura inteira — float só é ignorado em grid items. */
+.execution-term-config {
+    width: 100%;
+}
+
 /* Overrides com escopo para o mc-accordion de "Termo de execução"
    (não alterar o base — outros consumidores dependem dele). */
 .execution-term-config .mc-accordion {
