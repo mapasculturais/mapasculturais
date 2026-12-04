@@ -1032,11 +1032,11 @@ class Module extends \MapasCulturais\Module
 
         // Documento-modelo do termo: arquivo único e PÚBLICO — o proponente
         // precisa baixá-lo e não possui viewPrivateFiles na oportunidade
-        // (ADR-0020, item 4).
+        // (ADR-0020, item 4). Apenas PDF (QA #154/#155).
         $app->registerFileGroup('opportunity', new Definitions\FileGroup(
             'executionTermModel',
-            ['^application/pdf$', '^image/.*$', '^application/.*$'],
-            i::__('Tipo de arquivo não suportado'),
+            ['^application/pdf$'],
+            i::__('Tipo de arquivo não suportado. Envie apenas arquivo em PDF.'),
             true,   // unique — um novo upload substitui o modelo anterior
             null,
             false   // público
@@ -1046,10 +1046,11 @@ class Module extends \MapasCulturais\Module
         // e PRIVADO — acesso restrito ao dono da inscrição e a gestores com
         // @control (ADR-0020, item 2). O grupo unique dá a substituição
         // automática do arquivo dentro do prazo (ControllerUploads.php:185-193).
+        // Apenas PDF (QA #154/#155).
         $app->registerFileGroup('registration', new Definitions\FileGroup(
             Term::GROUP,
-            ['^application/pdf$', '^image/.*$', '^application/.*$'],
-            i::__('Tipo de arquivo não suportado'),
+            ['^application/pdf$'],
+            i::__('Tipo de arquivo não suportado. Envie apenas arquivo em PDF.'),
             true,   // unique — um novo upload substitui o termo anterior
             null,
             true    // privado

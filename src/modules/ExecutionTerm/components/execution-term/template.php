@@ -26,7 +26,7 @@ $this->import('
             <template #default>
                 <div class="execution-term__content grid-12">
                     <p class="col-12 execution-term__description">
-                        <?= i::__('Anexe o termo de execução assinado. Apenas um arquivo é aceito; um novo envio substitui o anterior.') ?>
+                        <?= i::__('Anexe o termo de execução assinado em PDF. Apenas um arquivo é aceito; um novo envio substitui o anterior.') ?>
                     </p>
 
                     <?php /* (a) Documento-modelo disponibilizado pelo gestor */ ?>

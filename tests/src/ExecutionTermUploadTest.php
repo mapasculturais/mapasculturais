@@ -33,7 +33,10 @@ use Tests\Traits\UserDirector;
  * (4) o arquivo é privado e invisível a terceiros (dono e @control acessam);
  * (5) substituição do arquivo dentro do prazo (grupo unique);
  * (6) inscrição não selecionada não tem a exigência (Term::status/context
- *     retornam null).
+ *     retornam null);
+ * (7) QA #154/#155: o grupo executionTerm aceita APENAS PDF — upload de
+ *     .png/.docx dentro do prazo é rejeitado com 400 e a mensagem de tipo
+ *     indexada pelo grupo.
  */
 class ExecutionTermUploadTest extends TestCase
 {
@@ -118,6 +121,16 @@ class ExecutionTermUploadTest extends TestCase
     private function pdfContent(): string
     {
         return "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\nxref\n0 1\n0000000000 65535 f \ntrailer<</Size 1/Root 1 0 R>>\nstartxref\n0\n%%EOF\n";
+    }
+
+    /**
+     * PNG mínimo (1x1) para o finfo detectar image/png — o mime validado
+     * pelo file group deriva do CONTEÚDO (Utils::getMimeType), não da
+     * extensão nem do type do $_FILES.
+     */
+    private function pngContent(): string
+    {
+        return base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
     }
 
     /**
@@ -359,6 +372,52 @@ class ExecutionTermUploadTest extends TestCase
         $reloaded = $this->reload($registration);
         $this->assertNull(Term::file($reloaded), 'Com a falha de escrita, nenhum arquivo pode ser persistido.');
         $this->assertEquals(Term::STATUS_DRAFT, Term::status($reloaded), 'Sem arquivo e com prazo aberto, o status derivado permanece rascunho.');
+    }
+
+    /**
+     * QA #154/#155: o grupo executionTerm aceita APENAS PDF. Upload de
+     * .png e .docx dentro do prazo (com o grant do dono já concedido pela
+     * guarda de rota) deve ser rejeitado pela validação de mime do file
+     * group — 400 com a mensagem de tipo indexada pelo grupo e nenhum
+     * arquivo persistido.
+     */
+    function testNonPdfUploadIsRejectedWithPdfOnlyMessage()
+    {
+        [$admin, $last_phase] = $this->createLastPhase(new DateTime('-1 day'), new DateTime('+5 days'));
+        $proponent = $this->userDirector->createUser();
+        $registration = $this->createSelectedRegistration($last_phase, $proponent);
+
+        $this->login($proponent);
+
+        // PNG detectado pelo conteúdo (image/png)
+        $png = $this->uploadTerm($registration, 'termo.png', $this->pngContent());
+
+        $this->assertEquals(400, $png['status'], 'Upload de PNG deve ser rejeitado com 400.');
+        $this->assertTrue((bool) ($png['body']['error'] ?? false), 'A resposta deve ser o JSON de erro do errorJson.');
+        $this->assertStringContainsString(
+            'PDF',
+            (string) ($png['body']['data'][Term::GROUP] ?? ''),
+            'A mensagem de tipo inválido deve deixar claro que apenas PDF é aceito.'
+        );
+
+        // DOCX: o finfo detecta o container ZIP (application/zip)
+        $docx = $this->uploadTerm($registration, 'termo.docx', "PK\x03\x04" . str_repeat("\x00", 64));
+
+        $this->assertEquals(400, $docx['status'], 'Upload de DOCX deve ser rejeitado com 400.');
+        $this->assertStringContainsString(
+            'PDF',
+            (string) ($docx['body']['data'][Term::GROUP] ?? ''),
+            'A mensagem de tipo inválido deve deixar claro que apenas PDF é aceito.'
+        );
+
+        // Sanity: um PDF válido continua sendo aceito pelo mesmo grupo
+        $pdf = $this->uploadTerm($registration);
+        $this->assertEquals(200, $pdf['status'], 'Upload de PDF deve continuar sendo aceito.');
+
+        $reloaded = $this->reload($registration);
+        $file = Term::file($reloaded);
+        $this->assertNotNull($file, 'O PDF válido deve estar persistido.');
+        $this->assertEquals('application/pdf', $file->mimeType, 'O arquivo persistido deve ser o PDF.');
     }
 
     function testNotSelectedRegistrationHasNoTermRequirement()
