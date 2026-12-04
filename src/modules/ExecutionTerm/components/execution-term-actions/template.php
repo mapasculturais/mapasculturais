@@ -24,8 +24,9 @@ $this->import('
                     {{ registration.number }}
                 </p>
 
+                <?php /* QA (#156/#157): rótulo "Prazo global da fase:" em negrito (classe semibold da casa), com a data fora do destaque — vale para as modais de prorrogação e de dispensa (bloco compartilhado). */ ?>
                 <p v-if="globalDeadline" class="execution-term-actions__hint">
-                    {{ text('global deadline').replace('%s', globalDeadline) }}
+                    <span class="semibold">{{ text('global deadline label') }}</span> {{ globalDeadline }}
                 </p>
 
                 <?php /* Prorrogação: data/hora do novo prazo individual */ ?>

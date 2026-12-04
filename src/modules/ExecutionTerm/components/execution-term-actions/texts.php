@@ -6,7 +6,7 @@ return [
     'exempt title' => i::__('Dispensar da exigência do termo de execução'),
     'remove exemption title' => i::__('Remover dispensa do termo de execução'),
     'context unavailable' => i::__('As ações do termo de execução não estão disponíveis neste contexto.'),
-    'global deadline' => i::__('Prazo global da fase: %s'),
+    'global deadline label' => i::__('Prazo global da fase:'),
     'new deadline label' => i::__('Novo prazo individual de envio (data e hora)'),
     'selected deadline' => i::__('O prazo individual passa a ser %s, prevalecendo sobre o prazo global da fase.'),
     'no deadline hint' => i::__('Informe a data e a hora do novo prazo. Sem hora definida, vale 23:59 do dia escolhido.'),

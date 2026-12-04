@@ -61,8 +61,15 @@
     line-height: 1.125rem;
 }
 
-/* Prazo individual vigente — linha própria, sem o traço que a precedia. */
+/* Prazo individual vigente — linha própria, sem o traço que a precedia.
+   QA (#156/#157): o td do entity-table centraliza o conteúdo
+   (_entity-table.scss — tbody > tr > td { text-align: center }); sem o
+   text-align explícito, a linha quebrava centralizada na coluna estreita
+   e aparentava estar deslocada à direita, fora do fluxo (badge/botões
+   seguem align-items: flex-start do container em coluna). */
 .opportunity-registration-table__execution-term-deadline {
+    align-self: flex-start;
+    text-align: left;
     font-size: 0.875rem;
     line-height: 1.25rem;
     color: var(--mc-gray-700);
