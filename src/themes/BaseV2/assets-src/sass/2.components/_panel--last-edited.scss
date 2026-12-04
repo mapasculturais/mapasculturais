@@ -173,7 +173,7 @@
 
                             &-actions {
                                 flex-shrink: 0;
-                                margin-left: size(8);
+                                margin-left: 0;
                                 position: relative;
                                 right: auto;
                                 top: auto;
@@ -208,11 +208,17 @@
                                 }
                             }
 
+                            // Com 3 slides no desktop cada card fica ~300px, mas o
+                            // breakpoint da tag olha a viewport — a píula "Oportunidade"
+                            // (~140px) espreme o título. Tira a tag do fluxo e reserva
+                            // só o espaço do ícone.
                             .left {
                                 display: flex;
                                 align-items: center;
                                 flex: 1 1 auto;
                                 min-width: 0;
+                                width: 100%;
+                                padding-right: size(40);
                                 column-gap: size(8);
 
                                 .mc-avatar {
@@ -222,15 +228,12 @@
                                     min-height: size(48);
                                     flex-shrink: 0;
                                 }
-
-                                @media (max-width:size(956)) {
-                                    display: flex;
-                                    // gap: size(12);
-                                    text-align: left;
-                                }
                             }
 
                             .right {
+                                position: absolute;
+                                top: 0;
+                                right: 0;
                                 flex-shrink: 0;
                             }
                         }
@@ -338,58 +341,39 @@
             .card {
                 &-actions {
                     &--tag {
-                        border-radius: var(--mc-border-radius-pill);
-                        min-width: 0;
-                        width: auto;
-                        max-width: fit-content;
-                        padding: size(6) size(19);
-                        display: inline-flex;
+                        // Sempre ícone: o carrossel deixa o card estreito mesmo em
+                        // viewport larga (3 colunas ≥1200px). Media query por viewport
+                        // não basta e a píula com texto espreme o título.
+                        height: size(32);
+                        width: size(32);
+                        min-width: size(32);
+                        max-width: size(32);
+                        border-radius: 50%;
+                        padding: 0;
+                        display: flex;
                         align-items: center;
                         justify-content: center;
-                        gap: size(8);
                         flex-shrink: 0;
                         font-size: size(12);
                         text-align: center;
                         line-height: size(18);
                         white-space: nowrap;
+                        gap: 0;
+
+                        span {
+                            display: none;
+                        }
 
                         .iconify {
                             font-size: size(16);
                             flex-shrink: 0;
-                        }
+                            max-width: size(32);
+                            margin-right: 0;
 
-                        @media (max-width: size(956)) {
-                            .right {
-                                display: flex;
-                                gap: 0;
-                            }
-
-                            height: 32px;
-                            width: 32px;
-                            min-width: initial;
-                            border-radius: 50%;
-                            padding: 0;
-                            display: flex;
-                            align-items: center;
-                            justify-content: center;
-                            text-align: center;
-
-                            span {
-                                display: none;
-                            }
-
-                            .iconify {
-                                max-width: 32px;
-                                margin-right: size(0);
-
-                                svg {
-
-                                    font-size: size(14);
-                                }
+                            svg {
+                                font-size: size(14);
                             }
                         }
-
-
                     }
                 }
             }
