@@ -8,6 +8,11 @@ oportunidade), injetado pelo módulo `ExecutionTerm` via hook
 
 ## Comportamento
 
+- A seção é colapsável (componente `mc-accordion` com link "Expandir", mesmo
+  padrão da seção "Selos certificadores" da mesma página) e fica FECHADA por
+  padrão a cada carregamento — o estado é local ao componente, sem
+  persistência. Ao expandir, aparecem o toggle e os campos, inclusive os
+  valores salvos quando a exigência já está ativa (QA #154).
 - Toggle "Exigir termo de execução assinado": ao ativar, revela os campos de
   configuração e tenta salvar; com a janela incompleta o servidor rejeita o
   salvamento com validação por campo (o erro é exibido junto ao toggle).
