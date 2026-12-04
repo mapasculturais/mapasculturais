@@ -39,7 +39,9 @@
         &-cards {
             .carousel {
                 &__viewport {
-                    overflow: visible;
+                    // hidden: com visible o track traduzido deixa o slide
+                    // anterior vazar por cima da sidebar do painel
+                    overflow: hidden;
 
                     @media (max-width:size(500px)) {
                         .carousel__track {}
