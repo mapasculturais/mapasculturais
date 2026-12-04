@@ -148,9 +148,32 @@
     color: var(--mc-white);
 }
 
-/* Rodapé no padrão mc-modal: botões alinhados à direita (.modal__action
-   já usa justify-content: flex-end) — garantido aqui para o caso de
-   conteúdo longo. */
+/**
+ * QA (#157 — retrabalho): rodapé da modal unificada com as TRÊS ações na
+ * MESMA fileira, alinhadas à direita (padrão da casa: .modal__action usa
+ * justify-content: flex-end — mc-modal/style.css). Causa do desalinhamento:
+ * o gap padrão do rodapé da mc-modal (24px) somado aos botões "Fechar"
+ * (button--text), "Dispensar da exigência" e "Salvar prazo" (button--md)
+ * estoura a largura útil da modal (34rem − paddings ≈ 31rem), e o
+ * flex-wrap: wrap derrubava o "Salvar prazo" para a linha de baixo.
+ * Correção de escopo: fileira sem quebra (nowrap), gap idiomático menor e
+ * alinhamento à direita garantido. Se a largura for apertada demais, o
+ * texto do botão quebra internamente em vez de derrubar a fileira.
+ */
 .execution-term-actions .modal__action {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     justify-content: flex-end;
+    gap: 0.75rem 1rem;
+}
+
+/* Fallback responsivo: abaixo de 800px a regra global da mc-modal
+   (.modal__action .button { width: 100% }) empilha os botões em largura
+   total na ordem do DOM (Fechar/Voltar, ação de dispensa, ação primária
+   por último) — o wrap precisa voltar para o empilhamento acontecer. */
+@media (max-width: 800px) {
+    .execution-term-actions .modal__action {
+        flex-wrap: wrap;
+    }
 }
