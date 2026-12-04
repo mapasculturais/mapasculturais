@@ -260,6 +260,21 @@ app.component('execution-term-actions', {
                 return '';
             }
 
+            /*
+                QA (#157): o prazo individual chega como instância de McDate
+                (metadado datetime convertido no Entity.populate do SDK —
+                a API devolve o DateTime serializado {date, timezone_type,
+                timezone} e o populate embrulha em McDate). No McDate,
+                `date`/`time` são MÉTODOS — o fallback genérico abaixo
+                pegava a função `date` como valor, new Date(função) virava
+                NaN e String(value) renderizava "[object Object]" na linha
+                "Prazo individual vigente:". Ramo espelhado do
+                formatExecutionTermDate da opportunity-registrations-table.
+            */
+            if (typeof value === 'object' && typeof value.date === 'function') {
+                return `${value.date('2-digit year')} ${value.time()}`;
+            }
+
             const raw = value instanceof Date ? value : new Date(typeof value === 'object' ? (value.date ?? value) : value);
             if (Number.isNaN(raw.getTime())) {
                 return String(value);

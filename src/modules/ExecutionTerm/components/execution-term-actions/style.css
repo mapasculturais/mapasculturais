@@ -84,16 +84,38 @@
     line-height: 1.5rem;
 }
 
-/* Prazo individual vigente: linha com a ação de remoção ao lado. */
+/* Prazo individual vigente: linha com rótulo + valor e a ação de remoção
+   como botão alinhado à direita (QA #157 — grid da modal). */
 .execution-term-actions .execution-term-actions__current-deadline {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.5rem 1rem;
 }
 
+.execution-term-actions .execution-term-actions__current-deadline-text {
+    margin: 0;
+}
+
+/**
+ * QA (#157): "Remover prazo individual" como botão outline danger de
+ * ESCOPO — o tema não tem variante danger global (só button--text-danger
+ * ghost e button--delete de ícone); o vocabulário (--mc-danger-500/700)
+ * é o mesmo do status "perdeu prazo" da coluna (style.css da
+ * opportunity-registrations-table). margin-left:auto alinha o botão à
+ * direita no grid da modal.
+ */
 .execution-term-actions .execution-term-actions__remove-deadline {
-    font-size: 0.875rem;
+    margin-left: auto;
+    background-color: var(--mc-white);
+    border: 2px solid var(--mc-danger-500);
+    color: var(--mc-danger-500);
+}
+
+.execution-term-actions .execution-term-actions__remove-deadline:hover {
+    background-color: var(--mc-danger-700);
+    border-color: var(--mc-danger-700);
+    color: var(--mc-white);
 }
 
 /* Seção de dispensa: separada do bloco de prazo por uma hairline. */

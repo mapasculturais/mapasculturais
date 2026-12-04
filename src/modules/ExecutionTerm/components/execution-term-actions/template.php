@@ -41,17 +41,21 @@ $this->import('
                 <template v-if="mode === 'manage'">
                     <?php /* Prazo individual: vigente (quando há) com ação de remoção (volta ao global) + campo para definir/prorrogar */ ?>
                     <div v-if="!exempt" class="execution-term-actions__deadline">
-                        <p v-if="currentDeadline" class="execution-term-actions__current-deadline">
-                            <span class="semibold">{{ text('current deadline label') }}</span> {{ formatDate(currentDeadline) }}
+                        <?php /* QA (#157): linha no padrão da modal — rótulo + valor formatado, com a ação "Remover prazo individual" como botão outline danger alinhado à direita (grid da modal). */ ?>
+                        <div v-if="currentDeadline" class="execution-term-actions__current-deadline">
+                            <p class="execution-term-actions__current-deadline-text">
+                                <span class="semibold">{{ text('current deadline label') }}</span> {{ formatDate(currentDeadline) }}
+                            </p>
+
                             <button
-                                class="button button--text execution-term-actions__remove-deadline"
+                                class="button button--sm execution-term-actions__remove-deadline"
                                 :class="{ 'disabled': saving }"
                                 :disabled="saving"
                                 @click="save('removeDeadline')">
 
                                 {{ text('remove deadline action') }}
                             </button>
-                        </p>
+                        </div>
 
                         <label class="semibold" for="execution-term-deadline">{{ currentDeadline ? text('change deadline label') : text('new deadline label') }}</label>
                         <mc-datepicker
