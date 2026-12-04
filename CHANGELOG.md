@@ -5,7 +5,7 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [UNRELEASED]
+## [7.8.26] - 2026-12-04
 ### Correções
 - Corrige a aba Resultados da oportunidade que quebrava quando havia fases depois da publicação final (como recibo de premiação): a tela passa a identificar a fase de publicação final pelo marcador correto, em vez de assumir que ela é sempre a última da lista
 - Corrige os cards de "Editados recentemente" no painel, que espremiam o título quando a tag de tipo (ex.: "Oportunidade") competia por espaço no header em carrossel de 3 colunas: a tag passa a ficar só como ícone e fora do fluxo do flex, liberando a largura do título
