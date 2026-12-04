@@ -1,0 +1,94 @@
+/**
+ * QA (#156/#157 — épico #149): layout da coluna "Termo de execução" da
+ * lista de inscritos da fase final. Escopo: apenas a coluna deste
+ * componente — o CSS global do tema não é alterado (o arquivo é
+ * enfileirado automaticamente pelo mecanismo de componentes).
+ */
+
+/* Célula: badge de status (ou "Dispensada") + botão Baixar na primeira
+   linha, prazo individual (quando há override) e ações por linha abaixo. */
+.opportunity-registration-table__execution-term {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.opportunity-registration-table__execution-term-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Badge do status derivado do termo (Rascunho / Pendente / Perdeu prazo)
+   — pill com fundo 300 e texto 700 por status, no padrão dos tokens do
+   BaseV2. */
+.opportunity-registration-table__execution-term-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--mc-border-radius-pill);
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+}
+
+.opportunity-registration-table__execution-term-status--draft {
+    background-color: var(--mc-warning-300);
+    color: var(--mc-warning-700);
+}
+
+.opportunity-registration-table__execution-term-status--pending {
+    background-color: var(--mc-success-300);
+    color: var(--mc-success-700);
+}
+
+.opportunity-registration-table__execution-term-status--missed {
+    background-color: var(--mc-danger-300);
+    color: var(--mc-danger-700);
+}
+
+/* Indicador de inscrição dispensada da exigência (mesmo pill do badge). */
+.opportunity-registration-table__execution-term-exempt {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--mc-border-radius-pill);
+    background-color: var(--mc-warning-300);
+    color: var(--mc-warning-700);
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+}
+
+/* Prazo individual vigente — linha própria, sem o traço que a precedia. */
+.opportunity-registration-table__execution-term-deadline {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--mc-gray-700);
+}
+
+/* Ações por linha com presença de botão (QA #157). */
+.opportunity-registration-table__execution-term-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/**
+ * Variante "danger outline" para a ação "Dispensar" da coluna. O BaseV2
+ * não possui .button--danger-outline global (só --primary-outline,
+ * --secondary-outline etc.), então a variante é definida com escopo nesta
+ * tabela, espelhando a estrutura de .button--primary-outline.
+ */
+.opportunity-registration-table .button--danger-outline {
+    background-color: var(--mc-white);
+    border: 2px solid var(--mc-danger-500);
+    color: var(--mc-danger-500);
+}
+
+.opportunity-registration-table .button--danger-outline:hover {
+    border-color: var(--mc-danger-700);
+    background-color: var(--mc-danger-700);
+    color: var(--mc-white);
+}

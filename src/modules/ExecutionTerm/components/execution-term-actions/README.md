@@ -43,4 +43,8 @@ window.dispatchEvent(new CustomEvent('execution-term-actions:open', {
 - `init.php`: injeção do contexto da fase final no `$MAPAS.config`;
 - `template.php`: mc-modal com mc-datepicker (data/hora) ou confirmação;
 - `script.js`: registro global via `app.component` (sem import/export);
-- `texts.php`: textos i18n (`i::__()`), acessados por `Utils.getTexts`.
+- `texts.php`: textos i18n (`i::__()`), acessados por `Utils.getTexts`;
+- `style.css`: layout do modal com escopo (QA #157) — largura estável da
+  modal, coluna de conteúdo e a correção do datetime (data flexível + hora
+  com largura fixa lado a lado), que sobrescreve as proporções 70%/30% do
+  `_mc-datepicker.scss` somente neste modal.

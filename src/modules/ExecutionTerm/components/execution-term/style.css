@@ -12,3 +12,21 @@
 .execution-term-modal .mc-file__field {
     display: inline-grid;
 }
+
+/**
+ * QA #155 — Espaçamento entre rótulo e valor nas linhas "Documento-modelo:"
+ * e "Prazo para envio:" (mesmo padrão label + valor, alinhados): o texto do
+ * rótulo estava colado no link/valor seguinte.
+ */
+.execution-term-modal .execution-term__row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.execution-term-modal .execution-term__download {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}

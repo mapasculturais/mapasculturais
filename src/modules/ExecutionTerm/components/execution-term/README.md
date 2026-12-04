@@ -57,4 +57,7 @@ mensagem de prazo encerrado, exibida pelo componente em `errorMessage`.
 - `template.php`: markup do bloco da timeline + modal (mc-modal + mc-alert +
   mc-file, sem SFC);
 - `script.js`: registro global via `app.component` (sem import/export);
-- `texts.php`: textos i18n (`i::__()`), acessados por `Utils.getTexts`.
+- `texts.php`: textos i18n (`i::__()`), acessados por `Utils.getTexts`;
+- `style.css`: ajustes de escopo da modal (QA #155) — clique restrito ao
+  controle do mc-file e espaçamento entre rótulo e valor nas linhas
+  "Documento-modelo:" / "Prazo para envio:".

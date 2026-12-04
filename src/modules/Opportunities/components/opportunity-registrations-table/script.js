@@ -1031,12 +1031,15 @@ app.component('opportunity-registrations-table', {
         /**
          * T3 (#156) — RF-A33: classe semântica do badge de status do termo
          * (pendente = enviado; perdeu prazo = pendência vencida).
+         * QA (#156): o badge virou pill (fundo 300 / texto 700 por status),
+         * estilizado no style.css do componente — as classes são
+         * modificadores BEM, não mais utilitárias de cor de texto.
          */
         executionTermStatusClass(status) {
             const classes = {
-                draft: 'warning__color',
-                pending: 'success__color',
-                missed: 'danger__color',
+                draft: 'opportunity-registration-table__execution-term-status--draft',
+                pending: 'opportunity-registration-table__execution-term-status--pending',
+                missed: 'opportunity-registration-table__execution-term-status--missed',
             };
 
             return classes[status] ?? '';

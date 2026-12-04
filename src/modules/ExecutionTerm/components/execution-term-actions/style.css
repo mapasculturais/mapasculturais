@@ -1,0 +1,91 @@
+/**
+ * QA (#157 — épico #149): layout do modal de ações do termo de execução
+ * (prorrogar prazo / dispensar / remover dispensa). Escopo: apenas este
+ * componente — o CSS global do tema não é alterado (o arquivo é
+ * enfileirado automaticamente pelo mecanismo de componentes).
+ */
+
+/* Largura estável da modal para os campos de data/hora caberem lado a
+   lado (o vue-final-modal dimensionaria o conteúdo pelo max-content). */
+.execution-term-actions.modal-container .modal-content {
+    width: 100%;
+    max-width: 34rem;
+}
+
+/* Conteúdo da modal em coluna com espaçamento consistente. */
+.execution-term-actions .execution-term-actions__content {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* Bloco "Novo prazo individual de envio (data e hora)": rótulo acima,
+   campos de data e hora lado a lado e texto de ajuda abaixo. */
+.execution-term-actions .execution-term-actions__deadline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+/**
+ * Correção do datetime na modal (QA): o campo de hora esticava em
+ * largura total e desalinhava do campo de data. Aqui a composição é
+ * fixa — data flexível à esquerda e hora com largura fixa à direita —
+ * sobrescrevendo as proporções 70%/30% do _mc-datepicker.scss somente
+ * neste modal.
+ */
+.execution-term-actions .mc-datepicker.mc-datepicker__datetime {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+}
+
+.execution-term-actions .mc-datepicker__datetime .mc-datepicker__date {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+}
+
+.execution-term-actions .mc-datepicker__datetime .mc-datepicker__time {
+    flex: 0 0 7.5rem;
+    width: auto;
+    max-width: none;
+}
+
+.execution-term-actions .mc-datepicker__datetime input {
+    width: 100%;
+}
+
+/* Em telas estreitas os campos empilham em largura total. */
+@media (max-width: 480px) {
+    .execution-term-actions .mc-datepicker.mc-datepicker__datetime {
+        flex-wrap: wrap;
+    }
+
+    .execution-term-actions .mc-datepicker__datetime .mc-datepicker__time {
+        flex: 1 1 100%;
+    }
+}
+
+/* Texto de ajuda sob os campos (data/hora selecionada, erro ou orientação
+   do 23:59). */
+.execution-term-actions .execution-term-actions__hint {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--mc-gray-700);
+}
+
+/* Número da inscrição em destaque no topo da modal. */
+.execution-term-actions .execution-term-actions__registration {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+}
+
+/* Rodapé no padrão mc-modal: botões alinhados à direita (.modal__action
+   já usa justify-content: flex-end) — garantido aqui para o caso de
+   conteúdo longo. */
+.execution-term-actions .modal__action {
+    justify-content: flex-end;
+}
