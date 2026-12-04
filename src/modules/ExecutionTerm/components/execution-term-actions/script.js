@@ -1,23 +1,31 @@
 /**
- * execution-term-actions (T4 do épico #149 — RF-A34)
+ * execution-term-actions (T4 do épico #149 — RF-A34; QA #156/#157)
  *
- * Modal de ações do gestor sobre a exigência do termo de execução, por
- * inscrição, aberto pela coluna "Termo de execução" da lista de inscritos
- * da fase final (opportunity-registrations-table) via evento global —
- * interface pública documentada no init.php deste componente:
+ * Modal ÚNICA de ações do gestor sobre a exigência do termo de execução,
+ * por inscrição, aberta pelo botão da coluna "Termo de execução" da lista
+ * de inscritos da fase final (opportunity-registrations-table) via evento
+ * global — interface pública documentada no init.php deste componente:
  *
  *     window.dispatchEvent(new CustomEvent('execution-term-actions:open', {
  *         detail: {
- *             registration: {id, number},
+ *             registration: {id, number, executionTermDeadline?, executionTermExempt?},
  *             phaseId: <id da fase final>,
- *             mode: 'extend' | 'exempt' | 'removeExemption',
  *             onSaved?: (payload) => void,
  *         }
  *     }));
  *
+ * A modal concentra (QA #156/#157, redesign aprovado pelo PO):
+ * (a) o prazo GLOBAL da fase (referência, em negrito);
+ * (b) o prazo INDIVIDUAL — vigente, definição/prorrogação (data/hora) e
+ *     remoção (volta a vigorar o global);
+ * (c) a DISPENSA da exigência e a remoção da dispensa (passos de
+ *     confirmação internos da mesma modal).
+ *
  * Gravação pelo controller próprio do módulo (POST /executionTerm/<ação>/{id}),
  * que exige @control na fase final e grava via Entity::save() (EntityRevision
- * para auditoria).
+ * para auditoria). O payload da resposta (executionTermDeadline /
+ * executionTermExempt / effectiveDeadline / status) atualiza o estado local
+ * e a linha da tabela (onSaved → refresh do slot).
  */
 
 app.component('execution-term-actions', {
@@ -35,11 +43,13 @@ app.component('execution-term-actions', {
         return {
             registration: null,
             phaseId: null,
-            mode: 'extend',
+            mode: 'manage',
             deadline: null,
             deadlineTimeSet: false,
             deadlineTouched: false,
             datepickerKey: 0,
+            currentDeadline: null,
+            exempt: false,
             saving: false,
             onSaved: null,
         };
@@ -66,27 +76,33 @@ app.component('execution-term-actions', {
 
         modalTitle() {
             const titles = {
-                extend: this.text('extend title'),
+                manage: this.text('manage title'),
                 exempt: this.text('exempt title'),
                 removeExemption: this.text('remove exemption title'),
             };
 
-            return titles[this.mode] || titles.extend;
+            return titles[this.mode] || titles.manage;
         },
 
         deadlineError() {
-            if (this.mode === 'extend' && this.deadlineTouched && !this.deadline) {
+            if (this.mode === 'manage' && this.deadlineTouched && !this.deadline) {
                 return this.text('deadline required');
             }
 
             return null;
         },
 
+        /**
+         * O "Salvar prazo" do modo manage exige um novo prazo válido; as
+         * demais ações (remover prazo individual, dispensar, remover
+         * dispensa) são disparadas com a ação explícita e só exigem o
+         * contexto carregado — ver save(action).
+         */
         canSave() {
             return this.context != null
                 && this.registration != null
                 && !this.saving
-                && (this.mode !== 'extend' || this.deadline instanceof Date);
+                && this.deadline instanceof Date;
         },
     },
 
@@ -100,10 +116,13 @@ app.component('execution-term-actions', {
 
     methods: {
         /**
-         * Interface pública: detail = {registration, phaseId, mode, onSaved?}.
+         * Interface pública: detail = {registration, phaseId, onSaved?}.
+         * O registration carrega o estado atual da linha
+         * (executionTermDeadline / executionTermExempt) para a modal abrir
+         * preenchida.
          */
         handleOpenEvent(event) {
-            const { registration, phaseId, mode, onSaved } = event?.detail || {};
+            const { registration, phaseId, onSaved } = event?.detail || {};
 
             const registration_id = this.normalizeId(registration);
 
@@ -117,8 +136,13 @@ app.component('execution-term-actions', {
                 number: registration?.number || `#${registration_id}`,
             };
             this.phaseId = phaseId;
-            this.mode = ['extend', 'exempt', 'removeExemption'].includes(mode) ? mode : 'extend';
+            this.mode = 'manage';
             this.onSaved = typeof onSaved === 'function' ? onSaved : null;
+
+            // Estado atual da linha (o valor pode chegar como McDate do
+            // populate do SDK, string crua ou null).
+            this.currentDeadline = registration?.executionTermDeadline || null;
+            this.exempt = !!registration?.executionTermExempt;
 
             // Remonta o datepicker a cada abertura (ele guarda o valor
             // digitado em estado interno — mesmo padrão do modal de
@@ -156,30 +180,42 @@ app.component('execution-term-actions', {
             this.deadline = deadline;
         },
 
-        async save() {
-            if (!this.canSave) {
-                return;
-            }
-
+        /**
+         * Executa uma ação do gestor sobre a inscrição:
+         * - extend: define/prorroga o prazo individual (exige data válida);
+         * - removeDeadline: remove o prazo individual (volta ao global);
+         * - exempt / removeExemption: dispensa / remove a dispensa.
+         */
+        async save(action) {
             const actions = {
                 extend: 'extendDeadline',
+                removeDeadline: 'extendDeadline',
                 exempt: 'exempt',
                 removeExemption: 'removeExemption',
             };
 
             const success_messages = {
                 extend: this.text('deadline saved'),
+                removeDeadline: this.text('deadline removed'),
                 exempt: this.text('exemption saved'),
                 removeExemption: this.text('exemption removed'),
             };
 
+            if (!actions[action] || !this.context || !this.registration || this.saving) {
+                return;
+            }
+
+            if (action === 'extend' && !this.canSave) {
+                return;
+            }
+
             this.saving = true;
 
             const api = new API('registration');
-            const url = Utils.createUrl('executionTerm', actions[this.mode], { id: this.registration.id });
-            const payload = this.mode === 'extend'
+            const url = Utils.createUrl('executionTerm', actions[action], { id: this.registration.id });
+            const payload = action === 'extend'
                 ? { deadline: this.formatPayloadDate(this.deadline) }
-                : {};
+                : (action === 'removeDeadline' ? { deadline: '' } : {});
 
             try {
                 const response = await api.POST(url, payload);
@@ -190,7 +226,18 @@ app.component('execution-term-actions', {
 
                 const result = await response.json().catch(() => null);
 
-                this.messages.success(success_messages[this.mode]);
+                // Atualiza o estado local com o payload recomputado pelo
+                // controller (prazo individual / dispensa vigentes).
+                if (result && typeof result === 'object') {
+                    if ('executionTermDeadline' in result) {
+                        this.currentDeadline = result.executionTermDeadline || null;
+                    }
+                    if ('executionTermExempt' in result) {
+                        this.exempt = !!result.executionTermExempt;
+                    }
+                }
+
+                this.messages.success(success_messages[action]);
                 this.onSaved?.(result);
                 this.$refs.modal?.close();
             } catch (error) {

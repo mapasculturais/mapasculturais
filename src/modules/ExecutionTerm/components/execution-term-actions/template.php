@@ -24,33 +24,12 @@ $this->import('
                     {{ registration.number }}
                 </p>
 
-                <?php /* QA (#156/#157): rótulo "Prazo global da fase:" em negrito (classe semibold da casa), com a data fora do destaque — vale para as modais de prorrogação e de dispensa (bloco compartilhado). */ ?>
+                <?php /* QA (#156/#157): bloco compartilhado — "Prazo global da fase:" em negrito (classe semibold da casa), com a data fora do destaque. */ ?>
                 <p v-if="globalDeadline" class="execution-term-actions__hint">
                     <span class="semibold">{{ text('global deadline label') }}</span> {{ globalDeadline }}
                 </p>
 
-                <?php /* Prorrogação: data/hora do novo prazo individual */ ?>
-                <div v-if="mode === 'extend'" class="execution-term-actions__deadline">
-                    <label class="semibold" for="execution-term-deadline">{{ text('new deadline label') }}</label>
-                    <mc-datepicker
-                        :key="'execution-term-deadline-' + datepickerKey"
-                        prop-id="execution-term-deadline"
-                        field-type="datetime"
-                        @update:model-value="setDeadline($event)">
-                    </mc-datepicker>
-
-                    <div v-if="deadlineError" class="execution-term-actions__hint danger__color">
-                        {{ deadlineError }}
-                    </div>
-                    <div v-else-if="deadline" class="execution-term-actions__hint">
-                        {{ text('selected deadline').replace('%s', formatDate(deadline)) }}
-                    </div>
-                    <div v-else class="execution-term-actions__hint">
-                        {{ text('no deadline hint') }}
-                    </div>
-                </div>
-
-                <?php /* Dispensa e remoção: confirmação com a consequência explícita */ ?>
+                <?php /* Confirmação da dispensa e da remoção (passos internos da modal única) */ ?>
                 <p v-if="mode === 'exempt'" class="execution-term-actions__confirm">
                     {{ text('exempt confirmation') }}
                 </p>
@@ -58,21 +37,83 @@ $this->import('
                 <p v-if="mode === 'removeExemption'" class="execution-term-actions__confirm">
                     {{ text('remove exemption confirmation') }}
                 </p>
+
+                <template v-if="mode === 'manage'">
+                    <?php /* Prazo individual: vigente (quando há) com ação de remoção (volta ao global) + campo para definir/prorrogar */ ?>
+                    <div v-if="!exempt" class="execution-term-actions__deadline">
+                        <p v-if="currentDeadline" class="execution-term-actions__current-deadline">
+                            <span class="semibold">{{ text('current deadline label') }}</span> {{ formatDate(currentDeadline) }}
+                            <button
+                                class="button button--text execution-term-actions__remove-deadline"
+                                :class="{ 'disabled': saving }"
+                                :disabled="saving"
+                                @click="save('removeDeadline')">
+
+                                {{ text('remove deadline action') }}
+                            </button>
+                        </p>
+
+                        <label class="semibold" for="execution-term-deadline">{{ currentDeadline ? text('change deadline label') : text('new deadline label') }}</label>
+                        <mc-datepicker
+                            :key="'execution-term-deadline-' + datepickerKey"
+                            prop-id="execution-term-deadline"
+                            field-type="datetime"
+                            @update:model-value="setDeadline($event)">
+                        </mc-datepicker>
+
+                        <div v-if="deadlineError" class="execution-term-actions__hint danger__color">
+                            {{ deadlineError }}
+                        </div>
+                        <div v-else-if="deadline" class="execution-term-actions__hint">
+                            {{ text('selected deadline').replace('%s', formatDate(deadline)) }}
+                        </div>
+                        <div v-else class="execution-term-actions__hint">
+                            {{ text('no deadline hint') }}
+                        </div>
+                    </div>
+
+                    <?php /* Dispensa: ação sai da coluna e vive aqui na modal (QA #156/#157) */ ?>
+                    <div class="execution-term-actions__exemption">
+                        <p v-if="exempt" class="execution-term-actions__hint">
+                            {{ text('exempted hint') }}
+                        </p>
+
+                        <button
+                            v-if="!exempt"
+                            class="button button--md button--primary-outline"
+                            @click="mode = 'exempt'">
+
+                            {{ text('exempt action') }}
+                        </button>
+
+                        <button
+                            v-else
+                            class="button button--md button--primary-outline"
+                            @click="mode = 'removeExemption'">
+
+                            {{ text('remove exemption action') }}
+                        </button>
+                    </div>
+                </template>
             </template>
         </div>
     </template>
 
     <template #actions="{ close }">
-        <button class="button button--text" @click="close()">
-            <?= i::__('Cancelar') ?>
+        <button v-if="mode === 'manage'" class="button button--text" @click="close()">
+            <?= i::__('Fechar') ?>
+        </button>
+
+        <button v-else class="button button--text" @click="mode = 'manage'">
+            <?= i::__('Voltar') ?>
         </button>
 
         <button
-            v-if="mode === 'extend'"
+            v-if="mode === 'manage' && !exempt"
             class="button button--md button--primary"
             :class="{ 'disabled': !canSave }"
             :disabled="!canSave"
-            @click="save()">
+            @click="save('extend')">
 
             {{ saving ? text('saving') : text('save deadline') }}
         </button>
@@ -82,7 +123,7 @@ $this->import('
             class="button button--md button--primary"
             :class="{ 'disabled': saving }"
             :disabled="saving"
-            @click="save()">
+            @click="save('exempt')">
 
             {{ saving ? text('saving') : text('confirm exemption') }}
         </button>
@@ -92,7 +133,7 @@ $this->import('
             class="button button--md button--primary"
             :class="{ 'disabled': saving }"
             :disabled="saving"
-            @click="save()">
+            @click="save('removeExemption')">
 
             {{ saving ? text('saving') : text('confirm remove exemption') }}
         </button>

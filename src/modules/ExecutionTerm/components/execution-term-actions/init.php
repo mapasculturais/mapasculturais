@@ -2,12 +2,16 @@
 /**
  * Componente: execution-term-actions (T4 do épico #149 — RF-A34).
  *
- * Modal de ações do GESTOR sobre a exigência do termo de execução, por
- * inscrição, na lista de inscritos da fase final:
- * - prorrogar o prazo de envio (metadado individual `executionTermDeadline`,
- *   que prevalece sobre o global da fase — `ExecutionTerm\Term::deadline()`);
- * - dispensar a inscrição da exigência (`executionTermExempt`, com
- *   confirmação) e remover a dispensa.
+ * Modal ÚNICA de ações do GESTOR sobre a exigência do termo de execução,
+ * por inscrição, na lista de inscritos da fase final (QA #156/#157 —
+ * redesign aprovado pelo PO: a coluna passa a ter UM botão por inscrição
+ * selecionada, cujo clique abre esta modal):
+ * - prazo global da fase, como referência (em negrito);
+ * - prazo INDIVIDUAL de envio (metadado `executionTermDeadline`, que
+ *   prevalece sobre o global da fase — `ExecutionTerm\Term::deadline()`):
+ *   definição/prorrogação (data/hora) e remoção (volta a vigorar o global);
+ * - dispensa da inscrição da exigência (`executionTermExempt`, com
+ *   confirmação) e remoção da dispensa.
  *
  * Abertura (interface pública, mesmo padrão do
  * opportunity-appeal-correction-assignment):
@@ -17,12 +21,10 @@
  *         {
  *             detail: {
  *                 // inscrição da FASE FINAL (Entity do SDK ou objeto com
- *                 // ao menos {id, number}).
- *                 registration: Entity|{id, number?},
- *
- *                 // 'extend' (prorrogar prazo) | 'exempt' (dispensar) |
- *                 // 'removeExemption' (remover dispensa).
- *                 mode: 'extend'|'exempt'|'removeExemption',
+ *                 // ao menos {id, number}). O estado atual da linha
+ *                 // (executionTermDeadline / executionTermExempt) é
+ *                 // carregado aqui para a modal abrir preenchida.
+ *                 registration: Entity|{id, number?, executionTermDeadline?, executionTermExempt?},
  *
  *                 // id da fase final em contexto (chave do config).
  *                 phaseId: number,
@@ -47,13 +49,15 @@
  *
  * Config injetada ($MAPAS.config.executionTermActions):
  * - `contexts[phaseId] = {windowOpen, windowClose}` — contexto da fase
- *   final (prazo global, exibido no modal como referência da prorrogação);
+ *   final (janela global; o fechamento é o prazo de referência da coluna e
+ *   da modal, e a abertura decide a cor neutra do botão antes da janela);
  *   consumido também pela opportunity-registrations-table para decidir se
  *   a coluna "Termo de execução" aparece.
  *
  * Backend consumido (controller próprio do módulo — ver docblock de
  * ExecutionTerm\Controllers\TermActions):
  * - POST /executionTerm/extendDeadline/{id}   { deadline: "Y-m-d H:i:s"|"" }
+ *   (payload vazio remove o prazo individual — "Remover prazo individual")
  * - POST /executionTerm/exempt/{id}
  * - POST /executionTerm/removeExemption/{id}
  *

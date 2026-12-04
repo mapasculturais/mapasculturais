@@ -563,6 +563,20 @@ app.component('opportunity-registrations-table', {
             registration.averageCorrectedScore = rawData.averageCorrectedScore ?? null;
             registration.scoreDifference = rawData.scoreDifference ?? null;
 
+            /*
+                T3 (#156) — RF-A33 / QA (#157): as chaves VIRTUAIS do termo
+                (executionTermStatus / executionTermFile, computadas pelo
+                enrich do ApiQuery(registration).findResult) também morriam
+                no populate — era a causa do status sempre null na lista do
+                ambiente real, embora o enrich respondesse certo na API
+                (ExecutionTermListTest consome a ApiQuery direto, sem o
+                pipeline do SDK, e por isso não reproduzia). executionTermDeadline
+                e executionTermExempt são metadados registrados e sobrevivem
+                ao populate.
+            */
+            registration.executionTermStatus = rawData.executionTermStatus ?? null;
+            registration.executionTermFile = rawData.executionTermFile ?? null;
+
             return registration;
         },
 
@@ -965,31 +979,131 @@ app.component('opportunity-registrations-table', {
         },
 
         /**
-         * T4 (#157) — RF-A34: abre o modal de ações do termo de execução
-         * (prorrogar prazo individual / dispensar / remover dispensa) pela
-         * interface pública documentada no init.php do componente
-         * execution-term-actions, com a inscrição da linha (fase final).
-         * Após a gravação, a linha/lista é recarregada pelo refresh do
-         * slot do entity-table.
+         * QA (#156/#157 — épico #149) — redesign da coluna: UM botão por
+         * inscrição selecionada abre a modal ÚNICA de ações do termo
+         * (prorrogar prazo individual / remover prazo individual /
+         * dispensar / remover dispensa) pela interface pública documentada
+         * no init.php do componente execution-term-actions. O detail carrega
+         * o estado atual da linha (prazo individual e dispensa) para a
+         * modal abrir preenchida; após cada gravação, a linha/lista é
+         * recarregada pelo refresh do slot do entity-table.
          */
-        openExecutionTermActions(entity, mode, refresh) {
+        openExecutionTermActions(entity, refresh) {
             if (!this.executionTermEnabled) {
                 return;
             }
 
             window.dispatchEvent(new CustomEvent('execution-term-actions:open', {
                 detail: {
-                    registration: { id: entity.id, number: entity.number },
+                    registration: {
+                        id: entity.id,
+                        number: entity.number,
+                        executionTermDeadline: entity.executionTermDeadline ?? null,
+                        executionTermExempt: !!entity.executionTermExempt,
+                    },
                     phaseId: this.phase.id,
-                    mode,
                     onSaved: () => refresh?.(),
                 },
             }));
         },
 
         /**
-         * T4 (#157): formata o prazo individual da linha — o valor pode
-         * chegar como McDate (populate do SDK) ou string crua.
+         * QA (#156/#157): contexto da fase final (janela global do termo),
+         * injetado pelo init do execution-term-actions.
+         */
+        executionTermContext() {
+            return $MAPAS.config.executionTermActions?.contexts?.[this.phase.id] ?? null;
+        },
+
+        /**
+         * QA (#156/#157): prazo VIGENTE da inscrição — o individual
+         * (executionTermDeadline) prevalece sobre o global da fase
+         * (windowClose do contexto) — mesma regra de Term::deadline().
+         */
+        executionTermEffectiveDeadline(entity) {
+            return entity.executionTermDeadline || this.executionTermContext()?.windowClose || null;
+        },
+
+        /**
+         * QA (#156/#157): rótulo do botão = prazo vigente formatado
+         * (data/hora). Inscrição dispensada indica o estado no rótulo.
+         */
+        executionTermButtonLabel(entity) {
+            if (entity.executionTermExempt) {
+                return this.text('termo: dispensada');
+            }
+
+            const deadline = this.executionTermEffectiveDeadline(entity);
+
+            return deadline ? this.formatExecutionTermDate(deadline) : this.text('Termo de execução');
+        },
+
+        /**
+         * QA (#156/#157): a COR do botão codifica o status, no padrão da
+         * coluna "Editável do proponente" (botão de texto sem borda, cor
+         * semântica — _opportunity-registration-table.scss):
+         * - pendente (draft, dentro do prazo, sem envio) → amarelo;
+         * - perdeu prazo (missed) → vermelho;
+         * - enviado (pending) → verde;
+         * - dispensada ou sem status ativo (ex.: janela ainda não aberta) →
+         *   neutro (sem modificador).
+         */
+        executionTermButtonClass(entity) {
+            if (entity.executionTermExempt) {
+                return 'opportunity-registration-table__execution-term-button--exempt';
+            }
+
+            const status = entity.executionTermStatus;
+
+            if (status === 'pending') {
+                return 'opportunity-registration-table__execution-term-button--sent';
+            }
+
+            if (status === 'missed') {
+                return 'opportunity-registration-table__execution-term-button--missed';
+            }
+
+            if (status === 'draft') {
+                const window_open = this.executionTermContext()?.windowOpen;
+                const open_date = window_open ? new Date(window_open) : null;
+
+                // Antes da abertura da janela não há pendência ativa — neutro.
+                if (open_date && !Number.isNaN(open_date.getTime()) && open_date > new Date()) {
+                    return '';
+                }
+
+                return 'opportunity-registration-table__execution-term-button--open';
+            }
+
+            return '';
+        },
+
+        /**
+         * QA (#156/#157): ícone do botão, acompanhando a cor semântica
+         * (mesmo vocabulário da coluna "Editável do proponente").
+         */
+        executionTermButtonIcon(entity) {
+            if (entity.executionTermExempt) {
+                return 'check';
+            }
+
+            const status = entity.executionTermStatus;
+
+            if (status === 'pending') {
+                return 'circle-checked';
+            }
+
+            if (status === 'missed') {
+                return 'exclamation';
+            }
+
+            return 'clock';
+        },
+
+        /**
+         * T4 (#157): formata o prazo vigente da linha (rótulo do botão da
+         * coluna — QA #156/#157) — o valor pode chegar como McDate
+         * (populate do SDK) ou string crua (contexto do init).
          */
         formatExecutionTermDate(value) {
             if (!value) {
@@ -1011,38 +1125,6 @@ app.component('opportunity-registrations-table', {
             } catch (error) {
                 return raw.toLocaleString();
             }
-        },
-
-        /**
-         * T3 (#156) — RF-A33: rótulo do status derivado do termo (chave
-         * virtual executionTermStatus — draft/pending/missed, computada em
-         * lote no ApiQuery(registration).findResult do módulo ExecutionTerm).
-         */
-        executionTermStatusLabel(status) {
-            const labels = {
-                draft: __('termo: rascunho', 'opportunity-registrations-table'),
-                pending: __('termo: pendente', 'opportunity-registrations-table'),
-                missed: __('termo: perdeu prazo', 'opportunity-registrations-table'),
-            };
-
-            return labels[status] ?? status;
-        },
-
-        /**
-         * T3 (#156) — RF-A33: classe semântica do badge de status do termo
-         * (pendente = enviado; perdeu prazo = pendência vencida).
-         * QA (#156): o badge virou pill (fundo 300 / texto 700 por status),
-         * estilizado no style.css do componente — as classes são
-         * modificadores BEM, não mais utilitárias de cor de texto.
-         */
-        executionTermStatusClass(status) {
-            const classes = {
-                draft: 'opportunity-registration-table__execution-term-status--draft',
-                pending: 'opportunity-registration-table__execution-term-status--pending',
-                missed: 'opportunity-registration-table__execution-term-status--missed',
-            };
-
-            return classes[status] ?? '';
         },
 
         /**

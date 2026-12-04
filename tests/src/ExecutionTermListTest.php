@@ -43,7 +43,11 @@ use Tests\Traits\UserDirector;
  *     gestor com @control e inacessibilidade a terceiros — já é coberto por
  *     ExecutionTermUploadTest::testTermFileIsPrivateAndInvisibleToThirdParties
  *     (#155), que valida canUser(view) no arquivo privado para dono, gestor
- *     e terceiro.
+ *     e terceiro;
+ * (5) o contrato do redesign da coluna (QA #156/#157): toda linha carrega
+ *     as chaves do termo (virtuais + metadados de ação do gestor) — trava
+ *     o lado da API do bug "status null no ambiente real" (a perda era no
+ *     rawProcessor/populate do SDK, corrigida no front).
  */
 class ExecutionTermListTest extends TestCase
 {
@@ -188,16 +192,19 @@ class ExecutionTermListTest extends TestCase
     }
 
     /**
-     * Consulta a lista de inscritos da fase com as chaves virtuais do termo
-     * (mesmo @select injetado pela coluna da tabela), devolvendo as linhas
-     * indexadas pelo id da inscrição.
+     * Consulta a lista de inscritos da fase com as chaves do termo (o mesmo
+     * conjunto que a coluna injeta no @select da tabela: as virtuais
+     * executionTermStatus/executionTermFile + os metadados de ação do
+     * gestor executionTermDeadline/executionTermExempt — hook
+     * component(opportunity-registrations-table).additionalHeaders),
+     * devolvendo as linhas indexadas pelo id da inscrição.
      *
      * @return array<int,array>
      */
     private function queryEnrichedRows(Opportunity $last_phase): array
     {
         $query = new ApiQuery(Registration::class, [
-            '@select' => 'id,number,executionTermStatus,executionTermFile',
+            '@select' => 'id,number,executionTermStatus,executionTermFile,executionTermDeadline,executionTermExempt',
             'opportunity' => API::EQ($last_phase->id),
             'status' => API::GTE(Registration::STATUS_DRAFT),
             '@order' => 'id ASC',
@@ -341,6 +348,76 @@ class ExecutionTermListTest extends TestCase
             $entry_for($without_term->number),
             'A inscrição sem termo não pode entrar no ZIP.'
         );
+    }
+
+    /**
+     * (5) Contrato do redesign da coluna (QA #156/#157 — épico #149): TODA
+     * linha da lista traz as chaves do termo — as virtuais
+     * (executionTermStatus / executionTermFile, com null fora da exigência)
+     * e os metadados de ação do gestor (executionTermDeadline /
+     * executionTermExempt) — que alimentam o rótulo/cor do botão único e o
+     * estado inicial da modal execution-term-actions.
+     *
+     * Regressão do bug "executionTermStatus null no ambiente real": a API
+     * sempre respondeu certo (o enrich roda no findResult); o valor morria
+     * no FRONT — o Entity.populate() do SDK descarta chaves fora de
+     * $DESCRIPTIONS e o rawProcessor da opportunity-registrations-table só
+     * copiava as colunas de nota (F4). A correção é no rawProcessor (agora
+     * copia também as virtuais do termo); este teste trava o contrato do
+     * lado da API que sustenta o redesign: as chaves existem em toda linha
+     * e os metadados de ação vêm preenchidos.
+     */
+    function testListRowsCarryTermKeysAndManagerMetadata()
+    {
+        [$admin, $last_phase] = $this->createLastPhase(new DateTime('-1 day'), new DateTime('+5 days'));
+
+        // Selecionada com prazo individual configurado
+        $proponent = $this->userDirector->createUser();
+        $with_deadline = $this->createSelectedRegistration($last_phase, $proponent);
+
+        $app = App::i();
+        $app->disableAccessControl();
+        $with_deadline->executionTermDeadline = new DateTime('2030-01-15 18:30:00');
+        $with_deadline->save(true);
+        $app->enableAccessControl();
+
+        // Selecionada dispensada
+        $proponent_exempt = $this->userDirector->createUser();
+        $exempt = $this->createSelectedRegistration($last_phase, $proponent_exempt);
+
+        $app->disableAccessControl();
+        $exempt->executionTermExempt = true;
+        $exempt->save(true);
+        $app->enableAccessControl();
+
+        $rows = $this->queryEnrichedRows($last_phase);
+
+        $this->assertNotEmpty($rows, 'A lista deve ter linhas.');
+
+        foreach ($rows as $row) {
+            $this->assertArrayHasKey('executionTermStatus', $row, 'Toda linha deve carregar a chave virtual executionTermStatus (contrato do botão da coluna).');
+            $this->assertArrayHasKey('executionTermFile', $row, 'Toda linha deve carregar a chave virtual executionTermFile (contrato do download na coluna).');
+            $this->assertArrayHasKey('executionTermDeadline', $row, 'Toda linha deve carregar o metadado executionTermDeadline (rótulo do botão = prazo vigente).');
+            $this->assertArrayHasKey('executionTermExempt', $row, 'Toda linha deve carregar o metadado executionTermExempt (estado dispensada do botão/modal).');
+        }
+
+        // O prazo individual vem preenchido na linha (metadado datetime —
+        // objeto DateTime no enrich da API).
+        $deadline_row = $rows[$with_deadline->id];
+        $this->assertNotNull($deadline_row['executionTermDeadline'], 'A linha com prazo individual deve trazer o valor no select.');
+        $this->assertEquals(
+            '2030-01-15 18:30:00',
+            $deadline_row['executionTermDeadline'] instanceof DateTime
+                ? $deadline_row['executionTermDeadline']->format('Y-m-d H:i:s')
+                : (string) $deadline_row['executionTermDeadline'],
+            'O prazo individual deve vir com o valor gravado.'
+        );
+        $this->assertEquals(Term::STATUS_DRAFT, $deadline_row['executionTermStatus'], 'Sem termo e com prazo vigente aberto (individual no futuro), o status é rascunho.');
+
+        // A dispensada vem marcada e sem status derivado.
+        $exempt_row = $rows[$exempt->id];
+        $this->assertTrue((bool) $exempt_row['executionTermExempt'], 'A linha dispensada deve trazer executionTermExempt verdadeiro.');
+        $this->assertNull($exempt_row['executionTermStatus'], 'Dispensada não tem status derivado (o botão usa o estado dispensada).');
     }
 
     /**

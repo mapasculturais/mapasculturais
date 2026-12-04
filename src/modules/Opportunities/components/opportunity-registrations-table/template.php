@@ -244,42 +244,20 @@ $entity = $this->controller->requestedEntity;
                     <span v-else>&nbsp;</span>
                 </template>
 
-                <?php /* T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" na lista de inscritos da FASE FINAL — visível apenas com a exigência ativa e gestor @control (gate via $MAPAS.config.executionTermActions, injetado pelo init do componente execution-term-actions; a presença da chave já carrega a checagem de permissão). Ações POR INSCRIÇÃO (não lote): prorrogar o prazo individual e dispensar/remover dispensa da exigência — ambas abrem o modal execution-term-actions por evento global (mesmo padrão do CA-21/F1), que grava pelo controller executionTerm com @control rechecado no servidor. Botões só nas linhas selecionadas (status 10), espelhando Term::applies(). T3 (#156) — RF-A33: a mesma coluna exibe o STATUS DERIVADO do termo (Rascunho / Pendente / Perdeu prazo — chave virtual executionTermStatus, computada em lote no ApiQuery(registration).findResult; null nas linhas fora da exigência, que ficam com traço) e o link de download individual do termo (executionTermFile.url — rota nativa file/privateFile, que recheca a permissão no arquivo). */ ?>
+                <?php /* T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" na lista de inscritos da FASE FINAL — visível apenas com a exigência ativa e gestor @control (gate via $MAPAS.config.executionTermActions, injetado pelo init do componente execution-term-actions; a presença da chave já carrega a checagem de permissão). QA (#156/#157) — redesign aprovado pelo PO: UM botão por inscrição selecionada, com o rótulo = prazo VIGENTE formatado (individual quando existe, senão o global da fase) e a COR codificando o status derivado (padrão visual da coluna "Editável do proponente": texto sem borda — amarelo = pendente, vermelho = perdeu prazo, verde = enviado, neutro = dispensada/sem status ativo). O clique abre a modal ÚNICA execution-term-actions (prazo global, prazo individual, dispensa) por evento global. O link de download individual (executionTermFile.url — rota nativa file/privateFile, que recheca a permissão no arquivo) permanece na coluna, ghost ao lado do botão — decisão registrada: o download é ação de leitura frequente e o padrão "Editável" mantém as ações diretas na célula. */ ?>
                 <template #executionTerm="{entity, refresh}">
                     <div v-if="entity.status == 10" class="opportunity-registration-table__execution-term">
-                        <?php /* QA (#156/#157): sem o traço ("-") quando o status derivado é null — a primeira linha da célula compõe o badge de status (ou "Dispensada") + o botão Baixar. */ ?>
-                        <div v-if="entity.executionTermStatus || entity.executionTermExempt || entity.executionTermFile" class="opportunity-registration-table__execution-term-summary">
-                            <span v-if="entity.executionTermStatus" class="opportunity-registration-table__execution-term-status semibold" :class="executionTermStatusClass(entity.executionTermStatus)">
-                                {{ executionTermStatusLabel(entity.executionTermStatus) }}
-                            </span>
-                            <span v-if="entity.executionTermExempt" class="opportunity-registration-table__execution-term-exempt semibold">
-                                <?= i::__('Dispensada') ?>
-                            </span>
-                            <a v-if="entity.executionTermFile" :href="entity.executionTermFile.url" class="button button--icon button--sm button--text" :title="entity.executionTermFile.name" download>
-                                <mc-icon name="download"></mc-icon> <?= i::__('Baixar') ?>
-                            </a>
-                        </div>
+                        <button
+                            class="button button--icon button--sm button--text opportunity-registration-table__execution-term-button"
+                            :class="executionTermButtonClass(entity)"
+                            @click="openExecutionTermActions(entity, refresh)">
 
-                        <span v-if="entity.executionTermDeadline && !entity.executionTermExempt" class="opportunity-registration-table__execution-term-deadline">
-                            <?= i::__('Prazo individual') ?>: <strong>{{ formatExecutionTermDate(entity.executionTermDeadline) }}</strong>
-                        </span>
+                            <mc-icon :name="executionTermButtonIcon(entity)"></mc-icon> {{ executionTermButtonLabel(entity) }}
+                        </button>
 
-                        <?php /* QA (#157): ações por linha com presença de botão — Prorrogar prazo (primary-outline), Dispensar (danger-outline, variante com escopo no style.css do componente) e Remover dispensa. */ ?>
-                        <div class="opportunity-registration-table__execution-term-actions">
-                            <template v-if="entity.executionTermExempt">
-                                <button class="button button--icon button--sm button--primary-outline" @click="openExecutionTermActions(entity, 'removeExemption', refresh)">
-                                    <mc-icon name="close"></mc-icon> <?= i::__('Remover dispensa') ?>
-                                </button>
-                            </template>
-                            <template v-else>
-                                <button class="button button--icon button--sm button--primary-outline" @click="openExecutionTermActions(entity, 'extend', refresh)">
-                                    <mc-icon name="clock"></mc-icon> <?= i::__('Prorrogar prazo') ?>
-                                </button>
-                                <button class="button button--icon button--sm button--danger-outline" @click="openExecutionTermActions(entity, 'exempt', refresh)">
-                                    <mc-icon name="circle-checked"></mc-icon> <?= i::__('Dispensar') ?>
-                                </button>
-                            </template>
-                        </div>
+                        <a v-if="entity.executionTermFile" :href="entity.executionTermFile.url" class="button button--icon button--sm button--text" :title="entity.executionTermFile.name" download>
+                            <mc-icon name="download"></mc-icon> <?= i::__('Baixar') ?>
+                        </a>
                     </div>
                     <span v-else>&nbsp;</span>
                 </template>

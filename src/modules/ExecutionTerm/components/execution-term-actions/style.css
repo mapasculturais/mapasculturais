@@ -1,6 +1,7 @@
 /**
- * QA (#157 — épico #149): layout do modal de ações do termo de execução
- * (prorrogar prazo / dispensar / remover dispensa). Escopo: apenas este
+ * QA (#157 — épico #149): layout da modal ÚNICA de ações do termo de
+ * execução (QA #156/#157 — redesign: prazo global de referência, prazo
+ * individual com remoção e dispensa na mesma modal). Escopo: apenas este
  * componente — o CSS global do tema não é alterado (o arquivo é
  * enfileirado automaticamente pelo mecanismo de componentes).
  */
@@ -81,6 +82,28 @@
 .execution-term-actions .execution-term-actions__registration {
     font-size: 1.125rem;
     line-height: 1.5rem;
+}
+
+/* Prazo individual vigente: linha com a ação de remoção ao lado. */
+.execution-term-actions .execution-term-actions__current-deadline {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.execution-term-actions .execution-term-actions__remove-deadline {
+    font-size: 0.875rem;
+}
+
+/* Seção de dispensa: separada do bloco de prazo por uma hairline. */
+.execution-term-actions .execution-term-actions__exemption {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--mc-gray-100);
 }
 
 /* Rodapé no padrão mc-modal: botões alinhados à direita (.modal__action

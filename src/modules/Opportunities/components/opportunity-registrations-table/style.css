@@ -1,101 +1,69 @@
 /**
  * QA (#156/#157 — épico #149): layout da coluna "Termo de execução" da
- * lista de inscritos da fase final. Escopo: apenas a coluna deste
+ * lista de inscritos da fase final, no redesign aprovado pelo PO — UM
+ * botão por inscrição selecionada (rótulo = prazo vigente, cor = status),
+ * com o link ghost de download ao lado. Escopo: apenas a coluna deste
  * componente — o CSS global do tema não é alterado (o arquivo é
  * enfileirado automaticamente pelo mecanismo de componentes).
  */
 
-/* Célula: badge de status (ou "Dispensada") + botão Baixar na primeira
-   linha, prazo individual (quando há override) e ações por linha abaixo. */
+/* Célula: botão principal + link ghost de download na mesma linha. */
 .opportunity-registration-table__execution-term {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 0.5rem;
     padding: 0.25rem 0;
 }
 
-.opportunity-registration-table__execution-term-summary {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-/* Badge do status derivado do termo (Rascunho / Pendente / Perdeu prazo)
-   — pill com fundo 300 e texto 700 por status, no padrão dos tokens do
-   BaseV2. */
-.opportunity-registration-table__execution-term-status {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.25rem 0.75rem;
-    border-radius: var(--mc-border-radius-pill);
-    font-size: 0.875rem;
-    line-height: 1.125rem;
-}
-
-.opportunity-registration-table__execution-term-status--draft {
-    background-color: var(--mc-warning-300);
-    color: var(--mc-warning-700);
-}
-
-.opportunity-registration-table__execution-term-status--pending {
-    background-color: var(--mc-success-300);
-    color: var(--mc-success-700);
-}
-
-.opportunity-registration-table__execution-term-status--missed {
-    background-color: var(--mc-danger-300);
-    color: var(--mc-danger-700);
-}
-
-/* Indicador de inscrição dispensada da exigência (mesmo pill do badge). */
-.opportunity-registration-table__execution-term-exempt {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.25rem 0.75rem;
-    border-radius: var(--mc-border-radius-pill);
-    background-color: var(--mc-warning-300);
-    color: var(--mc-warning-700);
-    font-size: 0.875rem;
-    line-height: 1.125rem;
-}
-
-/* Prazo individual vigente — linha própria, sem o traço que a precedia.
-   QA (#156/#157): o td do entity-table centraliza o conteúdo
-   (_entity-table.scss — tbody > tr > td { text-align: center }); sem o
-   text-align explícito, a linha quebrava centralizada na coluna estreita
-   e aparentava estar deslocada à direita, fora do fluxo (badge/botões
-   seguem align-items: flex-start do container em coluna). */
-.opportunity-registration-table__execution-term-deadline {
-    align-self: flex-start;
-    text-align: left;
-    font-size: 0.875rem;
-    line-height: 1.25rem;
+/*
+ * Botão da coluna: texto sem borda (button--text) com a COR codificando o
+ * status derivado do termo — mesmo padrão visual da coluna "Editável do
+ * proponente" (_opportunity-registration-table.scss do BaseV2: __edit-open
+ * warning, __edit-sent success, __edit-missed danger, neutro gray-700).
+ * Sem modificador (padrão): neutro — janela ainda não aberta / sem status
+ * ativo.
+ */
+.opportunity-registration-table__execution-term-button {
     color: var(--mc-gray-700);
 }
 
-/* Ações por linha com presença de botão (QA #157). */
-.opportunity-registration-table__execution-term-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+.opportunity-registration-table__execution-term-button:hover {
+    color: var(--mc-low-500);
 }
 
-/**
- * Variante "danger outline" para a ação "Dispensar" da coluna. O BaseV2
- * não possui .button--danger-outline global (só --primary-outline,
- * --secondary-outline etc.), então a variante é definida com escopo nesta
- * tabela, espelhando a estrutura de .button--primary-outline.
- */
-.opportunity-registration-table .button--danger-outline {
-    background-color: var(--mc-white);
-    border: 2px solid var(--mc-danger-500);
+/* Pendente (dentro do prazo, sem envio) → amarelo. */
+.opportunity-registration-table__execution-term-button--open {
+    color: var(--mc-warning-500);
+}
+
+.opportunity-registration-table__execution-term-button--open:hover {
+    color: var(--mc-warning-700);
+}
+
+/* Enviado dentro do prazo → verde. */
+.opportunity-registration-table__execution-term-button--sent {
+    color: var(--mc-success-500);
+}
+
+.opportunity-registration-table__execution-term-button--sent:hover {
+    color: var(--mc-success-700);
+}
+
+/* Passou o prazo e não foi enviado → vermelho. */
+.opportunity-registration-table__execution-term-button--missed {
     color: var(--mc-danger-500);
 }
 
-.opportunity-registration-table .button--danger-outline:hover {
-    border-color: var(--mc-danger-700);
-    background-color: var(--mc-danger-700);
-    color: var(--mc-white);
+.opportunity-registration-table__execution-term-button--missed:hover {
+    color: var(--mc-danger-700);
+}
+
+/* Dispensada da exigência → neutro (o rótulo "Dispensada" carrega o estado). */
+.opportunity-registration-table__execution-term-button--exempt {
+    color: var(--mc-gray-700);
+}
+
+.opportunity-registration-table__execution-term-button--exempt:hover {
+    color: var(--mc-low-500);
 }
