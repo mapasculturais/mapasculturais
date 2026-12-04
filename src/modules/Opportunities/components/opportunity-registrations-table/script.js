@@ -1041,12 +1041,28 @@ app.component('opportunity-registrations-table', {
         /**
          * QA (#156/#157): a COR do botão codifica o status, no padrão da
          * coluna "Editável do proponente" (botão de texto sem borda, cor
-         * semântica — _opportunity-registration-table.scss):
-         * - pendente (draft, dentro do prazo, sem envio) → amarelo;
-         * - perdeu prazo (missed) → vermelho;
-         * - enviado (pending) → verde;
-         * - dispensada ou sem status ativo (ex.: janela ainda não aberta) →
-         *   neutro (sem modificador).
+         * semântica — _opportunity-registration-table.scss).
+         *
+         * Retrabalho QA (#156) — a cor neutra/preta NÃO existe para
+         * pendência: por default tudo começa pendente, então o botão
+         * inicia amarelo — inclusive ANTES da janela abrir (a checagem
+         * client-side de windowOpen que rebaixava o draft para neutro foi
+         * removida; o backend — Term::status/listData — já devolve 'draft'
+         * antes da abertura). Mapeamento:
+         * - pendente (draft, sem envio) → amarelo (--open);
+         * - perdeu prazo (missed) → vermelho (--missed);
+         * - enviado (pending) → verde (--sent);
+         * - dispensada → neutro (--exempt) — estado inativo, não
+         *   pendência: é o ÚNICO caso neutro remanescente.
+         *
+         * Status null: o enrich (Term::listData) só devolve null fora da
+         * exigência — não selecionada (a coluna nem renderiza o botão) ou
+         * dispensada (tratada acima). Numa linha renderizada com exigência
+         * ativa, null é falha técnica (enrich não rodou / chave perdida no
+         * pipeline): o fallback é o amarelo de pendente, nunca o neutro —
+         * linha selecionada com exigência ativa não fica preta. O neutro
+         * sem modificador só resta como fallback defensivo quando NÃO há
+         * contexto de exigência ativa (a coluna sequer deveria renderizar).
          */
         executionTermButtonClass(entity) {
             if (entity.executionTermExempt) {
@@ -1064,18 +1080,14 @@ app.component('opportunity-registrations-table', {
             }
 
             if (status === 'draft') {
-                const window_open = this.executionTermContext()?.windowOpen;
-                const open_date = window_open ? new Date(window_open) : null;
-
-                // Antes da abertura da janela não há pendência ativa — neutro.
-                if (open_date && !Number.isNaN(open_date.getTime()) && open_date > new Date()) {
-                    return '';
-                }
-
                 return 'opportunity-registration-table__execution-term-button--open';
             }
 
-            return '';
+            // Fallback técnico (status null — ver docblock): com exigência
+            // ativa a linha selecionada está pendente por definição.
+            return this.executionTermContext()
+                ? 'opportunity-registration-table__execution-term-button--open'
+                : '';
         },
 
         /**

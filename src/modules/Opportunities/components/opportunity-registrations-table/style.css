@@ -21,8 +21,13 @@
  * status derivado do termo — mesmo padrão visual da coluna "Editável do
  * proponente" (_opportunity-registration-table.scss do BaseV2: __edit-open
  * warning, __edit-sent success, __edit-missed danger, neutro gray-700).
- * Sem modificador (padrão): neutro — janela ainda não aberta / sem status
- * ativo.
+ *
+ * Retrabalho QA (#156): a cor neutra NÃO representa pendência — por
+ * default tudo começa pendente e o botão inicia amarelo (inclusive antes
+ * da janela abrir). O neutro sem modificador resta apenas como fallback
+ * defensivo quando não há contexto de exigência ativa (a coluna sequer
+ * deveria renderizar nesse caso); o único neutro real é a dispensada
+ * (--exempt abaixo).
  */
 .opportunity-registration-table__execution-term-button {
     color: var(--mc-gray-700);
@@ -32,7 +37,7 @@
     color: var(--mc-low-500);
 }
 
-/* Pendente (dentro do prazo, sem envio) → amarelo. */
+/* Pendente (sem envio — inclusive antes da janela abrir) → amarelo. */
 .opportunity-registration-table__execution-term-button--open {
     color: var(--mc-warning-500);
 }
