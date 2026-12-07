@@ -3,6 +3,8 @@
 **Status:** Current
 **Round:** R08 (épica #149; RF-A35 do PRD)
 
+> **Nota de reconciliação (2026-12-07):** a decisão permanece Current, com três ajustes de implementação registrados como desvios da R08 (deviations.md #3, #4, #5): (a) no ramo genérico da importação, o laço streaming (`setMaxResults(1)` + `while`) foi substituído por materialização de ids + hook + `foreach` — com um filtro externo removendo candidatos, o laço anterior cairia em loop infinito (#3); (b) a liberação automática do item 5 não executa diretamente em `insert:after`/`save:after` — os hooks apenas enfileiram numa fila request-scoped e a reimportação executa num listener Doctrine `postFlush` (`ExecutionTerm\PostFlushReleaseListener`), porque o `em->clear()` da rotina de importação no meio do commit descartaria inserts pendentes (#4); (c) a descoberta das "fases de destino aplicáveis da linha" usa a query própria `getDownstreamReportingPhases` — workaround do bug pré-existente #162 (getter `entity(Opportunity).get(lastPhase)` com `return $this`, descartado pelo sistema de hooks, zerando o `nextPhase` da fase final) (#5). Os itens 1–4 e as consequências seguem como decididos.
+
 ## Contexto
 
 Com `executionTermBlocksProgression` ligado, a inscrição selecionada sem termo e sem dispensa não pode entrar na fase de execução (RF-A18) nem na prestação final de informações (RF-A29). Os dois caminhos de entrada são estruturalmente diferentes:

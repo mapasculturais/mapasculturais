@@ -95,20 +95,19 @@
 
 ## J10 — Termo de execução assinado (gestor e proponente selecionado) — R08
 
-> Jornada **especificada na R08** (épico #149; briefing em `docs/rounds/R08-2026-12-termo-execucao/briefing.md`) — torna-se as-built na entrega. Âncoras de código: a preencher no Stage 2.
+> Jornada **as-built** (épico #149, entregue no PR #163 — merge 2026-12-07). Âncoras: módulo `src/modules/ExecutionTerm/` (`Term.php`, `Module.php`, `Controllers/TermActions.php`, componentes `execution-term*/`); botão de status em `Opportunities/components/opportunity-registrations-table/script.js`; minicards em `Opportunities/components/opportunity-phases-config/`. Round record: `docs/rounds/R08-2026-12-termo-execucao/`.
 
 **Gestor:**
-1. **Configura a exigência** — na área de publicação de resultados da fase final (edição da fase, tema BaseV2), ativa "Exigir termo de execução assinado"; ao ativar, preenche a **janela de envio** (abertura/fechamento, obrigatórios), anexa opcionalmente o **documento-modelo** e decide o **bloqueio de progressão** (impedir inscrição sem termo de seguir para execução/prestação final). Desmarcar a exigência pede confirmação e limpa a configuração.
-2. **Acompanha pela lista de inscritos da fase** — coluna de status do termo por inscrição selecionada: **Rascunho** (não enviado, dentro do prazo) · **Pendente** (enviado) · **Perdeu prazo** (não enviado após o fechamento vigente).
-3. **Prorroga individualmente** — altera o prazo de uma inscrição (prevalece sobre o global da fase); o proponente é notificado.
-4. **Dispensa manualmente** — libera uma inscrição do bloqueio sem o envio do termo.
-5. **Baixa os termos** — download individual pela própria lista.
+1. **Configura a exigência** — na área de publicação de resultados da fase final (edição da fase, tema BaseV2), expande a seção colapsável "Termo de execução" (`mc-accordion`, fechada por padrão — mesmo padrão dos "Selos certificadores") e ativa "Exigir termo de execução assinado"; ao ativar, preenche a **janela de envio** (abertura/fechamento, obrigatórios), anexa opcionalmente o **documento-modelo** (somente PDF — outros tipos são recusados com mensagem explícita) e decide o **bloqueio de progressão** (impedir inscrição sem termo de seguir para execução/prestação final). Desmarcar a exigência pede confirmação e limpa a configuração. **Na lista de fases (visão colapsada)**, a fase final com exigência ativa mostra o **minicard "Termo de execução"** com a janela de envio — empilhado abaixo do minicard de recurso quando este está anexado direto na fase final.
+2. **Acompanha pela lista de inscritos da fase** — para inscrições selecionadas sob exigência ativa, um **botão de status** cujo rótulo é o **prazo vigente** (individual se houver, senão o global da fase), com cores semânticas: **amarelo** = não enviado dentro do prazo (default) · **vermelho** = perdeu prazo · **verde** = enviado · **neutro** = dispensada.
+3. **Gerencia pela modal unificada** — clicando no botão, abre a modal de ações da inscrição: o **prazo global da fase em destaque** no topo, o **prazo individual** com ações de definir/remover (remover volta a valer o global) e a **dispensa** no rodapé, entre "Fechar" e "Salvar prazo". O proponente é notificado da prorrogação.
+4. **Baixa os termos** — download individual do termo pela própria lista e **download em lote (zip)** dos termos presentes.
 
 **Proponente selecionado:**
-1. **É avisado** — notificação interna + e-mail na abertura do prazo (e lembrete perto do vencimento).
+1. **É avisado** — notificação interna + e-mail na abertura do prazo (e lembrete perto do vencimento, via job diário).
 2. **Abre o acompanhamento da inscrição** — com a exigência ativa e a inscrição selecionada, vê o **modelo** (se anexado), o **prazo vigente** (individual se houver, senão o global) e o **status do envio**.
-3. **Anexa o termo assinado** — um único arquivo; envio **recusado fora do prazo vigente**.
-4. **Efeito no fluxo** — com o bloqueio ligado, o envio libera a inscrição **automaticamente** para a fase de execução/prestação final; sem envio (e sem dispensa), a inscrição não participa dessas fases.
+3. **Anexa o termo assinado** — **um único arquivo PDF** (outros tipos são recusados com mensagem explícita exibida na modal); envio **recusado fora do prazo vigente** com mensagem de prazo encerrado; **substituição do arquivo permitida dentro do prazo** (grupo unique, auto-replace).
+4. **Efeito no fluxo** — com o bloqueio ligado, o envio libera a inscrição **automaticamente** para a fase de execução/prestação final (reimportação via listener `postFlush`); sem envio (e sem dispensa), a inscrição não participa dessas fases.
 
 ---
 
