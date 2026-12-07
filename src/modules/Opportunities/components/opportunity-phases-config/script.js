@@ -102,6 +102,24 @@ app.component('opportunity-phases-config', {
             this.phases.splice(this.lastPhaseIndex + 1, 0, collectionPhase, evaluationPhase);
         },
 
+        /**
+         * Retorna a fase de recurso associada ao item do stepper, conforme a
+         * origem dos dados: no item da fase de avaliação o recurso chega em
+         * item.opportunity.appealPhase; no item da fase final de publicação
+         * (recurso anexado direto na publicação) chega em item.appealPhase.
+         */
+        appealPhaseOf(item) {
+            if (item.__objectType === 'evaluationmethodconfiguration') {
+                return item.opportunity?.appealPhase;
+            }
+
+            if (item.isLastPhase) {
+                return item.appealPhase;
+            }
+
+            return null;
+        },
+
         showPublishTimestamp(phase) {
             const previousPhase = this.getPreviousPhase(phase);
             const nextPhase = this.getNextPhase(phase);
