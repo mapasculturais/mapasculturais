@@ -105,6 +105,34 @@ $this->import('
            </div>
         </div>
 
+        <!--
+            Mini card do termo de execução (#154): espelha o mini card de
+            recurso acima (mesmas classes/estilo), exibido na visão colapsada
+            da fase final de publicação quando a exigência está ativa. Fica
+            posicionado DEPOIS do mini card de recurso no slot, garantindo a
+            ordem: fase → mini card recurso → mini card termo. Os metadados
+            executionTerm* chegam no simplify das fases via hook
+            module(OpportunityPhases).dataCollectionPhaseData (módulo
+            ExecutionTerm) e viram McDate no populate da Entity (type
+            datetime), assim como registrationFrom/evaluationFrom.
+        -->
+        <div v-if="!step?.active && item.isLastPhase && item.executionTermRequired" class="appeal-phase-info">
+           <div class="data-collection">
+                <div>
+                    <small><strong><?= i::__("Termo de execução") ?></strong></small>
+                </div>
+                <div class="data-collection-dates">
+                    <small>
+                        {{item?.executionTermWindowOpen?.date('2-digit year')}} {{item?.executionTermWindowOpen?.time('numeric')}}
+                    </small>
+                    <small><strong><?= i::__("à") ?></strong></small>
+                    <small>
+                        {{item?.executionTermWindowClose?.date('2-digit year')}} {{item?.executionTermWindowClose?.time('numeric')}}
+                    </small>
+                </div>
+           </div>
+        </div>
+
         <template v-if="phases[index + 1]?.isLastPhase">
             <div v-if="showButtons() && entity.registrationFrom && entity.registrationTo" class="add-phase grid-12">
                 <div class="add-phase__evaluation col-12">
