@@ -1,0 +1,179 @@
+/**
+ * QA (#157 — épico #149): layout da modal ÚNICA de ações do termo de
+ * execução (QA #156/#157 — redesign: prazo global de referência, prazo
+ * individual com remoção e dispensa na mesma modal). Escopo: apenas este
+ * componente — o CSS global do tema não é alterado (o arquivo é
+ * enfileirado automaticamente pelo mecanismo de componentes).
+ */
+
+/* Largura estável da modal para os campos de data/hora caberem lado a
+   lado (o vue-final-modal dimensionaria o conteúdo pelo max-content). */
+.execution-term-actions.modal-container .modal-content {
+    width: 100%;
+    max-width: 34rem;
+}
+
+/* Conteúdo da modal em coluna com espaçamento consistente. */
+.execution-term-actions .execution-term-actions__content {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* Bloco "Novo prazo individual de envio (data e hora)": rótulo acima,
+   campos de data e hora lado a lado e texto de ajuda abaixo. */
+.execution-term-actions .execution-term-actions__deadline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+/**
+ * Correção do datetime na modal (QA): o campo de hora esticava em
+ * largura total e desalinhava do campo de data. Aqui a composição é
+ * fixa — data flexível à esquerda e hora com largura fixa à direita —
+ * sobrescrevendo as proporções 70%/30% do _mc-datepicker.scss somente
+ * neste modal.
+ */
+.execution-term-actions .mc-datepicker.mc-datepicker__datetime {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+}
+
+.execution-term-actions .mc-datepicker__datetime .mc-datepicker__date {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+}
+
+.execution-term-actions .mc-datepicker__datetime .mc-datepicker__time {
+    flex: 0 0 7.5rem;
+    width: auto;
+    max-width: none;
+}
+
+.execution-term-actions .mc-datepicker__datetime input {
+    width: 100%;
+}
+
+/* Em telas estreitas os campos empilham em largura total. */
+@media (max-width: 480px) {
+    .execution-term-actions .mc-datepicker.mc-datepicker__datetime {
+        flex-wrap: wrap;
+    }
+
+    .execution-term-actions .mc-datepicker__datetime .mc-datepicker__time {
+        flex: 1 1 100%;
+    }
+}
+
+/* Texto de ajuda sob os campos (data/hora selecionada, erro ou orientação
+   do 23:59). */
+.execution-term-actions .execution-term-actions__hint {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--mc-gray-700);
+}
+
+/* Número da inscrição em destaque no topo da modal. */
+.execution-term-actions .execution-term-actions__registration {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+}
+
+/* Prazo individual vigente: linha com rótulo + valor e a ação de remoção
+   como botão alinhado à direita (QA #157 — grid da modal). */
+.execution-term-actions .execution-term-actions__current-deadline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+}
+
+.execution-term-actions .execution-term-actions__current-deadline-text {
+    margin: 0;
+}
+
+/**
+ * QA (#157): "Remover prazo individual" como botão outline danger de
+ * ESCOPO — o tema não tem variante danger global (só button--text-danger
+ * ghost e button--delete de ícone); o vocabulário (--mc-danger-500/700)
+ * é o mesmo do status "perdeu prazo" da coluna (style.css da
+ * opportunity-registrations-table). margin-left:auto alinha o botão à
+ * direita no grid da modal.
+ */
+.execution-term-actions .execution-term-actions__remove-deadline {
+    margin-left: auto;
+    background-color: var(--mc-white);
+    border: 2px solid var(--mc-danger-500);
+    color: var(--mc-danger-500);
+}
+
+.execution-term-actions .execution-term-actions__remove-deadline:hover {
+    background-color: var(--mc-danger-700);
+    border-color: var(--mc-danger-700);
+    color: var(--mc-white);
+}
+
+/* Aviso da dispensa vigente: separado do bloco de prazo por uma
+   hairline (a ação em si foi para o rodapé — QA #157). */
+.execution-term-actions .execution-term-actions__exemption {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--mc-gray-100);
+}
+
+/**
+ * QA (#157): "Dispensar da exigência" / "Remover dispensa" no rodapé da
+ * modal com o MESMO outline danger de escopo do "Remover prazo
+ * individual" (vocabulário --mc-danger-500/700 do status "perdeu
+ * prazo"). Sem margin-left:auto: o rodapé já alinha os botões à direita
+ * (.modal__action usa justify-content: flex-end).
+ */
+.execution-term-actions .execution-term-actions__exemption-action {
+    background-color: var(--mc-white);
+    border: 2px solid var(--mc-danger-500);
+    color: var(--mc-danger-500);
+}
+
+.execution-term-actions .execution-term-actions__exemption-action:hover {
+    background-color: var(--mc-danger-700);
+    border-color: var(--mc-danger-700);
+    color: var(--mc-white);
+}
+
+/**
+ * QA (#157 — retrabalho): rodapé da modal unificada com as TRÊS ações na
+ * MESMA fileira, alinhadas à direita (padrão da casa: .modal__action usa
+ * justify-content: flex-end — mc-modal/style.css). Causa do desalinhamento:
+ * o gap padrão do rodapé da mc-modal (24px) somado aos botões "Fechar"
+ * (button--text), "Dispensar da exigência" e "Salvar prazo" (button--md)
+ * estoura a largura útil da modal (34rem − paddings ≈ 31rem), e o
+ * flex-wrap: wrap derrubava o "Salvar prazo" para a linha de baixo.
+ * Correção de escopo: fileira sem quebra (nowrap), gap idiomático menor e
+ * alinhamento à direita garantido. Se a largura for apertada demais, o
+ * texto do botão quebra internamente em vez de derrubar a fileira.
+ */
+.execution-term-actions .modal__action {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem 1rem;
+}
+
+/* Fallback responsivo: abaixo de 800px a regra global da mc-modal
+   (.modal__action .button { width: 100% }) empilha os botões em largura
+   total na ordem do DOM (Fechar/Voltar, ação de dispensa, ação primária
+   por último) — o wrap precisa voltar para o empilhamento acontecer. */
+@media (max-width: 800px) {
+    .execution-term-actions .modal__action {
+        flex-wrap: wrap;
+    }
+}

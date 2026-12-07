@@ -145,6 +145,7 @@ $hide_phase_dates = $entity->opportunity->firstPhase->hidePhaseDates;
 
                     </template>
                 </mc-card>
+                <?php $this->applyTemplateHook('registration-acompanhamento-tab', 'end', [$entity]) ?>
             </div>
         </mc-tab>
 

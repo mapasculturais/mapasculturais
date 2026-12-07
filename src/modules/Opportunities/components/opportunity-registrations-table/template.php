@@ -63,6 +63,16 @@ $entity = $this->controller->requestedEntity;
 
                                 <?= i::__('Autoaplicar nas designações de correção') ?>
                             </button>
+                            <?php /* T3 (#156) — RF-A33 (épico #149): download em lote (ZIP) dos termos de execução da fase final, na área de ações da tabela (mesmo slot do "Autoaplicar nas designações"). Visível no mesmo gate da coluna (fase final + exigência ativa + gestor @control); o endpoint GET_executionTermsZip do controller executionTerm recheca @control no servidor e inclui só as inscrições com termo presente (as ausentes não bloqueiam). */ ?>
+                            <a
+                                v-if="executionTermEnabled"
+                                class="button button--primary"
+                                :href="executionTermsZipUrl()"
+                                title="<?= i::esc_attr__('Baixar todos os termos de execução enviados nesta fase (ZIP)') ?>"
+                                aria-label="<?= i::esc_attr__('Baixar todos os termos de execução enviados nesta fase (ZIP)') ?>">
+
+                                <mc-icon name="download"></mc-icon> <?= i::__('Baixar termos de execução') ?>
+                            </a>
                             <mc-export-spreadsheet :owner="phase" endpoint="registrations" :params="{entityType: 'registration', '@select': spreadsheetQuery['@select'], '@order': spreadsheetQuery['@order'], query: spreadsheetQuery}" group="registrations-spreadsheets"></mc-export-spreadsheet>
                         <?php $this->applyTemplateHook('registration-list-actions-entity-table', 'end', ['entity' => $entity]); ?>
                         </div>
@@ -231,6 +241,24 @@ $entity = $this->controller->requestedEntity;
                     <button v-if="entity.status == 10" class="button button--icon button--sm button--text opportunity-registration-table__appeal-correction" @click="openAppealCorrectionAssignment(entity)">
                         <mc-icon name="edit"></mc-icon> <?= i::__('Designar correção') ?>
                     </button>
+                    <span v-else>&nbsp;</span>
+                </template>
+
+                <?php /* T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" na lista de inscritos da FASE FINAL — visível apenas com a exigência ativa e gestor @control (gate via $MAPAS.config.executionTermActions, injetado pelo init do componente execution-term-actions; a presença da chave já carrega a checagem de permissão). QA (#156/#157) — redesign aprovado pelo PO: UM botão por inscrição selecionada, com o rótulo = prazo VIGENTE formatado (individual quando existe, senão o global da fase) e a COR codificando o status derivado (padrão visual da coluna "Editável do proponente": texto sem borda — amarelo = pendente, vermelho = perdeu prazo, verde = enviado, neutro = dispensada/sem status ativo). O clique abre a modal ÚNICA execution-term-actions (prazo global, prazo individual, dispensa) por evento global. O link de download individual (executionTermFile.url — rota nativa file/privateFile, que recheca a permissão no arquivo) permanece na coluna, ghost ao lado do botão — decisão registrada: o download é ação de leitura frequente e o padrão "Editável" mantém as ações diretas na célula. */ ?>
+                <template #executionTerm="{entity, refresh}">
+                    <div v-if="entity.status == 10" class="opportunity-registration-table__execution-term">
+                        <button
+                            class="button button--icon button--sm button--text opportunity-registration-table__execution-term-button"
+                            :class="executionTermButtonClass(entity)"
+                            @click="openExecutionTermActions(entity, refresh)">
+
+                            <mc-icon :name="executionTermButtonIcon(entity)"></mc-icon> {{ executionTermButtonLabel(entity) }}
+                        </button>
+
+                        <a v-if="entity.executionTermFile" :href="entity.executionTermFile.url" class="button button--icon button--sm button--text" :title="entity.executionTermFile.name" download>
+                            <mc-icon name="download"></mc-icon> <?= i::__('Baixar') ?>
+                        </a>
+                    </div>
                     <span v-else>&nbsp;</span>
                 </template>
 

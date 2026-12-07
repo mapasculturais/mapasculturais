@@ -1860,7 +1860,16 @@ abstract class Opportunity extends \MapasCulturais\Entity
         return $revision_data;
     }
 
-    function unregisterRegistrationMetadata(bool $include_previous_phases = false){
+    function unregisterRegistrationMetadata(bool $include_previous_phases = false, ?array &$visited_phases = null){
+        // Guarda de ciclo (QA #155): com mais de uma fase marcada como
+        // isLastPhase na mesma oportunidade, o getter previousPhase
+        // (OpportunityPhases/Module.php) pode formar um ciclo (ex.:
+        // A.previousPhase = B e B.previousPhase = A) e a caminhada abaixo
+        // entraria em recursão infinita. Os ids visitados são propagados
+        // pela cadeia recursiva e cortam o ciclo no primeiro reencontro.
+        $visited_phases = $visited_phases ?? [];
+        $visited_phases[$this->id] = true;
+
         $app = App::i();
 
         $registered_metadata = $app->getRegisteredMetadata(Registration::class);
@@ -1875,12 +1884,18 @@ abstract class Opportunity extends \MapasCulturais\Entity
             }
         }
 
-        if($include_previous_phases && ($previous_phase = $this->previousPhase)) {
-            $previous_phase->unregisterRegistrationMetadata(true);
+        if($include_previous_phases && ($previous_phase = $this->previousPhase) && !isset($visited_phases[$previous_phase->id])) {
+            $previous_phase->unregisterRegistrationMetadata(true, $visited_phases);
         }
     }
 
-    function registerRegistrationMetadata($also_previous_phases = false){
+    function registerRegistrationMetadata($also_previous_phases = false, ?array &$visited_phases = null){
+        // Guarda de ciclo (QA #155): mesmo mecanismo e justificativa de
+        // unregisterRegistrationMetadata() — sem ela, uma cadeia de fases
+        // com ciclo no getter previousPhase (duas fases com isLastPhase=1)
+        // recursa indefinidamente até estourar o max_execution_time.
+        $visited_phases = $visited_phases ?? [];
+        $visited_phases[$this->id] = true;
 
         $app = App::i();
 
@@ -1999,7 +2014,9 @@ abstract class Opportunity extends \MapasCulturais\Entity
         $app->applyHookBoundTo($this, "{$this->hookPrefix}.registrationMetadata");
 
         if($previous_phase = $this->previousPhase) {
-            $previous_phase->registerRegistrationMetadata();
+            if (!isset($visited_phases[$previous_phase->id])) {
+                $previous_phase->registerRegistrationMetadata(false, $visited_phases);
+            }
         }
 
     }

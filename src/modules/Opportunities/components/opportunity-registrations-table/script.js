@@ -143,6 +143,18 @@ app.component('opportunity-registrations-table', {
             && !!appeal_score_method
             && appeal_score_method !== 'technical';
 
+        /*
+            T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" com
+            ações por inscrição (prorrogar prazo individual / dispensar da
+            exigência). O contexto (contexts) é injetado pelo init.php do
+            componente execution-term-actions SOMENTE quando a fase em
+            contexto é a final, com a exigência ativa, e o usuário tem
+            @control nela (ExecutionTerm\Module::isTermActionsContext) — a
+            presença da chave já carrega a checagem de permissão.
+        */
+        const execution_term_contexts = $MAPAS.config.executionTermActions?.contexts || {};
+        const execution_term_enabled = (execution_term_contexts[this.phase.id] ?? null) != null;
+
         const fieldTypes = ['select', 'boolean', 'checkbox', 'multiselect', 'checkboxes', 'agent-owner-field', 'agent-collective-field'];
 
         for(let key of Object.keys($DESC)) {
@@ -239,6 +251,11 @@ app.component('opportunity-registrations-table', {
             visible += ',appealCorrection';
         }
 
+        // T4 (#157): coluna do termo de execução visível apenas no contexto elegível
+        if(execution_term_enabled) {
+            visible += ',executionTerm';
+        }
+
         // bankFields: subcolunas devem aparecer por padrão (antes o campo único
         // "Dados bancários" ficava oculto até o usuário marcar; com a expansão
         // em colunas, sem isso a tabela some o campo por completo).
@@ -266,6 +283,7 @@ app.component('opportunity-registrations-table', {
             avaliableFields,
             visible,
             appealCorrectionEnabled: appeal_correction_enabled,
+            executionTermEnabled: execution_term_enabled,
             appealMainPhaseId: appeal_context?.mainPhaseId ?? null,
             appealMainRegistrations: {},
             appealScoreShowDifference,
@@ -421,6 +439,16 @@ app.component('opportunity-registrations-table', {
                 });
             }
 
+            // T4 (#157): coluna do termo de execução (fase final com
+            // exigência ativa + gestor @control), imediatamente antes da
+            // coluna de status (sticky right).
+            if(this.executionTermEnabled && !itens.some(item => item.value === 'executionTerm')) {
+                itens.splice(itens.length - 1, 0, {
+                    text: __('Termo de execução', 'opportunity-registrations-table'),
+                    value: 'executionTerm',
+                });
+            }
+
             // Pontuação final (score = avaliação + bônus). Exibir na fase técnica,
             // em fases posteriores a uma técnica, na publicação do resultado, ou
             // quando o edital tem (ou terá) fase técnica — senão o default de
@@ -534,6 +562,20 @@ app.component('opportunity-registrations-table', {
             registration.averageOriginalScore = rawData.averageOriginalScore ?? null;
             registration.averageCorrectedScore = rawData.averageCorrectedScore ?? null;
             registration.scoreDifference = rawData.scoreDifference ?? null;
+
+            /*
+                T3 (#156) — RF-A33 / QA (#157): as chaves VIRTUAIS do termo
+                (executionTermStatus / executionTermFile, computadas pelo
+                enrich do ApiQuery(registration).findResult) também morriam
+                no populate — era a causa do status sempre null na lista do
+                ambiente real, embora o enrich respondesse certo na API
+                (ExecutionTermListTest consome a ApiQuery direto, sem o
+                pipeline do SDK, e por isso não reproduzia). executionTermDeadline
+                e executionTermExempt são metadados registrados e sobrevivem
+                ao populate.
+            */
+            registration.executionTermStatus = rawData.executionTermStatus ?? null;
+            registration.executionTermFile = rawData.executionTermFile ?? null;
 
             return registration;
         },
@@ -934,6 +976,176 @@ app.component('opportunity-registrations-table', {
             window.dispatchEvent(new CustomEvent('opportunity-appeal-bulk-auto-apply:open', {
                 detail: { phase: { id: this.phase.id } },
             }));
+        },
+
+        /**
+         * QA (#156/#157 — épico #149) — redesign da coluna: UM botão por
+         * inscrição selecionada abre a modal ÚNICA de ações do termo
+         * (prorrogar prazo individual / remover prazo individual /
+         * dispensar / remover dispensa) pela interface pública documentada
+         * no init.php do componente execution-term-actions. O detail carrega
+         * o estado atual da linha (prazo individual e dispensa) para a
+         * modal abrir preenchida; após cada gravação, a linha/lista é
+         * recarregada pelo refresh do slot do entity-table.
+         */
+        openExecutionTermActions(entity, refresh) {
+            if (!this.executionTermEnabled) {
+                return;
+            }
+
+            window.dispatchEvent(new CustomEvent('execution-term-actions:open', {
+                detail: {
+                    registration: {
+                        id: entity.id,
+                        number: entity.number,
+                        executionTermDeadline: entity.executionTermDeadline ?? null,
+                        executionTermExempt: !!entity.executionTermExempt,
+                    },
+                    phaseId: this.phase.id,
+                    onSaved: () => refresh?.(),
+                },
+            }));
+        },
+
+        /**
+         * QA (#156/#157): contexto da fase final (janela global do termo),
+         * injetado pelo init do execution-term-actions.
+         */
+        executionTermContext() {
+            return $MAPAS.config.executionTermActions?.contexts?.[this.phase.id] ?? null;
+        },
+
+        /**
+         * QA (#156/#157): prazo VIGENTE da inscrição — o individual
+         * (executionTermDeadline) prevalece sobre o global da fase
+         * (windowClose do contexto) — mesma regra de Term::deadline().
+         */
+        executionTermEffectiveDeadline(entity) {
+            return entity.executionTermDeadline || this.executionTermContext()?.windowClose || null;
+        },
+
+        /**
+         * QA (#156/#157): rótulo do botão = prazo vigente formatado
+         * (data/hora). Inscrição dispensada indica o estado no rótulo.
+         */
+        executionTermButtonLabel(entity) {
+            if (entity.executionTermExempt) {
+                return this.text('termo: dispensada');
+            }
+
+            const deadline = this.executionTermEffectiveDeadline(entity);
+
+            return deadline ? this.formatExecutionTermDate(deadline) : this.text('Termo de execução');
+        },
+
+        /**
+         * QA (#156/#157): a COR do botão codifica o status, no padrão da
+         * coluna "Editável do proponente" (botão de texto sem borda, cor
+         * semântica — _opportunity-registration-table.scss).
+         *
+         * Retrabalho QA (#156) — a cor neutra/preta NÃO existe para
+         * pendência: por default tudo começa pendente, então o botão
+         * inicia amarelo — inclusive ANTES da janela abrir (a checagem
+         * client-side de windowOpen que rebaixava o draft para neutro foi
+         * removida; o backend — Term::status/listData — já devolve 'draft'
+         * antes da abertura). Mapeamento:
+         * - pendente (draft, sem envio) → amarelo (--open);
+         * - perdeu prazo (missed) → vermelho (--missed);
+         * - enviado (pending) → verde (--sent);
+         * - dispensada → neutro (--exempt) — estado inativo, não
+         *   pendência: é o ÚNICO caso neutro remanescente.
+         *
+         * Status null: o enrich (Term::listData) só devolve null fora da
+         * exigência — não selecionada (a coluna nem renderiza o botão) ou
+         * dispensada (tratada acima). Numa linha renderizada com exigência
+         * ativa, null é falha técnica (enrich não rodou / chave perdida no
+         * pipeline): o fallback é o amarelo de pendente, nunca o neutro —
+         * linha selecionada com exigência ativa não fica preta. O neutro
+         * sem modificador só resta como fallback defensivo quando NÃO há
+         * contexto de exigência ativa (a coluna sequer deveria renderizar).
+         */
+        executionTermButtonClass(entity) {
+            if (entity.executionTermExempt) {
+                return 'opportunity-registration-table__execution-term-button--exempt';
+            }
+
+            const status = entity.executionTermStatus;
+
+            if (status === 'pending') {
+                return 'opportunity-registration-table__execution-term-button--sent';
+            }
+
+            if (status === 'missed') {
+                return 'opportunity-registration-table__execution-term-button--missed';
+            }
+
+            if (status === 'draft') {
+                return 'opportunity-registration-table__execution-term-button--open';
+            }
+
+            // Fallback técnico (status null — ver docblock): com exigência
+            // ativa a linha selecionada está pendente por definição.
+            return this.executionTermContext()
+                ? 'opportunity-registration-table__execution-term-button--open'
+                : '';
+        },
+
+        /**
+         * QA (#156/#157): ícone do botão, acompanhando a cor semântica
+         * (mesmo vocabulário da coluna "Editável do proponente").
+         */
+        executionTermButtonIcon(entity) {
+            if (entity.executionTermExempt) {
+                return 'check';
+            }
+
+            const status = entity.executionTermStatus;
+
+            if (status === 'pending') {
+                return 'circle-checked';
+            }
+
+            if (status === 'missed') {
+                return 'exclamation';
+            }
+
+            return 'clock';
+        },
+
+        /**
+         * T4 (#157): formata o prazo vigente da linha (rótulo do botão da
+         * coluna — QA #156/#157) — o valor pode chegar como McDate
+         * (populate do SDK) ou string crua (contexto do init).
+         */
+        formatExecutionTermDate(value) {
+            if (!value) {
+                return '';
+            }
+
+            if (typeof value === 'object' && typeof value.date === 'function') {
+                return `${value.date('2-digit year')} ${value.time()}`;
+            }
+
+            const raw = value instanceof Date ? value : new Date(typeof value === 'object' ? (value.date ?? value) : value);
+            if (Number.isNaN(raw.getTime())) {
+                return String(value);
+            }
+
+            try {
+                const mcdate = new McDate(raw);
+                return `${mcdate.date('2-digit year')} ${mcdate.time()}`;
+            } catch (error) {
+                return raw.toLocaleString();
+            }
+        },
+
+        /**
+         * T3 (#156) — RF-A33: URL do download em lote (ZIP) dos termos da
+         * fase final (GET_executionTermsZip do controller executionTerm;
+         * @control rechecado no servidor).
+         */
+        executionTermsZipUrl() {
+            return Utils.createUrl('executionTerm', 'executionTermsZip', { id: this.phase.id });
         },
     }
 });
