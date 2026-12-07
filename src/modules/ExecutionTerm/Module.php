@@ -374,9 +374,17 @@ class Module extends \MapasCulturais\Module
         // chaves desconhecidas (o processEntities as preenche com null) e o
         // hook ApiQuery(registration).findResult abaixo as computa em lote
         // (precedente OpportunityAppealPhase\Module.php:141-144).
-        $app->hook('component(opportunity-registrations-table).additionalHeaders', function (&$default_headers, &$default_select, &$available_fields) {
-            /** @var \MapasCulturais\Themes\BaseV2\Theme $this */
-            if (Module::isTermActionsContext($this)) {
+        //
+        // QA (#156/#157): o init.php da tabela aplica este hook com
+        // $app->applyHook — SEM binding (Hooks::apply não religa o callback):
+        // aqui $this é a instância do Module (não o tema) e
+        // Module->controller é sempre null, então isTermActionsContext($this)
+        // nunca era verdadeiro e as chaves virtuais nunca entravam no
+        // @select — o findResult saía sem o enrich e a coluna caía no
+        // fallback amarelo para TODAS as linhas. O tema corrente é resolvido
+        // por $app->view (precedente OpportunityPhases/Module.php:69).
+        $app->hook('component(opportunity-registrations-table).additionalHeaders', function (&$default_headers, &$default_select, &$available_fields) use ($app) {
+            if (Module::isTermActionsContext($app->view)) {
                 $default_select .= ',executionTermDeadline,executionTermExempt,executionTermStatus,executionTermFile';
             }
         });
@@ -537,10 +545,17 @@ class Module extends \MapasCulturais\Module
      * `@control` nela. Usado pelo hook do @select da tabela e pelo init do
      * componente execution-term-actions (gate da coluna e do modal — o
      * servidor recheca `@control` em cada ação do controller).
+     *
+     * O tema pode ser informado explicitamente (init.php de componentes,
+     * onde $this é o tema); sem parâmetro, resolve o tema corrente por
+     * App::i()->view — o hook additionalHeaders é aplicado SEM binding
+     * (ver o hook no _init).
      */
-    public static function isTermActionsContext($theme): bool
+    public static function isTermActionsContext($theme = null): bool
     {
-        $requested_entity = $theme->controller->requestedEntity ?? null;
+        $theme = $theme ?: App::i()->view;
+
+        $requested_entity = $theme?->controller->requestedEntity ?? null;
         $opportunity = $requested_entity ? $theme->getOpportunityFromEntity($requested_entity) : null;
 
         return $opportunity instanceof Opportunity

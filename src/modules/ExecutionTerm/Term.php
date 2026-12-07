@@ -50,9 +50,17 @@ class Term
 
         // Dispensa manual (executionTermExempt — T4): a guarda de metadado
         // registrado protege a leitura caso o módulo esteja pela metade
-        // (metadado não registrado lança exceção no acesso).
-        if (self::isMetadataRegistered('executionTermExempt') && $registration->executionTermExempt) {
-            return false;
+        // (metadado não registrado lança exceção no acesso). A leitura é
+        // pelo getMetadata (valor bruto persistido, serializado como
+        // '1'/'0'): o magic getter filtra metadados PRIVADOS para quem não
+        // tem viewPrivateData (Traits/EntityMetadata.php:133-147) e a
+        // dispensa sumiria dependendo de quem executa — a regra de domínio
+        // não pode depender do usuário corrente.
+        if (self::isMetadataRegistered('executionTermExempt')) {
+            $exempt = $registration->getMetadata('executionTermExempt');
+            if ($exempt === '1' || $exempt === true || $exempt === 1) {
+                return false;
+            }
         }
 
         return true;
@@ -92,7 +100,13 @@ class Term
     public static function deadline(Registration $registration): ?DateTime
     {
         if (self::isMetadataRegistered('executionTermDeadline')) {
-            $individual = $registration->executionTermDeadline;
+            // Leitura pelo getMetadata (valor bruto persistido): o magic
+            // getter filtra metadados PRIVADOS para quem não tem
+            // viewPrivateData (Traits/EntityMetadata.php:133-147) e o prazo
+            // individual cairia silenciosamente para o global da fase —
+            // ex.: computaria "rascunho" em vez de "perdeu prazo" quando o
+            // usuário corrente não tem a permissão (jobs, CLI, terceiros).
+            $individual = $registration->getMetadata('executionTermDeadline');
 
             if ($individual instanceof DateTime) {
                 return $individual;

@@ -219,6 +219,19 @@ class ExecutionTermListTest extends TestCase
     }
 
     /**
+     * Recarrega a inscrição do banco (limpa o EntityManager), garantindo
+     * que a leitura dos metadados vem do persistido.
+     */
+    private function reload(Registration $registration): Registration
+    {
+        $app = App::i();
+        $id = $registration->id;
+        $app->em->clear();
+
+        return $app->repo('Registration')->find($id);
+    }
+
+    /**
      * (1) Os 3 estados do status derivado no enrich em lote, conforme
      * arquivo + prazo vigente; inscrições fora da exigência (não
      * selecionada, dispensada) ficam com status/arquivo null (célula com
@@ -469,5 +482,205 @@ class ExecutionTermListTest extends TestCase
         );
 
         $this->assertNull(Term::file($registration), 'O cenário de permissão não deve ter criado termo.');
+    }
+
+    /**
+     * (6) Regressão QA (#156/#157 — épico #149): prazo INDIVIDUAL vencido
+     * sem envio computa "perdeu prazo" — com a janela global ABERTA, é o
+     * individual que manda. A regra é única: mesmo resultado no enrich da
+     * lista (Term::listData via findResult) e na entidade (Term::status).
+     * No sentido inverso, o individual FUTURO prevalece sobre o global
+     * VENCIDO e mantém "rascunho" nos dois caminhos.
+     */
+    function testIndividualPastDeadlineComputesMissedInListAndEntityStatus()
+    {
+        // Janela global ABERTA — o que vence é o prazo individual
+        [$admin, $last_phase] = $this->createLastPhase(new DateTime('-1 day'), new DateTime('+5 days'));
+
+        $proponent_missed = $this->userDirector->createUser();
+        $missed = $this->createSelectedRegistration($last_phase, $proponent_missed);
+
+        $proponent_open = $this->userDirector->createUser();
+        $open = $this->createSelectedRegistration($last_phase, $proponent_open);
+
+        $app = App::i();
+        $app->disableAccessControl();
+        $missed->executionTermDeadline = new DateTime('-2 days');
+        $missed->save(true);
+        $open->executionTermDeadline = new DateTime('+3 days');
+        $open->save(true);
+        $app->enableAccessControl();
+
+        $rows = $this->queryEnrichedRows($last_phase);
+
+        $this->assertEquals(
+            Term::STATUS_MISSED,
+            $rows[$missed->id]['executionTermStatus'],
+            'Sem envio e com prazo individual vencido, o enrich da lista deve computar "perdeu prazo" (mesmo com a janela global aberta).'
+        );
+        $this->assertEquals(
+            Term::STATUS_DRAFT,
+            $rows[$open->id]['executionTermStatus'],
+            'Sem envio e com prazo individual futuro, o enrich da lista deve computar "rascunho".'
+        );
+
+        // Mesma regra na entidade única
+        $this->assertEquals(
+            Term::STATUS_MISSED,
+            Term::status($missed),
+            'Sem envio e com prazo individual vencido, Term::status deve computar "perdeu prazo".'
+        );
+        $this->assertEquals(
+            Term::STATUS_DRAFT,
+            Term::status($open),
+            'Sem envio e com prazo individual futuro, Term::status deve computar "rascunho".'
+        );
+
+        // Sentido inverso: individual FUTURO prevalece sobre global VENCIDO
+        [$admin2, $closed_phase] = $this->createLastPhase(new DateTime('-10 days'), new DateTime('-1 day'));
+        $proponent_extended = $this->userDirector->createUser();
+        $extended = $this->createSelectedRegistration($closed_phase, $proponent_extended);
+
+        $app->disableAccessControl();
+        $extended->executionTermDeadline = new DateTime('+3 days');
+        $extended->save(true);
+        $app->enableAccessControl();
+
+        $closed_rows = $this->queryEnrichedRows($closed_phase);
+        $this->assertEquals(
+            Term::STATUS_DRAFT,
+            $closed_rows[$extended->id]['executionTermStatus'],
+            'Com prazo individual futuro e global vencido, o enrich da lista deve manter "rascunho".'
+        );
+        $this->assertEquals(
+            Term::STATUS_DRAFT,
+            Term::status($extended),
+            'Com prazo individual futuro e global vencido, Term::status deve manter "rascunho".'
+        );
+    }
+
+    /**
+     * (7) Regressão QA (#156/#157) — a regra de domínio não pode depender
+     * do usuário corrente: executionTermDeadline/executionTermExempt são
+     * metadados PRIVADOS e o magic getter os esconde de quem não tem
+     * viewPrivateData (Traits/EntityMetadata.php:133-147). Pela leitura
+     * getter, o prazo individual caía silenciosamente para o global e
+     * Term::status computava "rascunho" em vez de "perdeu prazo" para
+     * qualquer executor sem a permissão (jobs, CLI, terceiros). A leitura
+     * de domínio é pelo valor bruto (getMetadata), sem o gate.
+     */
+    function testStatusComputationIgnoresViewerPermissionsOnPrivateMetadata()
+    {
+        // Janela global ABERTA: só o prazo individual vencido produz missed
+        [$admin, $last_phase] = $this->createLastPhase(new DateTime('-1 day'), new DateTime('+5 days'));
+
+        $proponent = $this->userDirector->createUser();
+        $registration = $this->createSelectedRegistration($last_phase, $proponent);
+
+        $app = App::i();
+        $app->disableAccessControl();
+        $registration->executionTermDeadline = new DateTime('-2 days');
+        $registration->save(true);
+        $app->enableAccessControl();
+
+        // Terceiro sem nenhuma permissão na inscrição
+        $stranger = $this->userDirector->createUser();
+        $this->login($stranger);
+
+        $reloaded = $this->reload($registration);
+
+        // Premissa do bug: o magic getter esconde o metadado privado
+        $this->assertFalse(
+            $reloaded->canUser('viewPrivateData'),
+            'Premissa: o terceiro não pode ver dados privados da inscrição.'
+        );
+        $this->assertNull(
+            $reloaded->executionTermDeadline,
+            'Premissa: o magic getter esconde o metadado privado de quem não tem viewPrivateData.'
+        );
+
+        // A regra de domínio lê o valor bruto, independente do usuário
+        $this->assertEquals(
+            Term::STATUS_MISSED,
+            Term::status($reloaded),
+            'Sem envio e com prazo individual vencido, Term::status deve computar "perdeu prazo" mesmo para quem não tem viewPrivateData.'
+        );
+        $this->assertEquals(
+            (new DateTime('-2 days'))->format('Y-m-d'),
+            Term::deadline($reloaded)?->format('Y-m-d'),
+            'O prazo vigente deve ser o individual vencido, não o global da fase.'
+        );
+    }
+
+    /**
+     * (8) Regressão QA (#156/#157) — causa raiz do "tudo amarelo" na lista
+     * de inscritos: o hook
+     * component(opportunity-registrations-table).additionalHeaders é
+     * aplicado pelo init.php da tabela via $app->applyHook — SEM binding
+     * (Hooks::apply não religa o callback; $this no callback é o Module,
+     * não o tema). A resolução do contexto pelo App::i()->view precisa
+     * anexar as chaves do termo ao @select mesmo assim — sem elas o enrich
+     * do findResult é no-op, o executionTermStatus chega null à coluna e
+     * TODAS as linhas caem no fallback amarelo (inclusive as com prazo
+     * individual vencido, que deveriam estar vermelhas).
+     */
+    function testAdditionalHeadersHookAppendsTermKeysWithoutThemeBinding()
+    {
+        [$admin, $last_phase] = $this->createLastPhase(new DateTime('-1 day'), new DateTime('+5 days'));
+
+        // Fase final de outra oportunidade SEM a exigência (caso negativo)
+        $first_phase_no_term = $this->opportunityBuilder
+            ->reset(owner: $admin->profile, owner_entity: $admin->profile)
+            ->fillRequiredProperties()
+            ->firstPhase()
+                ->setRegistrationPeriod(new Open)
+                ->done()
+            ->save()
+            ->getInstance();
+        $last_phase_no_term = $first_phase_no_term->lastPhase;
+
+        $app = App::i();
+        $controller = $app->controller('opportunity');
+
+        // Simula o contexto da página da lista: a fase como entidade
+        // requisitada do controller pendurado no tema corrente.
+        $url_data = new \ReflectionProperty($controller, '_urlData');
+        $url_data->setAccessible(true);
+
+        $previous_controller = $app->view->controller ?? null;
+        $app->view->controller = $controller;
+
+        $apply = function (int $phase_id) use ($app, $controller, $url_data): string {
+            $url_data->setValue($controller, ['id' => $phase_id]);
+
+            $headers = [];
+            $select = 'id,number';
+            $fields = [];
+
+            // Mesma chamada do init.php da tabela: applyHook SEM binding.
+            $app->applyHook('component(opportunity-registrations-table).additionalHeaders', [&$headers, &$select, &$fields]);
+
+            return $select;
+        };
+
+        try {
+            $select = $apply($last_phase->id);
+
+            foreach (['executionTermDeadline', 'executionTermExempt', 'executionTermStatus', 'executionTermFile'] as $key) {
+                $this->assertStringContainsString(
+                    $key,
+                    $select,
+                    "O hook deve anexar {$key} ao @select da lista mesmo aplicado sem binding ao tema."
+                );
+            }
+
+            $this->assertEquals(
+                'id,number',
+                $apply($last_phase_no_term->id),
+                'Sem a exigência ativa na fase final, o hook não pode alterar o @select.'
+            );
+        } finally {
+            $app->view->controller = $previous_controller;
+        }
     }
 }
