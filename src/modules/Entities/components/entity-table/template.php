@@ -131,7 +131,8 @@ $this->import('
             <div class="entity-table__table-header-wrapper" v-show="ready" ref="headerWrapper" @scroll="scroll($event)">
                 <div ref="fakeHeaderTable" class="entity-table__table-header">
                     <div v-if="showIndex" class="entity-table__index sticky entity-table__show-columns" :style="{width: columnsWidth['-index'] ?? '', minHeight: headerHeight + 'px'}">
-                        <mc-popover>
+                        <?php /* R09 (#165): o popover de configuração de colunas é desativado quando a instância recebe disable-columns-config (aba pública de Resultados — a seleção de colunas é exclusiva do gestor). */ ?>
+                        <mc-popover v-if="!disableColumnsConfig">
                             <div class="entity-table__popover">
                                 <label class="field__title bold"><?= i::__('Selecione as colunas que deseja exibir:')?></label>
 

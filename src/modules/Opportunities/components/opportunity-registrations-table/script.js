@@ -31,6 +31,12 @@ app.component('opportunity-registrations-table', {
         hideTitle: Boolean,
         hideHeader: Boolean,
         statusNotEditable: Boolean,
+        /**
+         * R09 (#165): repassado ao entity-table — desativa o popover
+         * "Configurar colunas" e a config local (localStorage) desta
+         * instância (usado na aba pública de Resultados).
+         */
+        disableColumnsConfig: Boolean,
     },
     setup() {
         // os textos estão localizados no arquivo texts.php deste componente
@@ -426,7 +432,22 @@ app.component('opportunity-registrations-table', {
 
             if(this.phase.isLastPhase){
                 itens.splice(2,0,{ text: "Status", value: "consolidatedResult"});
-                itens.push({ text: __('Resultado final', 'opportunity-registrations-table'), value: "status", width: '250px', stickyRight: true})
+                // R09 (#165): "Resultado final" na fase final sem duplicar rótulo.
+                // A instância rotula a propriedade `score` como "Resultado final"
+                // (config/entities.php) — nesse caso a coluna de score JÁ É o
+                // resultado final e o status mantém o rótulo "Status". Sem a
+                // coluna de score (rótulo não configurado → descartada pelo loop
+                // de metadados), o status assume o papel de resultado final
+                // (sticky right), como no push original do upstream. A chave da
+                // tradução é lowercase para bater com o texts.php (a capitalizada
+                // gerava TRADUÇÃO FALTANDO no console).
+                const hasScoreColumn = itens.some(item => item.value === 'score');
+                const statusHeader = itens.find(item => item.value === 'status');
+                if (statusHeader && !hasScoreColumn) {
+                    statusHeader.text = __('resultado final', 'opportunity-registrations-table');
+                    statusHeader.stickyRight = true;
+                    statusHeader.width = '250px';
+                }
             } else {
                 itens.push({ text: __('status', 'opportunity-registrations-table'), value: "status", width: '250px', stickyRight: true})
             }
