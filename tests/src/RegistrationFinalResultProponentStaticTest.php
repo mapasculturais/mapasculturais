@@ -29,8 +29,14 @@ class RegistrationFinalResultProponentStaticTest extends TestCase
 
     protected function setUp(): void
     {
-        // testes vivem em tests/src/ (convenção do repo) — root = raiz do repo
-        $this->root = dirname(__DIR__, 2);
+        // Convenção do repo (harness oficial): tests/src é montado EM
+        // /var/www/tests, então dirname(__DIR__) é a raiz. Layouts ad hoc
+        // (arquivo em /var/www/tests/src/) precisam de um nível a mais.
+        $root = dirname(__DIR__);
+        if (!is_dir($root . '/src')) {
+            $root = dirname(__DIR__, 2);
+        }
+        $this->root = $root;
     }
 
     public function testTimelineGateReadsFinalPublishFlagFromLastPhaseItem(): void
