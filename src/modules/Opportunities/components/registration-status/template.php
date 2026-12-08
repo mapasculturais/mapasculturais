@@ -116,8 +116,15 @@ $this->import('
     método, sem notas preliminares nem passos. Não renderiza sem publicação
     final (publishedRegistrations — coluna ORM; risco D2 resolvido com fetch
     das flags quando o payload da fase não as carrega).
+
+    R09 (#165): o box também renderiza no item da fase final (publicação) —
+    o gate `!phase.isLastPhase` foi removido. Nesse item a flag final vem da
+    própria lastPhase (publishState multi-fonte) e a inscrição é a da
+    lastPhase (espelho de status — o mesmo resultado que o gestor vê na
+    tabela de inscrições da publicação final). O box "Resultado preliminar"
+    permanece suprimido na fase final (gate `!phase.isLastPhase` acima).
 -->
-<div v-if="!phase.isLastPhase && publishState.final" class="opportunity-phases-timeline__box">
+<div v-if="publishState.final" class="opportunity-phases-timeline__box">
     <label class="semibold opportunity-phases-timeline__label"><?= i::__('Resultado final:')?></label>
     <!-- R02 (#66): com valor formatado, o resultado substitui o status da fase -->
     <mc-status v-if="!hasMethodResult(registration.consolidatedResult)" :status-name="getStatusDisplay(registration)"></mc-status>

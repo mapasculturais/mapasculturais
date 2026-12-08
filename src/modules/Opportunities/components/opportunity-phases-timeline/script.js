@@ -175,6 +175,18 @@ app.component('opportunity-phases-timeline', {
 			*/
 			const isTruthyFlag = (value) => value === true || value === 1 || value === '1' || value === 'true';
 
+			/*
+				R09 (#165): o item da fase final (publicação) renderiza a caixa de
+				resultado quando a publicação FINAL está publicada. A flag final
+				vive na lastPhase (Opportunity::publishRegistrations) e já vem no
+				payload do item (simplify com publishedRegistrations); a inscrição
+				exibida é a da própria lastPhase (getRegistration). Sem a flag,
+				nada exibe — mesmo gate das demais fases.
+			*/
+			if (item.isLastPhase) {
+				return isTruthyFlag(item.publishedRegistrations);
+			}
+
 			const isPublished = [item, phaseOpportunity]
 				.filter(Boolean)
 				.some((source) => isTruthyFlag(source.publishedRegistrations)
