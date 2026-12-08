@@ -78,6 +78,38 @@ class RegistrationFinalResultProponentStaticTest extends TestCase
         $this->assertStringContainsString("'agent'", $init);
     }
 
+    public function testResultsTabWhitelistCoversManagerSelectableColumns(): void
+    {
+        // R09 (#165) — aceite: o gestor marcou data de envio, média original e
+        // média corrigida na fase final e a aba pública descartava as colunas
+        // silenciosamente (whitelist sem esses values).
+        $init = file_get_contents($this->root . '/src/modules/Opportunities/components/opportunity-results-table/init.php');
+
+        $this->assertStringContainsString("'sentTimestamp'", $init);
+        $this->assertStringContainsString("'averageOriginalScore'", $init);
+        $this->assertStringContainsString("'averageCorrectedScore'", $init);
+        $this->assertStringContainsString("'consolidatedResult'", $init);
+    }
+
+    public function testLastPhaseStatusHeaderIsRelabeledNotDuplicated(): void
+    {
+        // R09 (#165) — na fase final, a instância rotula a propriedade `score`
+        // como "Resultado final" (config/entities.php). Se a coluna de score
+        // existe, ela É o resultado final e o status mantém "Status" (a
+        // versão anterior re-rotulava incondicionalmente e a tabela ficava
+        // com DUAS colunas "Resultado final"). Sem score, o status assume o
+        // papel de resultado final. A chave da tradução é lowercase para
+        // bater com o texts.php.
+        $script = file_get_contents($this->root . '/src/modules/Opportunities/components/opportunity-registrations-table/script.js');
+
+        $this->assertStringContainsString("itens.some(item => item.value === 'score')", $script);
+        $this->assertStringContainsString("itens.find(item => item.value === 'status')", $script);
+        $this->assertStringContainsString("if (statusHeader && !hasScoreColumn)", $script);
+        $this->assertStringContainsString("__('resultado final', 'opportunity-registrations-table')", $script);
+        // a chave capitalizada gerava TRADUÇÃO FALTANDO no console
+        $this->assertStringNotContainsString("__('Resultado final', 'opportunity-registrations-table')", $script);
+    }
+
     public function testResultsTabDisablesLocalColumnsConfig(): void
     {
         // R09 (#165) — decisão do aceite: a precedência da config local NÃO foi

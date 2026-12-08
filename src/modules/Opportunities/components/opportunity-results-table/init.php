@@ -20,7 +20,15 @@ $visibleColumns = [
     'proponentType',
     'range',
     'score',
-    'status'
+    'status',
+    // R09 (#165) — aceite: colunas que o gestor pode marcar na fase final e
+    // precisam chegar à aba pública. Sem elas, o filtro por item.value
+    // descartava silenciosamente a seleção do gestor (data de envio, médias
+    // do método de avaliação e o resultado consolidado da fase).
+    'sentTimestamp',
+    'averageOriginalScore',
+    'averageCorrectedScore',
+    'consolidatedResult',
 ];
 
 $columns = [

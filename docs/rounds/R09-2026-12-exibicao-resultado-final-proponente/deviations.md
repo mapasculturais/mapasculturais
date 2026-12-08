@@ -59,3 +59,28 @@
 - **Reason:** comportamento pré-existente, tangente à #78 (conteúdo do box/tabela).
 - **Decision registered at:** aceite da #165 (2026-12-08) — fora do escopo.
 - **Reference document updated:** este arquivo (Findings).
+
+## 2ª rodada de aceite (2026-12-08, rejeição: colunas do gestor não aparecem no deslogado)
+
+- **Decision registered at:** aceite da #165, 2ª rodada (2026-12-08) — rejeição "marquei as colunas resultado final, data de envio, media original e media corrigida e não esta aparecendo na tabela do usuario deslogado na aba resultados"; resolvida pelos Findings 5–7 (5 = fluxo, sem código; 6 e 7 = correções de código).
+
+### Finding 5 — Marcações do gestor não viraram padrão global (fluxo, não bug)
+- **Planned:** o gestor marca as colunas e elas chegam à aba pública.
+- **Implemented:** na reprodução, o arquivo global (`entity-table-columns/opportunity-findRegistrations-4-registrationsList.json`) continuava com a seleção antiga — as marcações do popover ficam na config **local** (localStorage), que a aba pública ignora por design (Deviation 4). Viram padrão global somente após clicar em **"Salvar padrão global"** (`canManageColumnsGlobal`, `POST opportunity/saveTableColumnsConfig`) — fluxo verificado funcionando ("Padrão global salvo").
+- **Reason:** a escolha de colunas é exclusiva do gestor e a persistência global é uma ação explícita; não é bug da #165.
+- **Decision registered at:** 2ª rodada de aceite (2026-12-08).
+- **Reference document updated:** `scope.md` §Verificação.
+
+### Finding 6 — Whitelist da aba Resultados descartava silenciosamente colunas do gestor (corrigido)
+- **Planned:** qualquer coluna que o gestor marcar na fase final chega à aba pública.
+- **Implemented:** `avaliableColumns` (prop `visibleColumns` do results-table, init.php) era whitelist fechada (`category, number, owner?.name, proponentType, range, score, status`) e o filtro por `item.value` descartava `sentTimestamp`, `averageOriginalScore`, `averageCorrectedScore` e `consolidatedResult` — exatamente as colunas pedidas no aceite. Ampliada a whitelist para incluir os quatro valores.
+- **Reason:** mesma classe do bug do `owner?.name`: vocabulário de slugs/values desalinhado descarta coluna sem erro.
+- **Decision registered at:** 2ª rodada de aceite (2026-12-08).
+- **Reference document updated:** `scope.md` §Frente B; PRD RF-A19 (sem mudança de texto — critério já cobre).
+
+### Finding 7 — "Resultado final" duplicado: a instância rotula `score` como "Resultado final" (corrigido)
+- **Planned:** na fase final, o header de status virava "Resultado final" incondicionalmente (1ª tentativa de correção do Finding 4).
+- **Implemented:** descoberto no browser que a config da instância rotula a propriedade `score` como **"Resultado final"** (`config/entities.php:69`, consumido via `Entity::_getConfiguredPropertyLabel` → loop de metadados do init) — o re-rotulo incondicional do status produzia **duas** colunas com o mesmo rótulo. Corrigido com guarda: se a coluna `score` existe, o status mantém "Status"; sem score, o status assume o papel de resultado final (sticky right, chave lowercase `__('resultado final')` — mata também o warning do Finding 3 neste caminho).
+- **Reason:** o push original do upstream pressupunha instância sem rótulo configurado para `score` (aí o loop de metadados nem emite a coluna).
+- **Decision registered at:** 2ª rodada de aceite (2026-12-08).
+- **Reference document updated:** `scope.md` §Frente B; este arquivo (Findings 3/4 permanecem registrados como contexto).
