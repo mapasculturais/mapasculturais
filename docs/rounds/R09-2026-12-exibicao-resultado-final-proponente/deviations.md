@@ -84,3 +84,5 @@
 - **Reason:** o push original do upstream pressupunha instância sem rótulo configurado para `score` (aí o loop de metadados nem emite a coluna).
 - **Decision registered at:** 2ª rodada de aceite (2026-12-08).
 - **Reference document updated:** `scope.md` §Frente B; este arquivo (Findings 3/4 permanecem registrados como contexto).
+
+**Validação da 2ª rodada (2026-12-08): aprovada pelo humano ("Validado")** — critérios 1–3 da #165 atendidos; issue encerrada com comentário por critério; card → Done e remoção do worktree condicionados ao merge do PR #166.
