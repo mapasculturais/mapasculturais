@@ -16,9 +16,12 @@ use PHPUnit\Framework\TestCase;
  *     (chave opportunity-findRegistrations-<lastPhaseId>-registrationsList) e
  *     não descarta mais a coluna de agente (mismatch owner.name).
  *
- * Execução:
- * docker compose -f tests/docker-compose.yml exec -w /var/www mapas \
- *   /var/www/vendor/bin/phpunit /var/www/tests/RegistrationFinalResultProponentStaticTest.php
+ * Execução (container dev, tests/ não é montado — copiar antes):
+ * docker exec dev-mapas-run-<hash> mkdir -p /var/www/tests/src
+ * docker cp tests/src/RegistrationFinalResultProponentStaticTest.php \
+ *   dev-mapas-run-<hash>:/var/www/tests/src/
+ * docker exec -w /var/www dev-mapas-run-<hash> \
+ *   php vendor/bin/phpunit tests/src/RegistrationFinalResultProponentStaticTest.php
  */
 class RegistrationFinalResultProponentStaticTest extends TestCase
 {
@@ -26,7 +29,8 @@ class RegistrationFinalResultProponentStaticTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->root = dirname(__DIR__);
+        // testes vivem em tests/src/ (convenção do repo) — root = raiz do repo
+        $this->root = dirname(__DIR__, 2);
     }
 
     public function testTimelineGateReadsFinalPublishFlagFromLastPhaseItem(): void
@@ -72,5 +76,32 @@ class RegistrationFinalResultProponentStaticTest extends TestCase
 
         // A lista de visíveis por padrão segue no vocabulário de slugs ('agent')
         $this->assertStringContainsString("'agent'", $init);
+    }
+
+    public function testResultsTabDisablesLocalColumnsConfig(): void
+    {
+        // R09 (#165) — decisão do aceite: a precedência da config local NÃO foi
+        // ratificada — a aba pública não oferece escolha de colunas e ignora a
+        // config local (localStorage), consumindo apenas o padrão global.
+
+        $resultsTemplate = file_get_contents($this->root . '/src/modules/Opportunities/components/opportunity-results-table/template.php');
+        $this->assertStringContainsString('disable-columns-config', $resultsTemplate);
+
+        $registrationsScript = file_get_contents($this->root . '/src/modules/Opportunities/components/opportunity-registrations-table/script.js');
+        $this->assertStringContainsString('disableColumnsConfig: Boolean', $registrationsScript);
+
+        $registrationsTemplate = file_get_contents($this->root . '/src/modules/Opportunities/components/opportunity-registrations-table/template.php');
+        $this->assertStringContainsString(':disable-columns-config="disableColumnsConfig"', $registrationsTemplate);
+
+        $entityTableScript = file_get_contents($this->root . '/src/modules/Entities/components/entity-table/script.js');
+        $this->assertStringContainsString('disableColumnsConfig: Boolean', $entityTableScript);
+        // created() ignora a config local quando o gate está ativo
+        $this->assertStringContainsString('this.disableColumnsConfig ? null : this.getLocalColumnsConfig()', $entityTableScript);
+        // persistência local não executa com o gate ativo
+        $this->assertStringContainsString('if (this.disableColumnsConfig) {', $entityTableScript);
+
+        $entityTableTemplate = file_get_contents($this->root . '/src/modules/Entities/components/entity-table/template.php');
+        // popover "Configurar colunas" ocultado na instância com o gate
+        $this->assertStringContainsString('<mc-popover v-if="!disableColumnsConfig">', $entityTableTemplate);
     }
 }

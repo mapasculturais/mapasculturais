@@ -18,7 +18,44 @@
 
 ## Deviation 3 — Chave de localStorage compartilhada entre gestor e aba pública
 - **Planned:** a aba Resultados consumir a configuração global de colunas salva pelo gestor.
-- **Implemented:** com o identifier alinhado (`registrationsList`), a chave de localStorage do entity-table (`opportunity:findRegistrations:<phaseId>:registrationsList`) passa a ser compartilhada entre a tela de inscritos do gestor e a aba pública **no mesmo navegador** — a config local (userDefined) tem precedência sobre a global.
-- **Reason:** consequência direta do alinhamento de chaves, igual ao comportamento padrão da plataforma nas demais tabelas do entity-table; aceito na implementação por consistência com o critério de aceite. *(Ratificação do humano pendente no aceite da #165.)*
-- **Decision registered at:** aceite da #165 (pendente).
-- **Reference document updated:** PRD `docs/reference/prd.md` RF-A19 (nota de precedência local > global).
+- **Implemented:** com o identifier alinhado (`registrationsList`), a chave de localStorage do entity-table (`opportunity:findRegistrations:<phaseId>:registrationsList`) passa a ser compartilhada entre a tela de inscritos do gestor e a aba pública **no mesmo navegador** — a config local (userDefined) tinha precedência sobre a global.
+- **Reason:** consequência direta do alinhamento de chaves, igual ao comportamento padrão da plataforma nas demais tabelas do entity-table.
+- **Decision registered at:** aceite da #165 (2026-12-08) — **NÃO ratificada**: o humano rejeitou a precedência local > global; resolvida pelo Deviation 4 (gate `disableColumnsConfig` — a aba pública ignora a config local).
+- **Reference document updated:** `scope.md` §Frente B; PRD `docs/reference/prd.md` RF-A19 (nota reescrita).
+
+## Deviation 4 — Escopo ampliado no aceite: gate `disableColumnsConfig` na aba Resultados
+- **Planned:** Frente B restrita ao identifier (`registrationsList`) e ao slug do agente (`owner?.name`), mantendo o comportamento padrão do entity-table (popover "Configurar colunas" + config local com precedência sobre a global).
+- **Implemented:** no QA o humano reprovou — para o deslogado, o popover oferecia todas as colunas (Resultado final, Tipo de proponente, Faixa…), inclusive as que o gestor NÃO selecionou. Novo prop `disableColumnsConfig` no entity-table: oculta o popover, ignora a config local (localStorage) e bloqueia a persistência local; repassado por `opportunity-registrations-table` e ativado na aba Resultados (`disable-columns-config`). A tabela do gestor permanece intocada (regressão verificada: popover abre em `/lista-de-inscricoes/4`).
+- **Reason:** decisão do aceite (2026-12-08) — a escolha de colunas é exclusiva do gestor; o visitante consome exclusivamente o padrão global, sem escolha e sem interferência da config local do navegador.
+- **Decision registered at:** aceite da #165 (2026-12-08).
+- **Reference document updated:** `scope.md` §Frente B; PRD `docs/reference/prd.md` RF-A19.
+
+## Findings do aceite (registro de ambiente/pré-existentes — sem divergência de implementação)
+
+### Finding 1 — Aba em branco no QA (dados de teste com datas futuras)
+- **Planned:** validar a aba Resultados sobre os dados semeados como estavam.
+- **Implemented:** a tabela vinha em branco — dados semeados com `registration_to` futuro ativavam o gate pré-existente `isFuture()` do `opportunity-registrations-table`. Corrigido nos **dados** (opp 3 e 6 → `registration_from` 01/11/2026, `registration_to` 20/11/2026); nenhum código alterado.
+- **Reason:** no fluxo real o estado é inalcançável — publicar exige fase encerrada (PRD CA-15); era artefato do seed.
+- **Decision registered at:** aceite da #165 (2026-12-08).
+- **Reference document updated:** este arquivo (Findings); `scope.md` §Verificação.
+
+### Finding 2 — Redirect para edição de agente no QA (dados incompletos)
+- **Planned:** navegar nas telas de QA com os usuários semeados.
+- **Implemented:** os agentes semeados sem `short_description` e sem área de atuação geravam `validationErrors` e a plataforma força redirect para a edição do perfil (`Theme.php:225-248`), mascarando as telas. Completados os dados (descrição curta + área); nenhum código alterado.
+- **Reason:** mecanismo padrão da plataforma para perfis inválidos, não relacionado à #165.
+- **Decision registered at:** aceite da #165 (2026-12-08).
+- **Reference document updated:** este arquivo (Findings).
+
+### Finding 3 — Console `TRADUÇÃO FALTANDO "Resultado final"` (pré-existente)
+- **Planned:** N/A — nada na #165 tocava os textos desse componente.
+- **Implemented:** nada; registrado. O erro vem do header adicionado ao `opportunity-registrations-table` para a lastPhase, anterior à rodada.
+- **Reason:** pré-existente no upstream; candidato a correção própria futura.
+- **Decision registered at:** aceite da #165 (2026-12-08) — fora do escopo.
+- **Reference document updated:** este arquivo (Findings).
+
+### Finding 4 — Header de status como "Status" na fase final (pré-existente)
+- **Planned:** N/A — fora do escopo da #165 (conteúdo da tabela é #78).
+- **Implemented:** nada; registrado. O dedupe de headers da tabela mantém "Status" em vez de "Resultado final" na fase final.
+- **Reason:** comportamento pré-existente, tangente à #78 (conteúdo do box/tabela).
+- **Decision registered at:** aceite da #165 (2026-12-08) — fora do escopo.
+- **Reference document updated:** este arquivo (Findings).

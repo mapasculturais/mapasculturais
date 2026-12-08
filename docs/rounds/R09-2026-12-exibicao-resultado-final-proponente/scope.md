@@ -17,8 +17,13 @@ Issue: **#165** (Minimal, single issue). Base: `upstream/develop` `4e581a4597`.
 **Problema:** colunas hardcoded; a tabela da aba usava identifier `registrationsResults`, cuja chave global de colunas nenhuma UI gravava — a seleção salva pelo gestor (`registrationsList`, `POST opportunity/saveTableColumnsConfig`) nunca chegava à aba. Bônus: coluna de agente descartada silenciosamente (`owner.name` vs header `owner?.name`).
 
 **Mudanças:**
-- `src/modules/Opportunities/components/opportunity-results-table/template.php` — identifier `registrationsResults` → `registrationsList` (alinha a chave global à que o gestor grava).
+- `src/modules/Opportunities/components/opportunity-results-table/template.php` — identifier `registrationsResults` → `registrationsList` (alinha a chave global à que o gestor grava) + `disable-columns-config` no componente da aba (ver Deviation 4).
 - `src/modules/Opportunities/components/opportunity-results-table/init.php` — `'owner.name'` → `'owner?.name'` (coluna de agente volta a aparecer).
+- `src/modules/Entities/components/entity-table/script.js` — novo prop `disableColumnsConfig`: com o gate ativo, a config local (localStorage) é ignorada no boot e a persistência local é bloqueada.
+- `src/modules/Entities/components/entity-table/template.php` — popover "Configurar colunas" ocultado quando o gate está ativo.
+- `src/modules/Opportunities/components/opportunity-registrations-table/script.js` + `template.php` — prop repassada ao entity-table.
+
+**Decisão do aceite (2026-12-08):** a precedência da config local NÃO foi ratificada — o visitante (deslogado ou não) não escolhe colunas na aba Resultados e a config local do navegador é ignorada; vale exclusivamente o padrão global salvo pelo gestor. A tabela de inscrições do gestor segue inalterada.
 
 ## Fora de escopo
 
@@ -34,5 +39,6 @@ Issue: **#165** (Minimal, single issue). Base: `upstream/develop` `4e581a4597`.
 ## Verificação executada
 
 - Build de assets com `CI=true npx -y pnpm@10 run build` (o pnpm@11 do ambiente aborta com `ERR_PNPM_IGNORED_BUILDS`; o projeto pina pnpm@10 no `docker/Dockerfile:20`) — sucesso.
-- Testes dockerizados: novo teste estático (4 testes, 10 assertions, OK) + regressão de `EntityTableColumnsConfig*`, `OpportunityPhaseDatesVisibility*`, `RegistrationPartiallyApprovedStatus`, `AppealTwoStagePublish`, `AppealPreliminarySnapshot` — 38 testes OK.
+- Testes dockerizados: teste estático da rodada (**5 testes, 17 assertions, OK** — inclui `Results tab disables local columns config`, adicionado no aceite) + regressão de `EntityTableColumnsConfig*`, `OpportunityPhaseDatesVisibility*`, `RegistrationPartiallyApprovedStatus`, `AppealTwoStagePublish`, `AppealPreliminarySnapshot` — 38 testes OK.
 - `node --check` e `php -l` limpos nos arquivos tocados.
+- **QA no browser (aceite, 2026-12-08):** deslogado com localStorage poluído (7 colunas "visíveis"), a aba Resultados exibe exclusivamente as 4 colunas do gestor (`inscrição, agente, Status, Categoria`) com as 2 inscrições corretas, **sem** popover "Configurar colunas" no DOM (checagem estrutural `.mc-popover`). Regressão: gestor em `/lista-de-inscricoes/4` mantém o popover e o seletor abre ("Selecione as colunas que deseja exibir:").

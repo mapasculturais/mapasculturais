@@ -31,6 +31,12 @@ app.component('opportunity-registrations-table', {
         hideTitle: Boolean,
         hideHeader: Boolean,
         statusNotEditable: Boolean,
+        /**
+         * R09 (#165): repassado ao entity-table — desativa o popover
+         * "Configurar colunas" e a config local (localStorage) desta
+         * instância (usado na aba pública de Resultados).
+         */
+        disableColumnsConfig: Boolean,
     },
     setup() {
         // os textos estão localizados no arquivo texts.php deste componente

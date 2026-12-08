@@ -72,6 +72,13 @@ app.component('entity-table', {
         hideHeader: Boolean,
         rawProcessor: Function,
         /**
+         * R09 (#165): desativa a configuração de colunas desta instância da
+         * tabela — oculta o popover "Configurar colunas" e ignora a config
+         * local (localStorage), consumindo apenas o padrão global salvo pelo
+         * gestor. Usado na aba pública de Resultados.
+         */
+        disableColumnsConfig: Boolean,
+        /**
          * Entidade dona do contexto da tabela (ex.: opportunity/phase).
          * Quem tem @control nela pode salvar o padrão para os demais usuários.
          * Listagens gerais (agent/space/…) não passam isso — só saasSuperAdmin.
@@ -84,7 +91,9 @@ app.component('entity-table', {
 
     created() {
         const required = this.required instanceof Array ? this.required : this.required.split(",").filter(Boolean);
-        const localColumnsConfig = this.getLocalColumnsConfig();
+        // R09 (#165): com disableColumnsConfig, a config local (localStorage)
+        // é ignorada — a precedência é exclusivamente do padrão global do gestor.
+        const localColumnsConfig = this.disableColumnsConfig ? null : this.getLocalColumnsConfig();
         const defaultVisible = this.visible instanceof Array ? this.visible : this.visible.split(",").filter(Boolean);
         const globalConfig = this.globalColumnsConfig;
 
@@ -612,6 +621,9 @@ app.component('entity-table', {
         },
 
         persistLocalColumnsConfig() {
+            if (this.disableColumnsConfig) {
+                return;
+            }
             const data = {
                 order: this.columns.map(column => column.slug),
                 visible: this.visibleColumns.map(column => column.slug),
