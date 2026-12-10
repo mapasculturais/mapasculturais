@@ -890,7 +890,7 @@ class Module extends \MapasCulturais\EvaluationMethod
 
                     $type = $policies->type ?? 'percentage';
                     $cell = "";
-                    $cell .= "Bônus por pontuação atribuídos \n\n";
+                    $cell .= i::__('Bônus por pontuação atribuídos') . "\n\n";
 
                     foreach ($policies->rules as $rule) {
                         $_value      = is_array($rule->value) ? implode(',', $rule->value) : $rule->value;
