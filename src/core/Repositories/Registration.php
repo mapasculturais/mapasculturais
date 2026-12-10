@@ -126,6 +126,37 @@ class Registration extends \MapasCulturais\Repository {
     }
 
     /**
+     * Counts, per owner agent, the registrations (draft or sent) of an opportunity.
+     *
+     * @param int[] $owner_ids
+     * @return array<int,int> map agent id => number of registrations (agents without registrations are omitted)
+     */
+    function countByOpportunityGroupedByOwner(\MapasCulturais\Entities\Opportunity $opportunity, array $owner_ids): array
+    {
+        $owner_ids = array_values(array_unique(array_map('intval', $owner_ids)));
+
+        if (!$opportunity->id || !$owner_ids) {
+            return [];
+        }
+
+        $dql = "SELECT IDENTITY(r.owner) AS owner_id, COUNT(r.id) AS total
+                FROM {$this->getClassName()} r
+                WHERE r.opportunity = :oppor AND r.status >= 0 AND IDENTITY(r.owner) IN (:owners)
+                GROUP BY r.owner";
+
+        $q = $this->_em->createQuery($dql);
+        $q->setParameter('oppor', $opportunity);
+        $q->setParameter('owners', $owner_ids);
+
+        $result = [];
+        foreach ($q->getArrayResult() as $row) {
+            $result[(int) $row['owner_id']] = (int) $row['total'];
+        }
+
+        return $result;
+    }
+
+    /**
      * Returns the **FROM** part of DQL used to find the entities by keyword
      * 
      * @param string $keyword

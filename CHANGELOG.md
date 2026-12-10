@@ -5,6 +5,22 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Correções
+- **Oportunidade apenas para divulgação**: no modal de criação de oportunidade, o checkbox deixa de ser exibido como obrigatório. O campo permanece opcional, desmarcado por padrão, e a oportunidade pode ser criada sem marcá-lo.
+- **Colunas de correção nas listas**: nota original, nota corrigida e diferença só aparecem nas listas de avaliações e de inscritos quando a fase já tem designação de correção. Sem designação, essas colunas ficam ocultas.
+- **Limite de inscrições por agente**: quem administra vários perfis agora consegue inscrever cada perfil, mesmo depois de já ter inscrito outro. Antes, a primeira inscrição bloqueava os demais perfis. Se o perfil escolhido já atingiu o limite, aparece um aviso e o botão de inscrição fica desativado.
+- **Média corrigida antes do envio**: na lista de inscritos, a média corrigida e a diferença ficam vazias enquanto a inscrição não tiver correção enviada. Antes, a média corrigida repetia a média original e a diferença aparecia como 0.
+- **Planilha de correção**: a exportação de inscritos e de avaliações segue as mesmas regras da tabela. As colunas de nota original, nota corrigida e diferença só saem quando a fase já tem designação. A média corrigida e a diferença ficam vazias até a correção ser enviada. A diferença 0 passa a aparecer na planilha. A planilha técnica por avaliação inclui nota original, nota corrigida e diferença.
+- **Modal de designação de corretores**: o grid deixa de quebrar e o número sequencial do avaliador (#N) passa a aparecer no slot, no seletor de corretor e no corretor designado.
+- **Substituição do corretor designado**: ao trocar o corretor, o escopo ou a visibilidade, o botão Salvar designações fica disponível e grava a substituição. Antes, o botão ficava bloqueado porque a linha já designada não podia ser marcada.
+- **Escopo liberado na designação**: quando a designação libera só alguns critérios, o corretor designado corrige apenas esses critérios. Quando libera só alguns campos, a correção mostra apenas os campos liberados, e os dados não liberados deixam de aparecer para o corretor na ficha da inscrição. A alteração direta da avaliação pelo corretor designado passa a ser recusada, para a correção seguir o escopo da designação.
+- **Salvamento da correção com escopo parcial**: alterar a nota de um critério liberado falhava com a mensagem "Critérios fora do escopo liberado: status". A correção técnica passa a salvar a nota dos critérios liberados.
+
+### Melhorias não funcionais
+- Testes de regressão para colunas e planilhas de correção, visibilidade das colunas sem designação, `publicityOnly` opcional, limite de inscrições por agente, escopo do corretor designado (bloqueio de PATCH direto e filtro da ficha), modal de designação e salvamento técnico com escopo parcial.
+
 ## [7.9.0] - 2026-12-09
 
 ### Novas Funcionalidades

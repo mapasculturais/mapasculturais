@@ -62,6 +62,10 @@ class Spreadsheet extends EvaluationsSpreadsheetJob
             $sub_header['viability'] = i::__('Esta proposta apresenta exequibilidade?');
         }
 
+        // Mesmas colunas da lista de avaliações: nota original, corrigida e
+        // diferença, somente quando a fase já tem designação.
+        $sub_header += $this->appealReviewSubHeader($job);
+
         if (!$sub_header) {
             return ['header' => [], 'subHeader' => []];
         }
@@ -112,7 +116,7 @@ class Spreadsheet extends EvaluationsSpreadsheetJob
                 'status' => $this->evaluationStatusName($evaluation['evaluation']['status'] ?? null),
                 'obs' => $evaluation['evaluation']['evaluationData']['obs'] ?? null,
                 'viability' => $evaluation['evaluation']['evaluationData']['viability'] ?? null
-            ] + $evaluation_data;
+            ] + $evaluation_data + $this->appealReviewColumns($evaluation['evaluation'] ?? null);
         }
 
         $_result = array_map(function($item) {

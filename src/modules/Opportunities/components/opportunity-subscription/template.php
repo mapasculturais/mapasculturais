@@ -51,7 +51,7 @@ $this->import('
 			</div>
 		</div>
 
-		<div v-if="!entity.publicityOnly && isOpen && !isPublished && !registrationLimit && !registrationLimitPerOwner" class="opportunity-subscription__subscription">
+		<div v-if="!entity.publicityOnly && isOpen && !isPublished && !registrationLimit" class="opportunity-subscription__subscription">
 			<div v-if="global.auth.isLoggedIn" class="logged">
 				<p v-if="numberFields > 1" class="logged__description">
 					<?= i::__('Selecione as opções abaixo e clique no botão para se inscrever') ?>
@@ -119,8 +119,15 @@ $this->import('
 						</select>
 					</div>
 
+					<div v-if="registrationLimitPerOwner" class="col-12 alert helper opportunity-subscription__agent-limit">
+						<div class="alert__message">
+							<mc-icon name="info-full"></mc-icon>
+							<div class="text">{{ text('limite de inscrições por agente') }}</div>
+						</div>
+					</div>
+
 					<div class="logged__button col-12">
-						<button v-if="!processing" @click="subscribe()" class="button button--xbg button--primary">
+						<button v-if="!processing" @click="subscribe()" :disabled="registrationLimitPerOwner" class="button button--xbg button--primary">
 							<?= i::__("Fazer inscrição") ?>
 						</button>
 					</div>

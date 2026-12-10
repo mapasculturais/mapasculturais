@@ -109,8 +109,11 @@ app.component('opportunity-registrations-table', {
         let avaliableFields = defaultAvailable.length > 0 ? [...defaultAvailable] : [];
         // R06 (#131) — CA-18: "Diferença" só existe no método técnico (o da
         // fase principal, quando a fase em contexto é a de recurso).
-        const appealScoreShowDifference = $MAPAS.config.opportunityRegistrationTable.appealScoreShowDifference !== false;
+        const appealScoreColumnsVisible = $MAPAS.config.opportunityRegistrationTable.appealScoreColumnsVisible === true;
+        const appealScoreShowDifference = appealScoreColumnsVisible && $MAPAS.config.opportunityRegistrationTable.appealScoreShowDifference !== false;
+        const appealScoreColumns = ['averageOriginalScore', 'averageCorrectedScore', 'scoreDifference'];
         let visible = this.visibleColumns
+            .filter((column) => appealScoreColumnsVisible || !appealScoreColumns.includes(column))
             .filter((column) => appealScoreShowDifference || column !== 'scoreDifference')
             .join(',');
         let order = 'status DESC,consolidatedResult DESC';

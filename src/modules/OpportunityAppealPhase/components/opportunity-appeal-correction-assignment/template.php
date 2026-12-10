@@ -53,7 +53,14 @@ $this->import('
                     <!-- Slot designado: leitura estática do dono (sem controle desabilitado) -->
                     <div v-if="reviewForSlot(slot)" class="opportunity-appeal-correction-assignment__slot-owner semibold">
                         <mc-icon name="circle" :class="statusClass(reviewForSlot(slot))"></mc-icon>
-                        <span>{{ slotAgentName(slot) }}</span>
+                        <span class="opportunity-appeal-correction-assignment__slot-valuer">
+                            <span
+                                v-if="evaluatorSequentialNumber(slotUserId(slot))"
+                                class="opportunity-appeal-correction-assignment__slot-number">
+                                #{{ evaluatorSequentialNumber(slotUserId(slot)) }}
+                            </span>
+                            <span>{{ slotAgentName(slot) }}</span>
+                        </span>
                     </div>
 
                     <label
@@ -72,7 +79,12 @@ $this->import('
                         <span>
                             <span class="semibold">{{ text('correct this score') }}</span>
                             <span class="opportunity-appeal-correction-assignment__slot-valuer">
-                                {{ slotAgentName(slot) }}
+                                <span
+                                    v-if="evaluatorSequentialNumber(slotUserId(slot))"
+                                    class="opportunity-appeal-correction-assignment__slot-number">
+                                    #{{ evaluatorSequentialNumber(slotUserId(slot)) }}
+                                </span>
+                                <span>{{ slotAgentName(slot) }}</span>
                             </span>
                         </span>
                     </label>
@@ -103,7 +115,7 @@ $this->import('
                             class="opportunity-appeal-correction-assignment__select"
                             :id="'corrector-select-' + slot.id"
                             :name="'corrector-select-' + slot.id"
-                            :aria-label="text('select corrector') + ' — ' + slotAgentName(slot)"
+                            :aria-label="text('select corrector') + ' — ' + slotAgentLabel(slot)"
                             v-model="slot.correctorUserId"
                             :disabled="!slot.checked || !slotSelectable(slot)">
 
@@ -528,7 +540,7 @@ $this->import('
                                 class="opportunity-appeal-correction-assignment__select"
                                 :id="'substitute-corrector-' + slot.id"
                                 :name="'substitute-corrector-' + slot.id"
-                                :aria-label="text('select substitute') + ' — ' + slotAgentName(slot)"
+                                :aria-label="text('select substitute') + ' — ' + slotAgentLabel(slot)"
                                 v-model="slot.substituteUserId"
                                 :disabled="slot.substituting">
 

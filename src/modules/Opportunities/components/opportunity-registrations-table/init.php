@@ -124,25 +124,29 @@ $default_headers = [
 // notas — na fase de recurso, o método da fase PRINCIPAL (ResultFormatter).
 $score_method = ResultFormatter::methodForOpportunity($phase);
 $score_labels = ResultFormatter::headerLabels($score_method, 'registration');
+$has_appeal_reviews = ResultFormatter::opportunityHasAppealReviews($phase);
 
-$default_headers[] = [
-    'text' => $score_labels['original'],
-    'value' => 'averageOriginalScore',
-    'slug' => 'averageOriginalScore',
-];
-$default_headers[] = [
-    'text' => $score_labels['corrected'],
-    'value' => 'averageCorrectedScore',
-    'slug' => 'averageCorrectedScore',
-];
-
-// CA-18: "Diferença" somente no método técnico.
-if ($score_labels['difference'] !== null) {
+// Colunas de correção só entram na lista quando a fase já tem designação.
+if ($has_appeal_reviews) {
     $default_headers[] = [
-        'text' => $score_labels['difference'],
-        'value' => 'scoreDifference',
-        'slug' => 'scoreDifference',
+        'text' => $score_labels['original'],
+        'value' => 'averageOriginalScore',
+        'slug' => 'averageOriginalScore',
     ];
+    $default_headers[] = [
+        'text' => $score_labels['corrected'],
+        'value' => 'averageCorrectedScore',
+        'slug' => 'averageCorrectedScore',
+    ];
+
+    // CA-18: "Diferença" somente no método técnico.
+    if ($score_labels['difference'] !== null) {
+        $default_headers[] = [
+            'text' => $score_labels['difference'],
+            'value' => 'scoreDifference',
+            'slug' => 'scoreDifference',
+        ];
+    }
 }
 
 if($phase->isReportingPhase || $phase->isFinalReportingPhase) {
@@ -356,6 +360,7 @@ $data['isTechnicalEvaluationPhase'] = ($phase->evaluationMethodConfiguration && 
 // R06 (#131) — CA-18: método que dá formato às colunas de correção (na fase
 // de recurso, o da fase principal) e presença da coluna "Diferença".
 $data['appealScoreMethod'] = $score_method;
-$data['appealScoreShowDifference'] = ResultFormatter::showDifference($score_method);
+$data['appealScoreShowDifference'] = $has_appeal_reviews && ResultFormatter::showDifference($score_method);
+$data['appealScoreColumnsVisible'] = $has_appeal_reviews;
 
 $this->jsObject['config']['opportunityRegistrationTable'] = $data;

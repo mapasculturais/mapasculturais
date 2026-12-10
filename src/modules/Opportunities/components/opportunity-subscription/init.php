@@ -12,8 +12,9 @@ $this->jsObject['config']['opportunitySubscription']['agents'] = $queryAgents->g
 $totalRegistrations = $this->controller->requestedEntity->totalRegistrations;
 $this->jsObject['config']['opportunitySubscription']['totalRegistrations'] = $totalRegistrations;
 
-/* Get registrations per user */
+/* Get registrations per agent (limit "por agente" is checked against the selected agent) */
 $queryUser_params = [
+    '@select' => 'id',
     'type' => 'EQ(1)',
 ];
 if ($app->user->is('admin')) {
@@ -22,12 +23,6 @@ if ($app->user->is('admin')) {
     $queryUser_params['@permissions'] = '@control';
 }
 $queryUser = new MapasCulturais\ApiQuery(MapasCulturais\Entities\Agent::class, $queryUser_params);
-$queryRegistration = new MapasCulturais\ApiQuery(MapasCulturais\Entities\Registration::class, [
-    '@select' => 'id,number,category,status,createTimestamp,owner.{id,name,files.avatar,}',
-    'opportunity' => "EQ({$this->controller->requestedEntity->id})",
-    'status' => 'GTE(0)',
-    '@permissions' => 'view',
-]);
-$queryRegistration->addFilterByApiQuery($queryUser, 'id', 'owner');
-$totalRegistrationsPerUser = $queryRegistration->getCountResult();
-$this->jsObject['config']['opportunitySubscription']['totalRegistrationsPerUser'] = $totalRegistrationsPerUser;
+$controlledAgentIds = array_map(fn($agent) => (int) $agent['id'], $queryUser->getFindResult());
+$registrationsPerAgent = $app->repo('Registration')->countByOpportunityGroupedByOwner($this->controller->requestedEntity, $controlledAgentIds);
+$this->jsObject['config']['opportunitySubscription']['registrationsPerAgent'] = (object) $registrationsPerAgent;

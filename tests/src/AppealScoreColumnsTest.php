@@ -338,11 +338,11 @@ class AppealScoreColumnsTest extends TestCase
         $this->assertEquals(13.0, $reg1['averageCorrectedScore'], 'média corrigida = (16 + 10) / 2');
         $this->assertEquals(6.0, $reg1['scoreDifference']);
 
-        // Inscrição 2: sem nenhuma correção → médias iguais, diferença 0
+        // Inscrição 2: sem nenhuma correção aplicada → média corrigida e diferença vazias
         $reg2 = $rows[$scenario['registration2']->id];
         $this->assertEquals(10.0, $reg2['averageOriginalScore']);
-        $this->assertEquals(10.0, $reg2['averageCorrectedScore']);
-        $this->assertEquals(0.0, $reg2['scoreDifference'], 'sem correção: diferença 0');
+        $this->assertNull($reg2['averageCorrectedScore'], 'sem correção aplicada: média corrigida vazia');
+        $this->assertNull($reg2['scoreDifference'], 'sem correção aplicada: diferença vazia');
     }
 
     // ============================================================ //
@@ -377,7 +377,7 @@ class AppealScoreColumnsTest extends TestCase
 
         $reg2 = $rows[$scenario['registration2']->id];
         $this->assertSame('Selecionada', $reg2['averageOriginalScore']);
-        $this->assertSame('Selecionada', $reg2['averageCorrectedScore']);
+        $this->assertNull($reg2['averageCorrectedScore'], 'sem correção aplicada: resultado corrigido vazio');
         $this->assertNull($reg2['scoreDifference']);
     }
 
@@ -417,7 +417,7 @@ class AppealScoreColumnsTest extends TestCase
 
         $reg2 = $rows[$scenario['registration2']->id];
         $this->assertSame('Válida', $reg2['averageOriginalScore']);
-        $this->assertSame('Válida', $reg2['averageCorrectedScore']);
+        $this->assertNull($reg2['averageCorrectedScore'], 'sem correção aplicada: resultado corrigido vazio');
         $this->assertNull($reg2['scoreDifference']);
     }
 
@@ -454,7 +454,7 @@ class AppealScoreColumnsTest extends TestCase
 
         $reg2 = $rows[$scenario['registration2']->id];
         $this->assertSame('Habilitado', $reg2['averageOriginalScore']);
-        $this->assertSame('Habilitado', $reg2['averageCorrectedScore']);
+        $this->assertNull($reg2['averageCorrectedScore'], 'sem correção aplicada: resultado corrigido vazio');
         $this->assertNull($reg2['scoreDifference']);
     }
 
@@ -641,6 +641,63 @@ class AppealScoreColumnsTest extends TestCase
     }
 
     /**
+     * Planilha de inscrições: sem designação, as colunas de correção não saem,
+     * como na lista.
+     */
+    function testRegistrationsExportOmitsScoreColumnsWithoutDesignation(): void
+    {
+        $app = App::i();
+        $job_type = $app->getRegisteredJobType('registrations-spreadsheets');
+
+        $scenario = $this->createScenario(EvaluationMethods::technical);
+        $this->login($scenario['admin']);
+
+        $job = $this->createExportJob('registrations-spreadsheets', $scenario['opportunity'], 'number,averageOriginalScore,averageCorrectedScore,scoreDifference');
+        $header = $job_type->getHeader($job);
+
+        $this->assertArrayNotHasKey('averageOriginalScore', $header, 'sem designação: planilha sem média original');
+        $this->assertArrayNotHasKey('averageCorrectedScore', $header, 'sem designação: planilha sem média corrigida');
+        $this->assertArrayNotHasKey('scoreDifference', $header, 'sem designação: planilha sem diferença');
+    }
+
+    /**
+     * Planilha de inscrições: com designação e sem correção aplicada, a média
+     * corrigida e a diferença ficam vazias, como na lista.
+     */
+    function testRegistrationsExportLeavesCorrectedAverageEmptyUntilCorrection(): void
+    {
+        $app = App::i();
+        $job_type = $app->getRegisteredJobType('registrations-spreadsheets');
+
+        $scenario = $this->createScenario(EvaluationMethods::technical);
+        $this->applyRealCorrection($scenario);
+        $this->login($scenario['admin']);
+
+        $job = $this->createExportJob('registrations-spreadsheets', $scenario['opportunity'], 'number,averageOriginalScore,averageCorrectedScore,scoreDifference');
+        $header = $job_type->getHeader($job);
+
+        $this->assertArrayHasKey('averageOriginalScore', $header);
+        $this->assertArrayHasKey('averageCorrectedScore', $header);
+        $this->assertArrayHasKey('scoreDifference', $header);
+
+        $batch = $this->invokeProtected($job_type, '_getBatch', $job);
+        $by_number = [];
+        foreach ($batch as $row) {
+            $by_number[$row['number']] = $row;
+        }
+
+        $corrected = $by_number[$scenario['registration1']->number];
+        $this->assertEquals(7.0, $corrected['averageOriginalScore']);
+        $this->assertEquals(13.0, $corrected['averageCorrectedScore']);
+        $this->assertEquals(6.0, $corrected['scoreDifference']);
+
+        $pending = $by_number[$scenario['registration2']->number];
+        $this->assertEquals(10.0, $pending['averageOriginalScore']);
+        $this->assertNull($pending['averageCorrectedScore'], 'sem correção aplicada: média corrigida vazia na planilha');
+        $this->assertNull($pending['scoreDifference'], 'sem correção aplicada: diferença vazia na planilha');
+    }
+
+    /**
      * Planilha por slot do método simplificada: colunas original/corrigida em
      * rótulos de status quando existem correções de recurso na fase.
      */
@@ -706,6 +763,87 @@ class AppealScoreColumnsTest extends TestCase
 
         $this->assertArrayNotHasKey('originalScore', $sub_header, 'sem correções de recurso: sem colunas de correção');
         $this->assertArrayNotHasKey('correctedScore', $sub_header);
+    }
+
+    /**
+     * Planilha técnica por slot: com designação, leva nota original, corrigida
+     * e diferença, com os mesmos rótulos da lista de avaliações.
+     */
+    function testTechnicalSlotSpreadsheetIncludesCorrectionColumns(): void
+    {
+        $app = App::i();
+        $job_type = $app->getRegisteredJobType('technical-spreadsheets');
+        $this->assertNotNull($job_type, 'JobType technical-spreadsheets registrado');
+
+        $scenario = $this->createScenario(EvaluationMethods::technical);
+        $this->applyRealCorrection($scenario);
+        $this->login($scenario['admin']);
+
+        $job = $app->enqueueOrReplaceJob('technical-spreadsheets', [
+            'owner' => $scenario['opportunity'],
+            'authenticatedUser' => $app->user,
+            'extension' => 'csv',
+            'entityClassName' => RegistrationEvaluation::class,
+            'query' => ['@select' => 'number,result,evaluationData,originalScore,correctedScore,scoreDifference'],
+        ]);
+
+        $header = $job_type->getHeader($job);
+        $sub_header = $header[1];
+
+        $this->assertSame('Nota original', $sub_header['originalScore']);
+        $this->assertSame('Nota corrigida', $sub_header['correctedScore']);
+        $this->assertSame('Diferença', $sub_header['scoreDifference'], 'técnico mantém a diferença na planilha por slot');
+        $this->assertSame(1, count(array_keys($sub_header, 'Nota original', true)), 'a coluna original não se repete com o nome do campo');
+
+        $batch = $this->invokeProtected($job_type, '_getBatch', $job);
+        $pairs = [];
+        foreach ($batch as $row) {
+            $pairs[] = [
+                'original' => isset($row['originalScore']) ? (float) $row['originalScore'] : null,
+                'corrected' => isset($row['correctedScore']) ? (float) $row['correctedScore'] : null,
+                'difference' => isset($row['scoreDifference']) ? (float) $row['scoreDifference'] : null,
+            ];
+        }
+
+        $this->assertContains(['original' => 4.0, 'corrected' => 16.0, 'difference' => 12.0], $pairs, 'slot corrigido exporta original, corrigida e diferença');
+        $this->assertContains(['original' => 10.0, 'corrected' => 10.0, 'difference' => 0.0], $pairs, 'slot sem correção exporta a nota vigente, como na lista');
+
+        $this->invokeProtected($job_type, '_execute', $job);
+        $stored = $app->repo(\MapasCulturais\Entities\OpportunityFile::class)->findBy([
+            'group' => 'technical-spreadsheets',
+        ]);
+        $this->assertNotEmpty($stored, 'planilha técnica gerada');
+        $file = end($stored);
+        $csv = file_get_contents($file->path);
+        $this->assertNotFalse($csv);
+        $this->assertStringContainsString('Diferença', $csv);
+        $this->assertMatchesRegularExpression('/;"10";"10";"0"/', $csv, 'diferença 0 aparece na planilha, como na lista');
+    }
+
+    /**
+     * Sem designação, a planilha técnica por slot não ganha as colunas de correção.
+     */
+    function testTechnicalSlotSpreadsheetOmitsCorrectionColumnsWithoutReviews(): void
+    {
+        $app = App::i();
+        $job_type = $app->getRegisteredJobType('technical-spreadsheets');
+
+        $scenario = $this->createScenario(EvaluationMethods::technical);
+        $this->login($scenario['admin']);
+
+        $job = $app->enqueueOrReplaceJob('technical-spreadsheets', [
+            'owner' => $scenario['opportunity'],
+            'authenticatedUser' => $app->user,
+            'extension' => 'csv',
+            'entityClassName' => RegistrationEvaluation::class,
+            'query' => ['@select' => 'number,result,evaluationData,originalScore,correctedScore,scoreDifference'],
+        ]);
+
+        $sub_header = $job_type->getHeader($job)[1];
+
+        $this->assertArrayNotHasKey('originalScore', $sub_header);
+        $this->assertArrayNotHasKey('correctedScore', $sub_header);
+        $this->assertArrayNotHasKey('scoreDifference', $sub_header);
     }
 
     private function invokeProtected(object $object, string $method_name, ...$arguments): mixed

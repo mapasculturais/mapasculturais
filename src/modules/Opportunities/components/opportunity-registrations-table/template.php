@@ -164,7 +164,9 @@ $entity = $this->controller->requestedEntity;
                 </template>
 
                 <template #averageCorrectedScore="{entity}">
-                    {{ formatScoreColumn(entity.averageCorrectedScore) }}
+                    <template v-if="entity.averageCorrectedScore !== null && entity.averageCorrectedScore !== undefined && entity.averageCorrectedScore !== ''">
+                        {{ formatScoreColumn(entity.averageCorrectedScore) }}
+                    </template>
                 </template>
 
                 <template #scoreDifference="{entity}">
@@ -176,7 +178,6 @@ $entity = $this->controller->requestedEntity;
                             : (entity.scoreDifference < 0 ? 'danger__color' : '')">
                         {{ formatScoreColumn(entity.scoreDifference) }}
                     </span>
-                    <span v-else>-</span>
                 </template>
 
                 <template #agent="{entity}">
