@@ -40707,3 +40707,24 @@ msgstr "Al sacar esta inscripción de Seleccionada, se eliminarán las inscripci
 
 msgid "Quantidade de inscrições <strong>deferidas parcialmente</strong>:"
 msgstr "Cantidad de inscripciones <strong>aprobadas parcialmente</strong>:"
+
+msgid "Acesse aqui o seu painel"
+msgstr "Acceda aquí a su panel"
+
+msgid "Bônus por pontuação atribuídos"
+msgstr "Bonificaciones por puntaje otorgadas"
+
+msgid "Você deve marcar ao menos uma opção."
+msgstr "Debe marcar al menos una opción."
+
+msgid "Edição realizada"
+msgstr "Edición realizada"
+
+msgid "Solicitação de recurso criada com sucesso"
+msgstr "Solicitud de reclamo creada con éxito"
+
+msgid "Insira arquivos de até <strong>%s</strong>. Os arquivos serão exibidos publicamente e poderão ser baixados por qualquer pessoa."
+msgstr "Inserte archivos de hasta <strong>%s</strong>. Los archivos se mostrarán públicamente y cualquier persona podrá descargarlos."
+
+msgid "Insira imagens de até <strong>%s</strong>. As imagens serão exibidas publicamente e poderão ser baixadas por qualquer pessoa."
+msgstr "Inserte imágenes de hasta <strong>%s</strong>. Las imágenes se mostrarán públicamente y cualquier persona podrá descargarlas."
