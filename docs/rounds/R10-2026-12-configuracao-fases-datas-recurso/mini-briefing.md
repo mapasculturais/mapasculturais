@@ -78,3 +78,13 @@ Registro datado; o texto acima não é reescrito.
 3. **Rótulos e linha única:** os campos de data da fase se chamam "Data e hora de início" e "Data e hora do término"; o campo de data/hora da publicação dos resultados entra na mesma linha, identificado pelo rótulo que já tem (o subtítulo "Data de publicação" deixa de existir); "Publicar automaticamente", com seus avisos, fica na linha seguinte. As datas do recurso mantêm "Início"/"Término" sob seus subtítulos.
 
 Esclarecimento da pessoa autora em 2026-12-14, registrado nas tarefas #177 e #178; os critérios CA-22 a CA-25 e CA-27 não mudam.
+
+## Adendo (2026-12-14, 2) — ajustes finos de apresentação (teste final)
+
+Registro datado; o texto acima não é reescrito.
+
+1. **Rótulos sem "hora":** fases — "Data de início", "Data do término" e "Data de publicação dos resultados"; recurso — "Data de início" e "Data de término".
+2. **Título do bloco:** "Datas da fase", no tamanho dos títulos das outras seções da fase.
+3. **Excluir recurso:** o botão "Excluir recurso" sai do corpo do recurso; a exclusão fica só na checkbox do bloco de datas (com a mesma confirmação). A premissa D (o botão continua) é revista.
+
+Esclarecimento da pessoa autora em 2026-12-14, registrado nas tarefas #177 e #178; os critérios CA-22 a CA-25 e CA-27 não mudam.
