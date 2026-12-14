@@ -21,12 +21,13 @@ $this->import('
 ?>
     <div class="opportunity-data-collection grid-12">
         <?php $this->applyTemplateHook('opportunity-data-collection-config','before')?>
+        <entity-field v-if="!phase.isFirstPhase" :entity="phase" prop="name" :autosave="3000" classes="col-12 sm:col-12"></entity-field>
         <opportunity-phase-dates-block>
             <div class="grid-12 col-12">
                 <?php $this->applyTemplateHook('opportunity-data-collection-config','begin')?>
-                <entity-field v-if="!phase.isFirstPhase" :entity="phase" prop="name" :autosave="3000" classes="col-12 sm:col-12"></entity-field>
-                <entity-field :entity="phase" prop="registrationFrom" :autosave="3000"  classes="col-6 sm:col-12"></entity-field>
-                <entity-field v-if="!firstPhase?.isContinuousFlow || firstPhase?.hasEndDate" :entity="phase" prop="registrationTo" :autosave="3000"  classes="col-6 sm:col-12"></entity-field>
+                <entity-field :entity="phase" prop="registrationFrom" :autosave="3000" label="<?= i::esc_attr__('Data e hora de início') ?>" :classes="publishDateInline ? 'col-4 sm:col-12' : 'col-6 sm:col-12'"></entity-field>
+                <entity-field v-if="!firstPhase?.isContinuousFlow || firstPhase?.hasEndDate" :entity="phase" prop="registrationTo" :autosave="3000" label="<?= i::esc_attr__('Data e hora do término') ?>" :classes="publishDateInline ? 'col-4 sm:col-12' : 'col-6 sm:col-12'"></entity-field>
+                <opportunity-phase-publish-date-config v-if="nextPhase?.__objectType != 'evaluationmethodconfiguration'" :phase="phase" :phases="phases" show-only-dates hide-description hide-button useSealsCertification></opportunity-phase-publish-date-config>
                 <entity-field v-if="phase.isFirstPhase" :entity="phase" prop="hidePhaseDates" type="checkbox" :autosave="3000" hide-required classes="col-12 sm:col-12">
                     <template #info>
                         <?php $this->info('editais-oportunidades -> configuracoes -> ocultar-datas-fases') ?>
@@ -49,7 +50,6 @@ $this->import('
 
                 <?php $this->applyTemplateHook('opportunity-data-collection-config','end')?>
             </div>
-            <opportunity-phase-publish-date-config v-if="nextPhase?.__objectType != 'evaluationmethodconfiguration'" :phase="phase" :phases="phases" show-only-dates hide-description hide-button useSealsCertification></opportunity-phase-publish-date-config>
         </opportunity-phase-dates-block>
         <div class="opportunity-data-collection__limits col-12" v-if="phase.isFirstPhase">
                 <div class="opportunity-data-collection__fields">

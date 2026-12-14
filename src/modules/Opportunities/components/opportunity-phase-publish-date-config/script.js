@@ -35,8 +35,9 @@ app.component('opportunity-phase-publish-date-config' , {
             type: Boolean,
             default: false
         },
-        // Dates-only instance (inside the phase dates block): hides the title,
-        // the publish/unpublish buttons and the evaluation detail options
+        // Dates-only instance (inside the phase dates block): renders bare grid items without a
+        // wrapper (fragment) — the publication date on the phase dates row, then autoPublish and
+        // its alerts; hides the title, the publish/unpublish buttons and the evaluation detail options
         showOnlyDates: {
             type: Boolean,
             default: false

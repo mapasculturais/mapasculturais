@@ -93,6 +93,17 @@ app.component('opportunity-phase-config-data-collection' , {
             return this.phases[0];
         },
 
+        // Whether the publication date (dates-only instance of opportunity-phase-publish-date-config)
+        // is rendered on the same grid row as the phase dates: the instance exists and the component
+        // shows the date (outside a continuous flow while the results are not published, or in the
+        // last phase of a continuous flow with an end date)
+        publishDateInline() {
+            return this.nextPhase?.__objectType != 'evaluationmethodconfiguration' && (
+                (!this.phase.publishedRegistrations && !this.firstPhase?.isContinuousFlow) ||
+                (this.firstPhase?.isContinuousFlow && this.firstPhase?.hasEndDate && this.phase.isLastPhase)
+            );
+        },
+
         confirmDeleteMessage () {
             if (this.phase?.isReportingPhase) {
                 return this.text('confirma exclusao de fase de prestacao');

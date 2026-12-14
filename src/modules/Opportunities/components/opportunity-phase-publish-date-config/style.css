@@ -1,0 +1,25 @@
+/**
+ * opportunity-phase-publish-date-config (#177/#178, R10): "Publish results" configuration.
+ * The dates-only instance (showOnlyDates) renders bare grid items without the component
+ * wrapper, so the theme rules scoped under it do not reach them. These rules mirror
+ * __checkbox from _opportunity-phase-publish-date-config.scss: it aligns "Publicar
+ * automaticamente" with the date fields on the same grid row.
+ */
+
+.opportunity-phase-publish-date-config__checkbox {
+    align-items: flex-end;
+    display: flex;
+    padding-bottom: 0.8125rem; /* 13px, como no tema */
+}
+
+.opportunity-phase-publish-date-config__checkbox .field__checkbox {
+    align-items: baseline;
+    display: flex;
+}
+
+@media (max-width: 50rem) { /* mesmo breakpoint do sm:col-12 */
+    .opportunity-phase-publish-date-config__checkbox {
+        align-items: flex-start;
+        padding-bottom: 0;
+    }
+}

@@ -50,6 +50,13 @@ app.component('opportunity-phase-config-evaluation' , {
             return this.phases[0];
         },
 
+        // Whether the publication date (dates-only instance of opportunity-phase-publish-date-config)
+        // is rendered on the same grid row as the phase dates: results not published and outside a
+        // continuous flow
+        publishDateInline() {
+            return !this.phase.opportunity?.publishedRegistrations && !this.firstPhase?.isContinuousFlow;
+        },
+
         fromDateMin() {
             return this.previousPhase.evaluationFrom || this.previousPhase.registrationFrom;
         },
