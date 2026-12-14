@@ -46,12 +46,13 @@ exibição (`opportunity-appeal-phase-dates`, mini-card do stepper) só a leem.
   `opportunity-phase-config-results`, sempre montado e com `ref="appealConfig"`:
   - sem recurso: a raiz fica oculta (`v-show`), para não deixar uma linha vazia
     na fase; a oferta de criação é a checkbox do bloco "Datas";
-  - com recurso: título "Etapa de recurso", botão "Excluir recurso" (com a
-    confirmação do partial `appeal-phase-config/delete-confirm-message`) e dois
-    accordions — **"Recurso"** (botão "Configurar formulário") e **"Resposta do
-    recurso"** (permissões de resposta, comissões, campos visíveis, status,
-    publicação e autoaplicação). Os títulos dos accordions mantêm o resumo das
-    datas do recurso.
+  - com recurso: título "Etapa de recurso" e dois accordions — **"Recurso"**
+    (botão "Configurar formulário") e **"Resposta do recurso"** (permissões de
+    resposta, comissões, campos visíveis, status, publicação e autoaplicação).
+    Os títulos dos accordions mantêm o resumo das datas do recurso. Não há mais
+    botão "Excluir recurso" no corpo: a exclusão é pela checkbox do bloco "Datas
+    da fase", com a mesma confirmação do partial
+    `appeal-phase-config/delete-confirm-message`.
 - **`tab="registrations"`** — template `opportunity-phase-list-evaluation`: os dois
   accordions trazem a lista de status e a lista de avaliações do recurso; sem
   título, sem botões e sem datas. A raiz segue sendo renderizada como antes, com

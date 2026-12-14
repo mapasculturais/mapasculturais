@@ -14,7 +14,7 @@ $this->import('
     <mc-accordion :open="true" :withText="true">
         <template #title>
             <!-- mc-accordion wraps the title slot in an h3 (mc-title): keep the text in a span -->
-            <span><?= i::__('Datas') ?></span>
+            <span><?= i::__('Datas da fase') ?></span>
         </template>
         <template #content>
             <div class="grid-12 opportunity-phase-dates-block__content">

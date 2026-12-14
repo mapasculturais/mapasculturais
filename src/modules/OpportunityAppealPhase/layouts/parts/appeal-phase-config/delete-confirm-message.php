@@ -3,10 +3,9 @@
 /**
  * Confirmation message for deleting the appeal phase.
  *
- * Shared by the "Excluir recurso" button of opportunity-appeal-phase-config and by
- * the appeal phase checkbox of opportunity-appeal-phase-dates, through
- * $this->part('appeal-phase-config/delete-confirm-message'), so both confirmations
- * show the same permanent deletion warning.
+ * Used by the appeal phase checkbox of opportunity-appeal-phase-dates (the only
+ * consumer), through $this->part('appeal-phase-config/delete-confirm-message'),
+ * so the checkbox shows the permanent deletion warning.
  *
  * @var MapasCulturais\App $app
  * @var MapasCulturais\Themes\BaseV2\Theme $this

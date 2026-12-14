@@ -41,16 +41,16 @@ $this->import('
         <div class="opportunity-appeal-phase-dates__group">
             <h4 class="bold opportunity-appeal-phase-dates__subtitle"><?= i::__('Recurso') ?></h4>
             <div class="grid-12">
-                <entity-field :entity="appealPhase" prop="registrationFrom" label="<?= i::__('Início') ?>" :autosave="3000" :min="fromDateMin?._date" :max="fromDateMax?._date" classes="col-6 sm:col-12"></entity-field>
-                <entity-field v-if="!firstPhase?.isContinuousFlow" label="<?= i::__('Término') ?>" :entity="appealPhase" prop="registrationTo" :autosave="3000" :min="toDateMin?._date" :max="toDateMax?._date" classes="col-6 sm:col-12"></entity-field>
+                <entity-field :entity="appealPhase" prop="registrationFrom" label="<?= i::esc_attr__('Data de início') ?>" :autosave="3000" :min="fromDateMin?._date" :max="fromDateMax?._date" classes="col-6 sm:col-12"></entity-field>
+                <entity-field v-if="!firstPhase?.isContinuousFlow" label="<?= i::esc_attr__('Data de término') ?>" :entity="appealPhase" prop="registrationTo" :autosave="3000" :min="toDateMin?._date" :max="toDateMax?._date" classes="col-6 sm:col-12"></entity-field>
             </div>
         </div>
 
         <div class="opportunity-appeal-phase-dates__group">
             <h4 class="bold opportunity-appeal-phase-dates__subtitle"><?= i::__('Resposta do recurso') ?></h4>
             <div class="grid-12">
-                <entity-field :entity="appealPhase.evaluationMethodConfiguration" prop="evaluationFrom" label="<?= i::__('Início') ?>" :autosave="3000" :min="fromDateMin?._date" :max="fromDateMax?._date" classes="col-6 sm:col-12"></entity-field>
-                <entity-field v-if="!firstPhase?.isContinuousFlow" :entity="appealPhase.evaluationMethodConfiguration" prop="evaluationTo" label="<?= i::__('Término') ?>" :autosave="3000" :min="toDateMin?._date" :max="toDateMax?._date" classes="col-6 sm:col-12"></entity-field>
+                <entity-field :entity="appealPhase.evaluationMethodConfiguration" prop="evaluationFrom" label="<?= i::esc_attr__('Data de início') ?>" :autosave="3000" :min="fromDateMin?._date" :max="fromDateMax?._date" classes="col-6 sm:col-12"></entity-field>
+                <entity-field v-if="!firstPhase?.isContinuousFlow" :entity="appealPhase.evaluationMethodConfiguration" prop="evaluationTo" label="<?= i::esc_attr__('Data de término') ?>" :autosave="3000" :min="toDateMin?._date" :max="toDateMax?._date" classes="col-6 sm:col-12"></entity-field>
             </div>
         </div>
     </template>

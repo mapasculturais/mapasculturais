@@ -19,13 +19,13 @@ por `ref` (`$refs.appealConfig`).
   - **"Resposta do recurso"**: `evaluationFrom` (sempre) e `evaluationTo` (só quando
     não é fluxo contínuo), salvos na configuração de método avaliativo do recurso.
 
-  Os campos mantêm o autosave de 3 s e os limites de data (`fromDateMin`,
+  Os quatro campos usam os rótulos "Data de início" e "Data de término". Os
+  campos mantêm o autosave de 3 s e os limites de data (`fromDateMin`,
   `fromDateMax`, `toDateMin`, `toDateMax`) que tinham quando viviam no corpo.
   - Se o usuário **não pode remover** o recurso (`appealPhase.currentUserPermissions.remove`
     falso), a checkbox fica marcada e desabilitada.
   - Se pode, desmarcar abre a confirmação de exclusão (partial
-    `appeal-phase-config/delete-confirm-message`, o mesmo aviso do botão
-    "Excluir recurso"); confirmar emite `remove`.
+    `appeal-phase-config/delete-confirm-message`); confirmar emite `remove`.
 - **Sem recurso, fora do fluxo contínuo (`canCreate`):** a checkbox fica
   desmarcada; marcá-la emite `create`.
 - **Sem recurso em fluxo contínuo:** nada é renderizado — o servidor recusa a

@@ -11,7 +11,6 @@ $this->import('
     entity-field
     fields-visible-evaluators
     mc-accordion
-    mc-confirm-button
     mc-icon
     mc-link
     opportunity-committee-groups
@@ -25,21 +24,6 @@ $this->import('
 <div v-show="entity || tab !== 'config'" class="opportunity-appeal-phase-config col-12">
     <h3 v-if="tab === 'config' && entity" class="opportunity-appeal-phase-config__title bold"><?= i::__("Etapa de recurso") ?></h3>
     <div v-if="entity" class="opportunity-appeal-phase-config__appeals">
-        <div v-if="tab === 'config'" class="opportunity-appeal-phase-config__delete col-12">
-            <mc-confirm-button @confirm="deleteAppealPhase()">
-                <template #message="message">
-                    <?= $this->part('appeal-phase-config/delete-confirm-message') ?>
-                </template> 
-                <template #button="modal">
-                    <button :class="['phase-delete__trash button button--text button--sm', {'disabled' : !entity.currentUserPermissions.remove}]" @click="modal.open()">
-                        <div class="icon">
-                            <mc-icon name="trash" class="secondary__color"></mc-icon> 
-                        </div>
-                        <h5 class="bold"><?= i::__('Excluir recurso') ?></h5>
-                    </button>
-                </template>
-            </mc-confirm-button>
-        </div>  
         <mc-accordion :withText="true">
             <template #title>
                 <div class="opportunity-appeal-phase-config__title">

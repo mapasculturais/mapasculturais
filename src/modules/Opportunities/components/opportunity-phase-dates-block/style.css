@@ -17,6 +17,14 @@
     width: 100%;
 }
 
+/* The mc-accordion base caps the title at 14px (_mc-accordion.scss). The titles
+   of the other phase sections (e.g. "Comissões de avaliação") are h3, sized by
+   the theme at $font-size-md = 1.5rem (0.settings/_global.scss). Mirror that
+   size here so "Datas da fase" matches them. The theme base is not changed. */
+.opportunity-phase-dates-block .mc-accordion__title {
+    font-size: var(--mc-font-size-md);
+}
+
 .opportunity-phase-dates-block .mc-accordion {
     background-color: transparent;
 }

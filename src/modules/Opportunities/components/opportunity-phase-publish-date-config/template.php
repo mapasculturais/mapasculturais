@@ -20,7 +20,7 @@ $this->import('
 ?>
 <template v-if="showOnlyDates">
     <template v-if="datesVisible">
-        <entity-field v-if="!hideDatepicker" :key="publishTimestampFieldKey" :entity="phase" prop="publishTimestamp" :autosave="3000" @change="onPublishTimestampChange()" classes="col-4 sm:col-12 opportunity-phase-publish-date-config__date"></entity-field>
+        <entity-field v-if="!hideDatepicker" :key="publishTimestampFieldKey" :entity="phase" prop="publishTimestamp" :autosave="3000" @change="onPublishTimestampChange()" label="<?= i::esc_attr__('Data de publicação dos resultados') ?>" classes="col-4 sm:col-12 opportunity-phase-publish-date-config__date"></entity-field>
         <div v-if="hideDatepicker && phase.publishTimestamp" class="col-4 sm:col-12 msgpub-date">
             <h5 v-if="phase.autoPublish && hideCheckbox">
                 <?= sprintf(

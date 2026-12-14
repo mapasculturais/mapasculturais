@@ -1,8 +1,9 @@
 # Componente `<opportunity-phase-dates-block>`
 
-Bloco "Datas" da configuração de uma fase (RF-A37, épico #167): um `mc-accordion`
-aberto por padrão e recolhível, com o conteúdo do slot padrão dentro de uma grade
-`grid-12`. Ao abrir a fase, as datas são o primeiro conteúdo.
+Bloco "Datas da fase" da configuração de uma fase (RF-A37, épico #167): um
+`mc-accordion` aberto por padrão e recolhível, com o conteúdo do slot padrão
+dentro de uma grade `grid-12`. Ao abrir a fase, as datas são o primeiro
+conteúdo.
 
 O componente é apenas um envoltório: não tem prop, não tem estado próprio e não é
 dono de nenhum campo. Os campos continuam no template da fase que o usa, dentro
@@ -21,13 +22,17 @@ do slot, e por isso enxergam as props, os computed e os methods do componente pa
   horário já passou" da configuração de publicação
   (`opportunity-phase-publish-date-config`): ao reexpandir, o valor do campo
   continua coerente (o componente já o devolveu), só o aviso não volta.
-- **Título:** o texto vai em `<span>`, não em um título de seção, porque o
-  `mc-accordion` já embrulha o slot `title` em um `h3` (via `mc-title`).
+- **Título:** o texto ("Datas da fase") vai em `<span>`, não em um título de
+  seção, porque o `mc-accordion` já embrulha o slot `title` em um `h3` (via
+  `mc-title`). O tamanho é o dos títulos das outras seções da fase (h3 do tema,
+  `$font-size-md` = 1,5 rem): a base do `mc-accordion` limita o título a 14 px
+  e não é alterada — a sobrescrita com escopo fica no `style.css` local
+  (`.opportunity-phase-dates-block .mc-accordion__title`).
 - **Estilo:** fica no `style.css` local do componente (enfileirado automaticamente
   pelo mecanismo de componentes). A base do `mc-accordion` não é alterada; o
-  `style.css` local contém sobrescritas com escopo (largura total, linha fina no
-  cabeçalho, coluna do rótulo Expandir/Diminuir), espelhando os accordions
-  vizinhos.
+  `style.css` local contém sobrescritas com escopo (largura total, tamanho do
+  título, linha fina no cabeçalho, coluna do rótulo Expandir/Diminuir),
+  espelhando os accordions vizinhos.
 
 ## Propriedades
 
