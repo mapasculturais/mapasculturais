@@ -26,7 +26,11 @@ app.component('opportunity-phase-config-evaluation' , {
     },
 
     data() {
-        return {data: {}}
+        return {
+            data: {},
+            // set while the appeal phase is being created or removed by the appeal config component
+            appealBusy: false,
+        }
     },
 
     computed: {
@@ -44,6 +48,13 @@ app.component('opportunity-phase-config-evaluation' , {
 
         firstPhase() {
             return this.phases[0];
+        },
+
+        // Whether the publication date (dates-only instance of opportunity-phase-publish-date-config)
+        // is rendered on the same grid row as the phase dates: results not published and outside a
+        // continuous flow
+        publishDateInline() {
+            return !this.phase.opportunity?.publishedRegistrations && !this.firstPhase?.isContinuousFlow;
         },
 
         fromDateMin() {
@@ -140,6 +151,26 @@ app.component('opportunity-phase-config-evaluation' , {
         },
         savePhase () {
             this.phase.save(3000);
+        },
+
+        // The dates block only emits the intent: the appeal phase logic (and the canonical
+        // reference it updates) belongs to the opportunity-appeal-phase-config in the phase body.
+        async createAppeal() {
+            this.appealBusy = true;
+            try {
+                await this.$refs.appealConfig?.createAppealPhase();
+            } finally {
+                this.appealBusy = false;
+            }
+        },
+
+        async removeAppeal() {
+            this.appealBusy = true;
+            try {
+                await this.$refs.appealConfig?.deleteAppealPhase();
+            } finally {
+                this.appealBusy = false;
+            }
         }
     }
 });

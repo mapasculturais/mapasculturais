@@ -13,7 +13,9 @@ $this->import('
     mc-accordion
     mc-confirm-button
     mc-modal
+    opportunity-appeal-phase-dates
     opportunity-committee-groups
+    opportunity-phase-dates-block
     opportunity-phase-publish-date-config
     opportunity-appeal-phase-config
     seals-certifier
@@ -30,16 +32,18 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
 <mc-card> 
     <div class="evaluation-step grid-12">
 
-        <section class="col-12 evaluation-step__section">
-            <div class="evaluation-step__section-content">
-                <div class="grid-12">
-                    <entity-field :entity="phase" prop="name" :autosave="3000" classes="col-12" label="<?= i::esc_attr__('Título') ?>" hide-required></entity-field>
-                    <entity-field :entity="phase" prop="evaluationFrom" :autosave="3000" classes="col-6 sm:col-12" label="<?= i::esc_attr__('Data de início') ?>" :min="fromDateMin?._date" :max="fromDateMax?._date"></entity-field>    
-                    <entity-field v-if="!firstPhase?.isContinuousFlow || firstPhase?.hasEndDate" :entity="phase" prop="evaluationTo" :autosave="3000" classes="col-6 sm:col-12" label="<?= i::esc_attr__('Data de término') ?>" :min="toDateMin?._date" :max="toDateMax?._date"></entity-field>
-                    <entity-field v-if="phase.opportunity?.isReportingPhase" :entity="phase.opportunity" prop="allow_proponent_response" :autosave="3000" classes="col-12" ></entity-field>
-                </div>
+        <!-- Dates first: phase dates, publication date and the appeal phase dates/checkbox -->
+        <entity-field :entity="phase" prop="name" :autosave="3000" classes="col-12" label="<?= i::esc_attr__('Título') ?>" hide-required></entity-field>
+        <opportunity-phase-dates-block>
+            <div class="grid-12 col-12">
+                <entity-field :entity="phase" prop="evaluationFrom" :autosave="3000" :classes="publishDateInline ? 'col-4 sm:col-12' : 'col-6 sm:col-12'" label="<?= i::esc_attr__('Data de início') ?>" :min="fromDateMin?._date" :max="fromDateMax?._date"></entity-field>
+                <entity-field v-if="!firstPhase?.isContinuousFlow || firstPhase?.hasEndDate" :entity="phase" prop="evaluationTo" :autosave="3000" :classes="publishDateInline ? 'col-4 sm:col-12' : 'col-6 sm:col-12'" label="<?= i::esc_attr__('Data do término') ?>" :min="toDateMin?._date" :max="toDateMax?._date"></entity-field>
+                <opportunity-phase-publish-date-config :phase="phase.opportunity" :phases="phases" show-only-dates hide-button hide-description></opportunity-phase-publish-date-config>
+                <entity-field v-if="phase.opportunity?.isReportingPhase" :entity="phase.opportunity" prop="allow_proponent_response" :autosave="3000" classes="col-12"></entity-field>
             </div>
-        </section>
+
+            <opportunity-appeal-phase-dates :phase="phase" :phases="phases" :busy="appealBusy" @create="createAppeal" @remove="removeAppeal"></opportunity-appeal-phase-dates>
+        </opportunity-phase-dates-block>
 
         <section class="col-12 evaluation-step__section">
             <?php $this->applyComponentHook("evaluation-step-header", 'before') ?>
@@ -114,7 +118,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
         
         <opportunity-phase-config-status :phase="phase.opportunity"></opportunity-phase-config-status>
 
-        <opportunity-phase-publish-date-config :phase="phase.opportunity" :phases="phases" hide-button hide-description></opportunity-phase-publish-date-config>
+        <opportunity-phase-publish-date-config :phase="phase.opportunity" :phases="phases" hide-dates hide-button hide-description></opportunity-phase-publish-date-config>
 
         <template v-if="phase.evaluateSelfApplication">
             <entity-field :entity="phase" type="checkbox" prop="autoApplicationAllowed" label="<?php i::esc_attr_e('Autoaplicação de resultados')?>" :autosave="300" classes="col-12 sm:col-12"></entity-field>
@@ -123,7 +127,8 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
         <seals-certifier :entity="firstPhase" :editable="seals.length > 0"></seals-certifier>
 
         
-        <opportunity-appeal-phase-config v-if="!firstPhase?.isContinuousFlow" :phase="phase" :phases="phases" :tab="tab"></opportunity-appeal-phase-config>
+        <!-- Always mounted: it owns the appeal phase logic used by the dates block above -->
+        <opportunity-appeal-phase-config ref="appealConfig" :phase="phase" :phases="phases" :tab="tab"></opportunity-appeal-phase-config>
         
         <div class="config-phase__line col-12"></div>
 

@@ -9,6 +9,7 @@ use MapasCulturais\i;
 $this->import('
     entity-field
     mc-confirm-button
+    opportunity-phase-dates-block
     opportunity-phase-publish-date-config
     opportunity-category
     opportunity-ranges-config
@@ -20,33 +21,36 @@ $this->import('
 ?>
     <div class="opportunity-data-collection grid-12">
         <?php $this->applyTemplateHook('opportunity-data-collection-config','before')?>
-        <div class="grid-12 col-12 opportunity-data-collection__section">
-            <?php $this->applyTemplateHook('opportunity-data-collection-config','begin')?>
-            <entity-field v-if="!phase.isFirstPhase" :entity="phase" prop="name" :autosave="3000" classes="col-12 sm:col-12"></entity-field>
-            <entity-field :entity="phase" prop="registrationFrom" :autosave="3000"  classes="col-6 sm:col-12"></entity-field>
-            <entity-field v-if="!firstPhase?.isContinuousFlow || firstPhase?.hasEndDate" :entity="phase" prop="registrationTo" :autosave="3000"  classes="col-6 sm:col-12"></entity-field>
-            <entity-field v-if="phase.isFirstPhase" :entity="phase" prop="hidePhaseDates" type="checkbox" :autosave="3000" hide-required classes="col-12 sm:col-12">
-                <template #info>
-                    <?php $this->info('editais-oportunidades -> configuracoes -> ocultar-datas-fases') ?>
-                </template>
-            </entity-field>
-            <entity-field v-if="phase.isReportingPhase" :entity="phase" prop="includesWorkPlan" classes="col-12"></entity-field>
-
-            <div v-if="phase.isFirstPhase && firstPhase?.isContinuousFlow && !firstPhase?.hasEndDate" class="col-12 opportunity-data-collection__enable-end-date">
-                <mc-alert type="warning">
-                    <p>{{ text('alerta fluxo continuo sem data final') }}</p>
-                </mc-alert>
-                <mc-confirm-button :message="text('confirmar habilitar data final')" @confirm="enableEndDate()">
-                    <template #button="modal">
-                        <button type="button" class="button button--primary-outline" :disabled="enablingEndDate" @click="modal.open()">
-                            {{ text('habilitar data final das inscricoes') }}
-                        </button>
+        <entity-field v-if="!phase.isFirstPhase" :entity="phase" prop="name" :autosave="3000" classes="col-12 sm:col-12"></entity-field>
+        <opportunity-phase-dates-block>
+            <div class="grid-12 col-12">
+                <?php $this->applyTemplateHook('opportunity-data-collection-config','begin')?>
+                <entity-field :entity="phase" prop="registrationFrom" :autosave="3000" label="<?= i::esc_attr__('Data de início') ?>" :classes="publishDateInline ? 'col-4 sm:col-12' : 'col-6 sm:col-12'"></entity-field>
+                <entity-field v-if="!firstPhase?.isContinuousFlow || firstPhase?.hasEndDate" :entity="phase" prop="registrationTo" :autosave="3000" label="<?= i::esc_attr__('Data do término') ?>" :classes="publishDateInline ? 'col-4 sm:col-12' : 'col-6 sm:col-12'"></entity-field>
+                <opportunity-phase-publish-date-config v-if="nextPhase?.__objectType != 'evaluationmethodconfiguration'" :phase="phase" :phases="phases" show-only-dates hide-description hide-button useSealsCertification></opportunity-phase-publish-date-config>
+                <entity-field v-if="phase.isFirstPhase" :entity="phase" prop="hidePhaseDates" type="checkbox" :autosave="3000" hide-required classes="col-12 sm:col-12">
+                    <template #info>
+                        <?php $this->info('editais-oportunidades -> configuracoes -> ocultar-datas-fases') ?>
                     </template>
-                </mc-confirm-button>
-            </div>
+                </entity-field>
+                <entity-field v-if="phase.isReportingPhase" :entity="phase" prop="includesWorkPlan" classes="col-12"></entity-field>
 
-            <?php $this->applyTemplateHook('opportunity-data-collection-config','end')?>
-        </div>
+                <div v-if="phase.isFirstPhase && firstPhase?.isContinuousFlow && !firstPhase?.hasEndDate" class="col-12 opportunity-data-collection__enable-end-date">
+                    <mc-alert type="warning">
+                        <p>{{ text('alerta fluxo continuo sem data final') }}</p>
+                    </mc-alert>
+                    <mc-confirm-button :message="text('confirmar habilitar data final')" @confirm="enableEndDate()">
+                        <template #button="modal">
+                            <button type="button" class="button button--primary-outline" :disabled="enablingEndDate" @click="modal.open()">
+                                {{ text('habilitar data final das inscricoes') }}
+                            </button>
+                        </template>
+                    </mc-confirm-button>
+                </div>
+
+                <?php $this->applyTemplateHook('opportunity-data-collection-config','end')?>
+            </div>
+        </opportunity-phase-dates-block>
         <div class="opportunity-data-collection__limits col-12" v-if="phase.isFirstPhase">
                 <div class="opportunity-data-collection__fields">
                     <entity-field :entity="phase" prop="vacancies" :min="0" :autosave="3000" :classes="'field__limits'">
@@ -107,9 +111,9 @@ $this->import('
             <opportunity-phase-config-status :phase="phase"></opportunity-phase-config-status>
         </template>
 
-        <template v-if="nextPhase?.__objectType != 'evaluationmethodconfiguration'">
+        <template v-if="nextPhase?.__objectType != 'evaluationmethodconfiguration' && phase.publishedRegistrations">
             <div class="opportunity-data-collection__horizontal-line col-12 "></div>
-            <opportunity-phase-publish-date-config :phase="phase" :phases="phases" :hide-title="phases[0]?.isContinuousFlow" hide-description hide-button useSealsCertification></opportunity-phase-publish-date-config>
+            <opportunity-phase-publish-date-config :phase="phase" :phases="phases" :hide-title="phases[0]?.isContinuousFlow" hide-dates hide-button hide-description useSealsCertification></opportunity-phase-publish-date-config>
         </template>
 
         <template v-if="nextPhase?.__objectType != 'evaluationmethodconfiguration'">

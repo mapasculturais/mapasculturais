@@ -11,10 +11,8 @@ $this->import('
     entity-field
     fields-visible-evaluators
     mc-accordion
-    mc-confirm-button
     mc-icon
     mc-link
-    mc-loading
     opportunity-committee-groups
     opportunity-phase-config-status
     opportunity-phase-list-evaluation
@@ -23,41 +21,9 @@ $this->import('
 ');
 ?>
 
-<div class="opportunity-appeal-phase-config col-12">
-    <h3 v-if="tab === 'config'" class="opportunity-appeal-phase-config__title bold"><?= i::__("Etapa de recurso") ?></h3>
-    <div v-if="!entity && tab === 'config'" class="opportunity-appeal-phase-config__button">
-        <button v-if="!processing" class="button button--primary" @click="createAppealPhase()">
-            <?= i::__("Adicionar recurso") ?>
-        </button>
-
-        <div v-if="processing" class="col-12">
-            <mc-loading :condition="processing"> <?= i::__('carregando') ?></mc-loading>
-        </div>
-    </div>
+<div v-show="entity || tab !== 'config'" class="opportunity-appeal-phase-config col-12">
+    <h3 v-if="tab === 'config' && entity" class="opportunity-appeal-phase-config__title bold"><?= i::__("Etapa de recurso") ?></h3>
     <div v-if="entity" class="opportunity-appeal-phase-config__appeals">
-        <div v-if="tab === 'config'" class="opportunity-appeal-phase-config__delete col-12">
-            <mc-confirm-button @confirm="deleteAppealPhase()">
-                <template #message="message">
-                    <p>
-                        <?= i::__('Você tem certeza que deseja excluir essa fase de recurso?') ?>
-                    </p>
-                    <br><br>
-                    <p>
-                        <mc-alert type="warning">
-                            <strong><?= i::__('ATENÇÃO') ?>: </strong> <?= i::__('TODOS os recursos enviados, avaliados ou não, serão <strong>excluídos permanentemente</strong>. Esta ação não poderá ser desfeita.') ?>
-                        </mc-alert>
-                    </p>
-                </template> 
-                <template #button="modal">
-                    <button :class="['phase-delete__trash button button--text button--sm', {'disabled' : !entity.currentUserPermissions.remove}]" @click="modal.open()">
-                        <div class="icon">
-                            <mc-icon name="trash" class="secondary__color"></mc-icon> 
-                        </div>
-                        <h5 class="bold"><?= i::__('Excluir recurso') ?></h5>
-                    </button>
-                </template>
-            </mc-confirm-button>
-        </div>  
         <mc-accordion :withText="true">
             <template #title>
                 <div class="opportunity-appeal-phase-config__title">
@@ -85,10 +51,6 @@ $this->import('
             <template #content v-if="tab === 'config'">
                 <div class="opportunity-appeal-phase-config__content-title">
                     <h3 class="bold"><?= i::__('Configuração da fase') ?></h3>
-                    <div class="opportunity-appeal-phase-config__datepicker">
-                        <entity-field :entity="entity" prop="registrationFrom" label="<?= i::__('Início') ?>" :autosave="3000" :min="fromDateMin?._date" :max="fromDateMax?._date" classes="col-6 sm:col-12"></entity-field>
-                        <entity-field v-if="!firstPhase?.isContinuousFlow" label="<?= i::__('Término') ?>" :entity="entity" prop="registrationTo" :autosave="3000" :min="toDateMin?._date" :max="toDateMax?._date" classes="col-6 sm:col-12"></entity-field>
-                    </div>
                 </div>
                 <div class="opportunity-appeal-phase-config__config-button">
                     <mc-link :entity="entity" route="formBuilder" class="button button--icon button--primary button--md"> 
@@ -131,10 +93,6 @@ $this->import('
             <template #content v-if="tab === 'config'">
                 <div class="opportunity-appeal-phase-config__content-title">
                     <h3 class="bold"><?= i::__('Configuração da fase') ?></h3>
-                    <div class="opportunity-appeal-phase-config__datepicker">
-                        <entity-field :entity="entity.evaluationMethodConfiguration" prop="evaluationFrom" label="<?= i::__('Início') ?>" :autosave="3000" :min="fromDateMin?._date" :max="fromDateMax?._date" classes="col-6 sm:col-12"></entity-field>
-                        <entity-field v-if="!firstPhase?.isContinuousFlow" :entity="entity.evaluationMethodConfiguration" prop="evaluationTo" label="<?= i::__('Término') ?>" :autosave="3000" :min="toDateMin?._date" :max="toDateMax?._date" classes="col-6 sm:col-12"></entity-field>
-                    </div>
                 </div>
                 <div class="opportunity-appeal-phase-config__checkboxes field">
                     <entity-field :entity="entity" hide-required  :editable="true" prop="allow_proponent_response" :autosave="3000"></entity-field>

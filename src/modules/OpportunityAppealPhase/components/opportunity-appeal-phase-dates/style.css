@@ -1,0 +1,37 @@
+/**
+ * opportunity-appeal-phase-dates (#178, R10): "Adicionar recurso" checkbox and the four
+ * appeal phase dates, displayed inside the "Datas" block (opportunity-phase-dates-block)
+ * of the evaluation and of the final publication phases. The component only reads the
+ * canonical appeal phase reference and emits the create/remove intent: the logic stays
+ * in opportunity-appeal-phase-config. This file is enqueued automatically by the
+ * component mechanism.
+ */
+
+/* Outside a grid the global [class*="col-"] { float: left } rule shrinks the root
+   to its content (see execution-term-config/style.css). Full width keeps the
+   fields aligned with the other sections of the block. The children are stacked
+   with the same spacing the grid gives to the sibling sections. */
+.opportunity-appeal-phase-dates {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    width: 100%;
+}
+
+/* Checked and disabled when the user cannot remove the appeal phase or while busy */
+.opportunity-appeal-phase-dates input:disabled {
+    cursor: not-allowed;
+}
+
+/* Date groups "Recurso" and "Resposta do recurso": a short subtitle above its fields */
+.opportunity-appeal-phase-dates__group {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+/* The theme sizes checkboxes only inside .field: keep the same 18px here */
+.opportunity-appeal-phase-dates__toggle input[type="checkbox"] {
+    height: 1.125rem;
+    width: 1.125rem;
+}

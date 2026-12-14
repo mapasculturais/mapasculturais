@@ -62,3 +62,29 @@ Registro datado; o texto acima não é reescrito. Decisões da pessoa autora, to
 4. **Registrado à parte:** a divergência de condições no componente do recurso em fluxo contínuo (resumo de datas × campo de término) segue como issue própria.
 
 Os critérios desta rodada passam a ser CA-22 a CA-25 e CA-27; CA-26 fica reservado para a entrega própria.
+
+## Adendo (2026-12-11) — esclarecimento após o teste final
+
+Registro datado; o texto acima não é reescrito.
+
+1. **O que sobe da publicação para o bloco de datas:** do item 2 de "O que muda", sobem somente a data/hora de publicação de resultados e a opção "Publicar automaticamente" (com seus avisos), sob o título "Data de publicação". O restante da seção "Publicação de Resultados" (botões Publicar/Despublicar e as opções de detalhes das avaliações) permanece abaixo, como estava antes. Esclarecimento da pessoa autora em 2026-12-11, registrado nas tarefas #177 e #178; o critério CA-22 não muda.
+
+## Adendo (2026-12-14) — segundo esclarecimento após o teste final
+
+Registro datado; o texto acima não é reescrito.
+
+1. **Título da fase:** o campo "Título" (avaliação) e o nome das fases de coleta que não são a primeira ficam logo acima do bloco "Datas", fora dele; o cabeçalho "Datas", com Expandir/Diminuir, continua.
+2. **Sem o texto "A publicação do resultado é opcional."** na parte de publicação que está no bloco.
+3. **Rótulos e linha única:** os campos de data da fase se chamam "Data e hora de início" e "Data e hora do término"; o campo de data/hora da publicação dos resultados entra na mesma linha, identificado pelo rótulo que já tem (o subtítulo "Data de publicação" deixa de existir); "Publicar automaticamente", com seus avisos, fica na linha seguinte. As datas do recurso mantêm "Início"/"Término" sob seus subtítulos.
+
+Esclarecimento da pessoa autora em 2026-12-14, registrado nas tarefas #177 e #178; os critérios CA-22 a CA-25 e CA-27 não mudam.
+
+## Adendo (2026-12-14, 2) — ajustes finos de apresentação (teste final)
+
+Registro datado; o texto acima não é reescrito.
+
+1. **Rótulos sem "hora":** fases — "Data de início", "Data do término" e "Data de publicação dos resultados"; recurso — "Data de início" e "Data de término".
+2. **Título do bloco:** "Datas da fase", no tamanho dos títulos das outras seções da fase.
+3. **Excluir recurso:** o botão "Excluir recurso" sai do corpo do recurso; a exclusão fica só na checkbox do bloco de datas (com a mesma confirmação). A premissa D (o botão continua) é revista.
+
+Esclarecimento da pessoa autora em 2026-12-14, registrado nas tarefas #177 e #178; os critérios CA-22 a CA-25 e CA-27 não mudam.
