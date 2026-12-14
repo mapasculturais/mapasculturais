@@ -68,3 +68,13 @@ Os critérios desta rodada passam a ser CA-22 a CA-25 e CA-27; CA-26 fica reserv
 Registro datado; o texto acima não é reescrito.
 
 1. **O que sobe da publicação para o bloco de datas:** do item 2 de "O que muda", sobem somente a data/hora de publicação de resultados e a opção "Publicar automaticamente" (com seus avisos), sob o título "Data de publicação". O restante da seção "Publicação de Resultados" (botões Publicar/Despublicar e as opções de detalhes das avaliações) permanece abaixo, como estava antes. Esclarecimento da pessoa autora em 2026-12-11, registrado nas tarefas #177 e #178; o critério CA-22 não muda.
+
+## Adendo (2026-12-14) — segundo esclarecimento após o teste final
+
+Registro datado; o texto acima não é reescrito.
+
+1. **Título da fase:** o campo "Título" (avaliação) e o nome das fases de coleta que não são a primeira ficam logo acima do bloco "Datas", fora dele; o cabeçalho "Datas", com Expandir/Diminuir, continua.
+2. **Sem o texto "A publicação do resultado é opcional."** na parte de publicação que está no bloco.
+3. **Rótulos e linha única:** os campos de data da fase se chamam "Data e hora de início" e "Data e hora do término"; o campo de data/hora da publicação dos resultados entra na mesma linha, identificado pelo rótulo que já tem (o subtítulo "Data de publicação" deixa de existir); "Publicar automaticamente", com seus avisos, fica na linha seguinte. As datas do recurso mantêm "Início"/"Término" sob seus subtítulos.
+
+Esclarecimento da pessoa autora em 2026-12-14, registrado nas tarefas #177 e #178; os critérios CA-22 a CA-25 e CA-27 não mudam.
