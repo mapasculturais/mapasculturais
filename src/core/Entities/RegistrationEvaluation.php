@@ -165,7 +165,7 @@ class RegistrationEvaluation extends \MapasCulturais\Entity {
         $app = App::i();
         $this->registration->checkPermission('evaluate');
 
-        $app->applyHookBoundTo($this, "{$this->hookClassName}.send:before");
+        $app->applyHookBoundTo($this, "{$this->hookPrefix}.send:before");
         
         $this->_sending = true;
         $this->status = RegistrationEvaluation::STATUS_SENT;

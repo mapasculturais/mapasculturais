@@ -507,6 +507,17 @@ class Module extends \MapasCulturais\Module {
             }
         });
 
+        $app->hook('entity(RegistrationEvaluation).send:before', function () {
+            (new AppealEvaluationCorrection())->reserveOnSend($this);
+        });
+
+        $app->hook('entity(RegistrationEvaluation).send:after', function () {
+            $appeal = $this->registration;
+            if ($appeal->opportunity->status === Opportunity::STATUS_APPEAL_PHASE && !$this->evaluationMethodConfiguration->autoApplicationAllowed) {
+                (new AppealEvaluationCorrection())->resolve($appeal);
+            }
+        });
+
         // Envia e-mail e notificação ao proponente quando o recurso recebe resultado: deferido, deferido parcialmente, indeferido ou negado.
         $app->hook('entity(Registration).status(<<approved|partiallyapproved|notapproved|invalid>>)', function() use ($app, $self) {
             /** @var \MapasCulturais\Entities\Registration $this */

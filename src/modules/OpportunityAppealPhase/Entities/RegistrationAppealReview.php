@@ -48,6 +48,7 @@ class RegistrationAppealReview extends Entity
     const STATUS_DRAFT = 1;
     const STATUS_SENT = 2;
     const STATUS_REOPENED = 3;
+    const STATUS_APPEAL_DRAFT = 4;
 
     const CORRECTION_TYPE_OFFICIAL = 'official';
     const CORRECTION_TYPE_RECORD = 'record';

@@ -580,12 +580,12 @@ class AppealApplyCorrectionTest extends TestCase
         return $scenario;
     }
 
-    private function sendAppealWithScores(Registration $appeal, array $corrections, int $status = Registration::STATUS_APPROVED): array
+    private function sendAppealWithScores(Registration $appeal, array $corrections, int $status = Registration::STATUS_APPROVED, string $mode = 'send'): array
     {
         return $this->dispatchHttp($this->requestFactory->POST('registration', 'saveAppealEvaluation', [$appeal->id], [
             'data' => ['status' => $status, 'obs' => 'Revisão dos critérios'],
             'scoreCorrections' => $corrections,
-            'mode' => 'send',
+            'mode' => $mode,
         ]));
     }
 
@@ -650,6 +650,61 @@ class AppealApplyCorrectionTest extends TestCase
         $this->assertEquals(Registration::STATUS_PARTIALLY_APPROVED, $scenario['appeal']->refreshed()->status);
         $this->assertEquals(9, $slot->refreshed()->evaluationData->{'c-1'});
         $this->assertEquals($untouched_grade, $slot->evaluationData->{'c-2'});
+    }
+
+    public function testManagerCanDesignateACorrectionWhileScoreProposalIsUnsent(): void
+    {
+        $scenario = $this->createAppealWithEvaluator();
+        $slot = $scenario['slotA'];
+        $draft = $this->sendAppealWithScores($scenario['appeal'], [$slot->id => ['c-1' => 9]], mode: 'draft');
+        $this->assertSame(200, $draft['status'], json_encode($draft['json']));
+
+        $this->login($scenario['admin']);
+        $response = $this->dispatchHttp($this->requestFactory->POST('registrationappealreview', 'index', [], [
+            'originalEvaluation' => $slot->id,
+            'correctorUser' => $slot->user->id,
+        ]));
+
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+    }
+
+    public function testManagerCanDecideAppealBeforeAllEvaluatorsSend(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(auto_apply: false, with_second_evaluator: true);
+        $appeal = $scenario['appeal'];
+        $slot = $scenario['slotA'];
+        $response = $this->sendAppealWithScores($appeal, [$slot->id => ['c-1' => 9]]);
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+
+        $this->login($scenario['admin']);
+        $appeal->setStatusToApproved();
+
+        $this->assertEquals(9, $slot->refreshed()->evaluationData->{'c-1'});
+    }
+
+    public function testCompletedAppealOpinionsCanBeSentIndividually(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(with_second_evaluator: true);
+        $appeal = $scenario['appeal'];
+        $slot = $scenario['slotA'];
+        $corrections = [$slot->id => ['c-1' => 9]];
+        $original_score = $slot->evaluationData->{'c-1'};
+
+        $first = $this->sendAppealWithScores($appeal, $corrections, mode: 'evaluated');
+        $this->assertSame(200, $first['status'], json_encode($first['json']));
+        $this->login($scenario['secondEvaluator']);
+        $second = $this->sendAppealWithScores($appeal, [], mode: 'evaluated');
+        $this->assertSame(200, $second['status'], json_encode($second['json']));
+
+        $this->login($scenario['evaluator']);
+        $first = $this->dispatchHttp($this->requestFactory->POST('registration', 'sendEvaluation', [$appeal->id]));
+        $this->assertSame(200, $first['status'], json_encode($first['json']));
+        $this->assertEquals($original_score, $slot->refreshed()->evaluationData->{'c-1'});
+
+        $this->login($scenario['secondEvaluator']);
+        $second = $this->dispatchHttp($this->requestFactory->POST('registration', 'sendEvaluation', [$appeal->id]));
+        $this->assertSame(200, $second['status'], json_encode($second['json']));
+        $this->assertEquals(9, $slot->refreshed()->evaluationData->{'c-1'});
     }
 
     public function testScoreProposalIsDiscardedWhenAppealIsDeniedByTheCommittee(): void

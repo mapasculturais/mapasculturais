@@ -23,6 +23,7 @@ class AppealEvaluationCorrection
         }
 
         $drafts = $this->drafts($appeal->getUserEvaluation());
+        $editable_drafts = [];
         $evaluations = [];
         $criteria = $this->criteria($original);
         $slots = $original->getSentEvaluations();
@@ -34,11 +35,15 @@ class AppealEvaluationCorrection
             if ($appeal->opportunity->showPreviousPhaseEvaluationDetails && $slot->user->profile?->name) {
                 $label .= ' · ' . $slot->user->profile->name;
             }
+            $blocked = $this->hasOtherReservation($slot, $drafts[$slot->id] ?? null);
+            if (!$blocked && isset($drafts[$slot->id])) {
+                $editable_drafts[$slot->id] = $drafts[$slot->id]->correctedValue;
+            }
             $evaluations[] = [
                 'id' => $slot->id,
                 'label' => $label,
-                'grades' => (object) array_intersect_key($grades, $criteria),
-                'blocked' => $this->hasOtherReservation($slot, $drafts[$slot->id] ?? null),
+                'grades' => (object) array_filter(array_intersect_key($grades, $criteria), 'is_numeric'),
+                'blocked' => $blocked,
             ];
         }
 
@@ -46,7 +51,7 @@ class AppealEvaluationCorrection
             'registrationId' => $appeal->id,
             'criteria' => array_values($criteria),
             'evaluations' => $evaluations,
-            'draft' => (object) array_map(fn ($review) => $review->correctedValue, $drafts),
+            'draft' => (object) $editable_drafts,
             'approvedStatuses' => [Registration::STATUS_APPROVED, Registration::STATUS_PARTIALLY_APPROVED],
         ];
     }
@@ -105,10 +110,10 @@ class AppealEvaluationCorrection
                 if (!isset($slots[$id]) || !is_array($changes) || !$changes) {
                     throw new InvalidArgumentException(i::__('Selecione avaliações enviadas da inscrição de origem.'));
                 }
-                $this->validateGrades($changes, $criteria);
                 $current_grades = (array) $slots[$id]->getEvaluationData();
+                $this->validateGrades($changes, $criteria, $current_grades);
                 $changes = array_filter($changes, function ($grade, $criterion) use ($current_grades) {
-                    return !isset($current_grades[$criterion]) || (float) $grade !== (float) $current_grades[$criterion];
+                    return (float) $grade !== (float) $current_grades[$criterion];
                 }, ARRAY_FILTER_USE_BOTH);
                 if (!$changes) {
                     unset($corrections[$id]);
@@ -133,7 +138,7 @@ class AppealEvaluationCorrection
                     $review->appealPhase = $appeal->opportunity;
                     $review->slotOwnerUser = $slot->user;
                     $review->correctorUser = $evaluation->user;
-                    $review->status = RegistrationAppealReview::STATUS_DRAFT;
+                    $review->status = RegistrationAppealReview::STATUS_APPEAL_DRAFT;
                     $review->correctionType = RegistrationAppealReview::CORRECTION_TYPE_OFFICIAL;
                     $review->correctedValue = (object) $changes;
                     $review->save(true);
@@ -160,24 +165,55 @@ class AppealEvaluationCorrection
         }
     }
 
+    public function reserveOnSend(RegistrationEvaluation $evaluation): void
+    {
+        $appeal = $evaluation->registration;
+        if ($appeal->opportunity->status !== Opportunity::STATUS_APPEAL_PHASE) {
+            return;
+        }
+        $drafts = $this->drafts($evaluation);
+        if (!$drafts) {
+            return;
+        }
+
+        $app = App::i();
+        $app->em->beginTransaction();
+        $app->disableAccessControl();
+        try {
+            $original = $drafts[array_key_first($drafts)]->registration;
+            $this->lockRegistration($original);
+            foreach ($drafts as $review) {
+                $slot = $review->originalEvaluation;
+                if ($slot->status !== RegistrationEvaluation::STATUS_SENT || $this->hasOtherReservation($slot, $review)) {
+                    throw new InvalidArgumentException(i::__('Uma avaliação selecionada não está mais disponível para correção.'));
+                }
+                $review->status = RegistrationAppealReview::STATUS_DRAFT;
+                $review->save(true);
+            }
+            $app->em->commit();
+        } catch (\Throwable $error) {
+            $app->em->rollback();
+            throw $error;
+        } finally {
+            $app->enableAccessControl();
+        }
+    }
+
     public function resolve(Registration $appeal): void
     {
+        $approved = $this->isApproved($appeal->status);
+        if (!$approved && !in_array((int) $appeal->status, [Registration::STATUS_INVALID, Registration::STATUS_NOTAPPROVED], true)) {
+            return;
+        }
+
         $original = $this->original($appeal);
         if (!$original) {
             return;
         }
 
         $app = App::i();
-        $approved = $this->isApproved($appeal->status);
-
-        // O contínuo pode aplicar status com pareceres ainda em avaliação.
         $evaluations = $appeal->getSentEvaluations();
-        $sent = [];
-        foreach ($evaluations as $evaluation) {
-            $sent[$evaluation->user->id] = true;
-        }
-        $valuers = array_filter($appeal->valuers, fn ($committee) => $committee !== '@tiebreaker');
-        if (array_diff_key($valuers, $sent) || !$this->drafts(...$evaluations)) {
+        if (!$this->drafts(...$evaluations)) {
             return;
         }
 
@@ -189,7 +225,11 @@ class AppealEvaluationCorrection
             $criteria = $this->criteria($original);
             foreach ($this->drafts(...$evaluations) as $review) {
                 if ($approved && $this->isApproved($review->appealEvaluation->evaluationData->status ?? null)) {
-                    $this->validateGrades((array) $review->correctedValue, $criteria);
+                    $slot = $review->originalEvaluation;
+                    if ($slot->status !== RegistrationEvaluation::STATUS_SENT) {
+                        throw new InvalidArgumentException(i::__('A avaliação original precisa estar enviada para aplicar a correção.'));
+                    }
+                    $this->validateGrades((array) $review->correctedValue, $criteria, (array) $slot->getEvaluationData());
                     $service->applyAppealProposal($review);
                 } else {
                     $review->delete(true);
@@ -249,11 +289,12 @@ class AppealEvaluationCorrection
         return $criteria;
     }
 
-    private function validateGrades(array $grades, array $criteria): void
+    private function validateGrades(array $grades, array $criteria, array $current_grades): void
     {
         foreach ($grades as $id => $grade) {
             $criterion = $criteria[$id] ?? null;
-            if (!$criterion || !is_numeric($grade) || !is_finite((float) $grade) || $grade < $criterion['min'] || $grade > $criterion['max']) {
+            if (!$criterion || !is_numeric($current_grades[$id] ?? null) || !is_numeric($grade) ||
+                !is_finite((float) $grade) || $grade < $criterion['min'] || $grade > $criterion['max']) {
                 throw new InvalidArgumentException(i::__('Informe notas dentro dos limites dos critérios da avaliação.'));
             }
         }
@@ -266,7 +307,7 @@ class AppealEvaluationCorrection
         if ($evaluations) {
             $reviews = App::i()->repo(RegistrationAppealReview::class)->findBy([
                 'appealEvaluation' => array_values($evaluations),
-                'status' => RegistrationAppealReview::STATUS_DRAFT,
+                'status' => [RegistrationAppealReview::STATUS_DRAFT, RegistrationAppealReview::STATUS_APPEAL_DRAFT],
             ]);
             foreach ($reviews as $review) {
                 $drafts[$review->originalEvaluation->id] = $review;

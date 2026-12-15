@@ -13,7 +13,7 @@ use MapasCulturais\i;
 
         <p v-if="evaluation.blocked"><?= i::__('Esta avaliação já tem uma correção em andamento.') ?></p>
         <fieldset v-else class="grid-12" :disabled="!editable">
-            <label v-for="criterion in configuration.criteria" :key="criterion.id" class="field col-12">
+            <label v-for="criterion in configuration.criteria.filter(item => evaluation.grades[item.id] != null)" :key="criterion.id" class="field col-12">
                 <span class="field__label">{{ criterion.title }}</span>
                 <input type="number" step="any" :min="criterion.min" :max="criterion.max"
                     :value="grade(evaluation, criterion)" @input="updateGrade(evaluation, criterion, $event.target.value)">
