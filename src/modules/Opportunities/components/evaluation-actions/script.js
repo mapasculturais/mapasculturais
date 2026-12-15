@@ -34,6 +34,11 @@ app.component('evaluation-actions', {
     },
 
     computed: {
+        appealScoreCorrection() {
+            const configuration = $MAPAS.config.continuousEvaluationForm?.scoreCorrection;
+            return configuration?.registrationId == this.entity.id ? configuration : null;
+        },
+
         firstRegistration() {
             return this.globalState.firstRegistration;
         },
@@ -68,14 +73,13 @@ app.component('evaluation-actions', {
         },
 
         async requestEvaluation(action, data = {}, args = {}, controller = 'registration') {
-            return new Promise(async (resolve) => {
-                if (action == 'reopenEvaluation' || !this.globalState.validateEvaluationErrors) {
-                    const api = new API(controller);
-                    const url = api.createUrl(action, args);
-                    const res = await api.POST(url, data);
-                    resolve(await res.json());
-                }
-            });
+            const api = new API(controller);
+            try {
+                const response = await api.POST(api.createUrl(action, args), data);
+                return await response.json();
+            } catch {
+                return { error: true, data: this.text('error') };
+            }
         },
 
         dispatchResponse(type, response) {
@@ -92,16 +96,34 @@ app.component('evaluation-actions', {
             this.messages[type](message);
         },
 
+        requestAppealEvaluation(mode) {
+            const allowed = this.appealScoreCorrection.approvedStatuses.includes(Number(this.formData.data.status));
+            return this.requestEvaluation('saveAppealEvaluation', {
+                mode,
+                data: this.formData.data,
+                scoreCorrections: allowed ? this.formData.scoreCorrections : {},
+            }, { id: this.entity.id });
+        },
+
         async saveEvaluation({ disableMessages = false, finish = false } = {}) {
+            if (finish && this.globalState.validateEvaluationErrors) {
+                return false;
+            }
+
             const args = { id: this.entity.id };
 
             if (finish) {
                 args.status = 'evaluated';
             }
 
-            return this.requestEvaluation('saveEvaluation', this.formData, args).then(response => {
+            const request = this.appealScoreCorrection
+                ? this.requestAppealEvaluation(finish ? 'evaluated' : 'draft')
+                : this.requestEvaluation('saveEvaluation', this.formData, args);
+
+            return request.then(response => {
                 if (response.error) {
                     this.sendMessages('error', response.data);
+                    return false;
                 } else {
                     this.dispatchResponse('saveEvaluation', response);
                     if (finish) {
@@ -115,6 +137,7 @@ app.component('evaluation-actions', {
                         }
                         this.updateSummaryEvaluations('started');
                     }
+                    return true;
                 }
             });
         },
@@ -122,11 +145,18 @@ app.component('evaluation-actions', {
         async sendEvaluation(){
             const args = { id: this.entity.id };
 
-            await this.saveEvaluation({ finish: true, disableMessages: true });
+            if (!this.appealScoreCorrection && !await this.saveEvaluation({ finish: true, disableMessages: true })) {
+                return false;
+            }
 
-            return this.requestEvaluation('sendEvaluation', { data: this.formData }, args).then(response => {
+            const request = this.appealScoreCorrection
+                ? this.requestAppealEvaluation('send')
+                : this.requestEvaluation('sendEvaluation', { data: this.formData }, args);
+
+            return request.then(response => {
                 if (response.error) {
                     this.sendMessages('error', response.data);
+                    return false;
                 } else {
                     if(this.evaluation) {
                         this.evaluation.status = 2;
@@ -134,6 +164,7 @@ app.component('evaluation-actions', {
                     this.dispatchResponse('sendEvaluation', response);
                     this.updateSummaryEvaluations('sent');
                     this.sendMessages('success', this.text('send'));
+                    return true;
                 }
             });
         },
@@ -141,21 +172,18 @@ app.component('evaluation-actions', {
         async finishEvaluation() {
             this.dispatchErrors();
             await this.saveEvaluation({ finish: true });
-            this.updateSummaryEvaluations('completed');
         },
 
         async finishEvaluationSend() {
             this.dispatchErrors();
-            await this.sendEvaluation();
-            if (this.lastRegistration?.registrationid != this.entity.id && !this.globalState.validateEvaluationErrors){
+            if (!this.globalState.validateEvaluationErrors && await this.sendEvaluation() && this.lastRegistration?.registrationid != this.entity.id) {
                 this.next();
             } 
         },
 
         async finishEvaluationSendLater(){
             this.dispatchErrors();
-            await this.saveEvaluation({ finish: true });
-            if (this.lastRegistration?.registrationid != this.entity.id && !this.globalState.validateEvaluationErrors){
+            if (!this.globalState.validateEvaluationErrors && await this.saveEvaluation({ finish: true }) && this.lastRegistration?.registrationid != this.entity.id) {
                 this.next();
             } 
         },

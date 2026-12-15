@@ -4,6 +4,7 @@ use MapasCulturais\API;
 use MapasCulturais\ApiQuery;
 use MapasCulturais\Entities;
 use MapasCulturais\i;
+use OpportunityAppealPhase\AppealReview\AppealEvaluationCorrection;
 
 $entity = $this->controller->requestedEntity;
 
@@ -45,6 +46,10 @@ $this->jsObject['config']['continuousEvaluationForm'] = [
     'showExternalReviews' => $evaluation_configuration->showExternalReviews,
     'evaluationMethodName' => $evaluation_configuration->name
 ];
+
+if ($opportunity->isAppealPhase && $user->equals($app->user)) {
+    $this->jsObject['config']['continuousEvaluationForm']['scoreCorrection'] = (new AppealEvaluationCorrection())->form($entity);
+}
 
 $thread_query = new ApiQuery(Entities\ChatThread::class, [
     '@select'    => '*',

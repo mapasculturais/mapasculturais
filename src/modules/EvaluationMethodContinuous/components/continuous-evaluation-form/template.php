@@ -8,6 +8,7 @@ use MapasCulturais\i;
  */
 
 $this->import('
+    appeal-score-correction
     entity-file
     evaluation-actions
     evaluation-continuous-detail
@@ -44,6 +45,9 @@ $this->import('
             <textarea v-if="isEditable" v-model="formData.data.obs"></textarea>
             <textarea v-if="!isEditable" disabled>{{formData.data.obs}}</textarea>
         </div>
+        <appeal-score-correction v-if="canCorrectScore && scoreCorrection.evaluations.length"
+            :configuration="scoreCorrection" :corrections="formData.scoreCorrections" :editable="isEditable">
+        </appeal-score-correction>
         <div class="continuous-evaluation-form__content field col-12" v-if="hasChatThread && currentEvaluation && currentEvaluation.status >= 2">
             <label class="field__label">
                 <?php i::_e('Status') ?>

@@ -39,6 +39,10 @@ app.component('continuous-evaluation-form', {
             this.formData.data[key] = formData.data[key];
         }
 
+        if (this.scoreCorrection) {
+            this.formData.scoreCorrections = this.scoreCorrection.draft;
+        }
+
         if (!this.global.threads) {
             this.global.threads = {};
             this.global.threads[this.threadId] = $MAPAS.config.continuousEvaluationForm.lastChatMessage;
@@ -53,6 +57,14 @@ app.component('continuous-evaluation-form', {
     },
 
     computed: {
+        scoreCorrection() {
+            return $MAPAS.config.continuousEvaluationForm?.scoreCorrection;
+        },
+
+        canCorrectScore() {
+            return this.scoreCorrection?.approvedStatuses.includes(Number(this.formData.data.status));
+        },
+
         statusList() {
             return $MAPAS.config.continuousEvaluationForm.statusList;
         },
