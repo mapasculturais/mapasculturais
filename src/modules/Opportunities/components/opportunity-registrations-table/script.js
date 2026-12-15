@@ -93,6 +93,66 @@ app.component('opportunity-registrations-table', {
             isPK: false
         };
 
+        /*
+            Informações da classificação com cotas gravadas na fase técnica e
+            espelhadas nas fases seguintes (quotaRankingData). São achatadas em
+            colunas virtuais no rawProcessor.
+        */
+        $DESCRIPTIONS.registration['quotaRank'] = $DESCRIPTIONS.registration['quotaRank'] ?? {
+            isMetadata: false,
+            isEntityRelation: false,
+            required: false,
+            readonly: true,
+            type: "integer",
+            length: 255,
+            label: text("Posição na classificação"),
+            isPK: false
+        };
+
+        $DESCRIPTIONS.registration['quotaRankingData'] = $DESCRIPTIONS.registration['quotaRankingData'] ?? {
+            isMetadata: false,
+            isEntityRelation: false,
+            required: false,
+            readonly: true,
+            type: "object",
+            length: 255,
+            label: text("Motivo da posição"),
+            isPK: false
+        };
+
+        $DESCRIPTIONS.registration['replacedBy'] = {
+            isMetadata: false,
+            isEntityRelation: false,
+            required: false,
+            readonly: true,
+            type: "string",
+            length: 255,
+            label: text("Substituída por"),
+            isPK: false
+        };
+
+        $DESCRIPTIONS.registration['withinVacancies'] = {
+            isMetadata: false,
+            isEntityRelation: false,
+            required: false,
+            readonly: true,
+            type: "string",
+            length: 255,
+            label: text("Dentro das vagas"),
+            isPK: false
+        };
+
+        $DESCRIPTIONS.registration['belowCutoff'] = {
+            isMetadata: false,
+            isEntityRelation: false,
+            required: false,
+            readonly: true,
+            type: "string",
+            length: 255,
+            label: text("Abaixo da nota de corte"),
+            isPK: false
+        };
+
         return { messages, text }
     },
     data() {
@@ -101,6 +161,9 @@ app.component('opportunity-registrations-table', {
         const isAffirmativePoliciesActive = $MAPAS.config.opportunityRegistrationTable.isAffirmativePoliciesActive;
         const hadTechnicalEvaluationPhase = $MAPAS.config.opportunityRegistrationTable.hadTechnicalEvaluationPhase;
         const isTechnicalEvaluationPhase = $MAPAS.config.opportunityRegistrationTable.isTechnicalEvaluationPhase;
+        // fase posterior à técnica com a classificação com cotas gravada (quotaRank)
+        const quotaRankingPhases = $MAPAS.config.opportunityRegistrationTable.quotaRankingPhases || {};
+        const quotaRankingAvailable = !!quotaRankingPhases[this.phase.id];
         
         const defaultHeaders = $MAPAS.config.opportunityRegistrationTable.defaultHeaders;
         const default_select = $MAPAS.config.opportunityRegistrationTable.defaultSelect;
@@ -225,6 +288,11 @@ app.component('opportunity-registrations-table', {
             sortOptions.splice(0, 0, { value: `status ASC,score ASC`, label: this.text('status ascendente' )});
             sortOptions.splice(0, 0, { value: `status DESC,score DESC`, label: this.text('status descendente' )});
 
+            if(quotaRankingAvailable) {
+                order = 'quotaRank ASC,score DESC';
+                sortOptions.splice(0, 0, { value: 'quotaRank ASC,score DESC', label: this.text('classificação final') });
+            }
+
         } else { 
             sortOptions.splice(0, 0, { value: `${consolidatedResultOrder} DESC`, label: this.text('resultado das avaliações' )});
             sortOptions.splice(0, 0, { value: `status ASC,${consolidatedResultOrder} ASC`, label: this.text('status ascendente' )});
@@ -248,6 +316,11 @@ app.component('opportunity-registrations-table', {
                     sortOptions.splice(0, 0, {value: '@quota', label: this.text('classificação final')});
                 }
             }   
+            
+            if(quotaRankingAvailable && !isTechnicalEvaluationPhase) {
+                order = 'quotaRank ASC,score DESC';
+                sortOptions.splice(0, 0, { value: 'quotaRank ASC,score DESC', label: this.text('classificação final') });
+            }
             
             // Exibe por padrão as faixas/linhas quando as mesmas existe e estão configuradas
             if(this.phase.registrationRanges && this.phase.registrationRanges.length > 0) {
@@ -275,6 +348,7 @@ app.component('opportunity-registrations-table', {
         }
 
         return {
+            quotaRankingState: null,
             sortOptions,
             filters: {},
             resultStatus:[],
@@ -306,6 +380,14 @@ app.component('opportunity-registrations-table', {
             statusConfirm: null,
             statusSelectKeys: {},
         }
+    },
+
+    mounted() {
+        this.loadQuotaRankingStatus();
+    },
+
+    beforeUnmount() {
+        clearTimeout(this.quotaRankingTimer);
     },
 
     computed: {
@@ -433,6 +515,26 @@ app.component('opportunity-registrations-table', {
                 }
             }
 
+            // Fases posteriores à técnica: o motivo da posição vem gravado (quotaRankingData),
+            // visível só para quem controla ou avalia a fase.
+            if(!this.isTechnicalEvaluationPhase && this.quotaRankingConfig?.canViewData) {
+                const ranking_headers = [
+                    { text: this.text('Elegível para cotas'), value: 'quotas' },
+                    { text: this.text('Cotas aplicadas'), value: 'usingQuota' },
+                    { text: this.text('Substituída por'), value: 'replacedBy' },
+                    { text: this.text('Dentro das vagas'), value: 'withinVacancies' },
+                    { text: this.text('Abaixo da nota de corte'), value: 'belowCutoff' },
+                    { text: this.text('Critérios de desempate'), value: 'tiebreaker' },
+                    { text: this.text('Região'), value: 'region' },
+                ];
+
+                for(const header of ranking_headers) {
+                    if(!itens.some(item => item.value === header.value)) {
+                        itens.splice(Math.min(3, itens.length), 0, header);
+                    }
+                }
+            }
+
             if(this.phase.isLastPhase){
                 itens.splice(2,0,{ text: "Status", value: "consolidatedResult"});
                 // R09 (#165): "Resultado final" na fase final sem duplicar rótulo.
@@ -531,6 +633,10 @@ app.component('opportunity-registrations-table', {
                 || this.opportunityHasTechnicalEvaluation
             );
         },
+        quotaRankingConfig() {
+            const phases = $MAPAS.config.opportunityRegistrationTable.quotaRankingPhases || {};
+            return phases[this.phase.id] || null;
+        },
         select() {
             let avaliableFields = this.avaliableFields.map((item) => item.fieldName);
             
@@ -541,6 +647,14 @@ app.component('opportunity-registrations-table', {
             }
 
             let fields = [...this.default_select.split(','), ...avaliableFields];
+
+            if(this.quotaRankingConfig) {
+                fields.push('quotaRank');
+            }
+
+            if(this.quotaRankingConfig?.canViewData) {
+                fields.push('quotaRankingData');
+            }
 
             if(this.shouldShowScoreColumn && !fields.includes('score')) {
                 fields.push('score');
@@ -568,6 +682,80 @@ app.component('opportunity-registrations-table', {
     },
 
     methods: {
+        /**
+         * Estado da classificação com cotas gravada (só para quem gerencia a fase).
+         * Se estiver desatualizada ou nunca calculada, a própria rota agenda o cálculo.
+         */
+        async loadQuotaRankingStatus() {
+            if(!this.quotaRankingConfig?.canManage) {
+                return;
+            }
+
+            try {
+                const api = new API();
+                const url = Utils.createUrl('opportunity', 'quotaRankingStatus', {id: this.phase.id});
+                const state = await api.GET(url).then(res => res.json());
+                this.quotaRankingState = state;
+
+                clearTimeout(this.quotaRankingTimer);
+                if(state?.active && (state.stale || state.computing || !state.hasRanking)) {
+                    this.quotaRankingTimer = setTimeout(() => this.loadQuotaRankingStatus(), 15000);
+                }
+            } catch (e) {
+                this.quotaRankingState = null;
+            }
+        },
+
+        async recalculateQuotaRanking() {
+            const api = new API();
+            const url = Utils.createUrl('opportunity', 'recalculateQuotaRanking', {id: this.phase.id});
+            await api.POST(url, {});
+            this.quotaRankingState = {...(this.quotaRankingState || {}), active: true, stale: true};
+            clearTimeout(this.quotaRankingTimer);
+            this.quotaRankingTimer = setTimeout(() => this.loadQuotaRankingStatus(), 5000);
+        },
+
+        quotaRankingStatusText() {
+            const state = this.quotaRankingState;
+            if(!state?.active) {
+                return '';
+            }
+            if(state.computing || state.stale || !state.hasRanking) {
+                return this.text('classificação recalculando');
+            }
+            return state.computedAt ? `${this.text('classificação atualizada em')} ${this.formatQuotaRankingDate(state.computedAt)}` : '';
+        },
+
+        /**
+         * Data e hora da classificação no fuso de quem está olhando, ex.: "15/12/2026 às 12:23".
+         * O servidor manda o horário em UTC com "Z" no fim (ISO 8601).
+         */
+        formatQuotaRankingDate(iso) {
+            const date = new Date(iso);
+
+            if(isNaN(date.getTime())) {
+                return '';
+            }
+
+            // a página declara o idioma como "pt_BR" (com sublinhado), que o Intl rejeita: usa "pt-BR"
+            const locale = (document.documentElement.lang || 'pt-BR').replace('_', '-');
+            const dateOptions = { day: '2-digit', month: '2-digit', year: 'numeric' };
+            const timeOptions = { hour: '2-digit', minute: '2-digit' };
+
+            let day, time;
+
+            try {
+                day = date.toLocaleDateString(locale, dateOptions);
+                time = date.toLocaleTimeString(locale, timeOptions);
+            } catch (e) {
+                // um problema de formato nunca pode derrubar a lista de inscrições
+                day = date.toLocaleDateString('pt-BR', dateOptions);
+                time = date.toLocaleTimeString('pt-BR', timeOptions);
+            }
+
+            return `${day} ${this.text('às')} ${time}`;
+        },
+
         /**
          * Pipeline das linhas da lista de inscritos.
          *
@@ -603,6 +791,24 @@ app.component('opportunity-registrations-table', {
             */
             registration.executionTermStatus = rawData.executionTermStatus ?? null;
             registration.executionTermFile = rawData.executionTermFile ?? null;
+
+            /*
+                Classificação com cotas gravada na fase técnica: a posição e o
+                motivo (quotaRankingData) também são descartados pelo populate.
+                O motivo é achatado nas colunas virtuais da tabela, sem
+                sobrescrever o que a própria fase técnica já devolve ao vivo.
+            */
+            registration.quotaRank = rawData.quotaRank ?? null;
+            const rankingData = rawData.quotaRankingData;
+            if(rankingData) {
+                registration.quotas = registration.quotas ?? rankingData.quotas ?? [];
+                registration.usingQuota = registration.usingQuota ?? rankingData.usingQuota ?? null;
+                registration.tiebreaker = registration.tiebreaker ?? rankingData.tiebreaker ?? {};
+                registration.region = registration.region ?? rankingData.region ?? null;
+                registration.replacedBy = rankingData.replacedBy ? rankingData.replacedBy.number : null;
+                registration.withinVacancies = rankingData.withinVacancies ? this.text('Sim') : this.text('Não');
+                registration.belowCutoff = rankingData.belowCutoff ? this.text('Sim') : this.text('Não');
+            }
 
             return registration;
         },
