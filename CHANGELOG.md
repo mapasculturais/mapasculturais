@@ -7,6 +7,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Novas Implementações
+
+- **Notas fixas na avaliação técnica**: o gestor pode definir as notas permitidas por critério, como `0,5,10`. No modo fixo, a pessoa avaliadora seleciona uma nota da lista e o sistema rejeita valores fora das opções, inclusive em rascunhos. O modo de pontuação e as opções ficam bloqueados após o início das avaliações.
+
+## [Unreleased]
+
 ### Novas Funcionalidades
 #### Resultado preliminar e correção de avaliações pós-recurso
 - **Resultado preliminar nas fases de avaliação**: o proponente terá acesso, na tela de acompanhamento da inscrição, ao resultado preliminar (pré-recurso) e o resultado final (pós-recurso) de cada fase de avaliação. A solicitação de recurso passa a depender da publicação do resultado preliminar, e não mais do status da inscrição. *e a gestão trabalha com snapshot do preliminar por inscrição*  
@@ -17,7 +23,6 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Resultados preliminar e final nas tabelas**: Nas tabelas Listas de inscrições e de avaliações das fases de recurso e da fase de avaliação em questão, passam a aparecer colunas de **resultado/nota preliminar** e **resultado/nota final** corrigida, no vocabulário de cada método de avaliação.
 
 #### Oportunidades, avaliações e relatórios
-- **Notas fixas na avaliação técnica**: o gestor pode definir as notas permitidas por critério, como `0,5,10`. No modo fixo, a pessoa avaliadora seleciona uma nota da lista e o sistema rejeita valores fora das opções, inclusive em rascunhos. O modo de pontuação e as opções ficam bloqueados após o início das avaliações.
 - **Aplicação de resultados em massa na habilitação documental**: a lista de inscrições de fases  do tipo *habilitação documental* passa a ter o botão "Aplicar resultados das avaliações" (que já existia nos demais métodos), com modal nas abas "Por resultado" (Habilitado, Inabilitado e Não avaliada, com contagem de inscrições) e "Por inscrição" (lista de números de inscrição); os status de destino seguem a Configuração de status da fase, com os rótulos personalizados — exceto Rascunho, que não é oferecido.  
 - **Reabrir uma ou mais avaliações**: na comissão de avaliação, o gestor pode reabrir uma ou mais avaliações enviadas, ou reabrir todas as enviadas de uma pessoa avaliadora. Na seleção, apenas as escolhidas passam para concluídas.  
 - **Ocultar cronograma da oportunidade**: adiciona configuração na oportunidade para ocultar todas as datas das fases na página pública, na linha do tempo de acompanhamento da inscrição e nos avisos de prazo da ficha, mantendo as datas operacionais ativas para validações e gestão interna.  
