@@ -7,6 +7,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Novas Implementações
+
+- **Notas fixas na avaliação técnica**: o gestor pode definir as notas permitidas por critério, como `0,5,10`. No modo fixo, a pessoa avaliadora seleciona uma nota da lista e o sistema rejeita valores fora das opções, inclusive em rascunhos. O modo de pontuação e as opções ficam bloqueados após o início das avaliações.
+
+## [Unreleased]
+
 ### Novas Funcionalidades
 - **Lista de inscrições na mesma ordem da classificação final**: quando o edital usa cotas na avaliação técnica, as listas das fases seguintes (incluindo o recurso e a publicação final), a aba pública de Resultados e a planilha exportada passam a seguir a **mesma ordem da classificação da fase técnica**. Antes, essas listas ordenavam apenas pela nota, e a ordem podia ficar diferente: quem entrou por cota com nota menor aparecia mais abaixo, mesmo estando classificado dentro das vagas.
 - **Explicação da posição de cada inscrição**: quem gerencia ou avalia a fase pode mostrar na lista colunas que explicam por que cada inscrição está naquela posição: se concorre por cota, por qual cota entrou, se ficou dentro das vagas, se ficou abaixo da nota de corte e, quando perdeu a vaga, qual inscrição ficou no lugar dela. Essas informações são sensíveis e **não aparecem para o público**, que vê apenas a lista já na ordem certa.
