@@ -12,7 +12,7 @@ $this->import('
     mc-tag-list
 ');
 ?>
-<div class="entity-data">
+<div :class="['entity-data', classes]">
     <div class="entity-data__label">{{propertyLabel}}</div>
 
     <div class="entity-data__data" v-if="propertyData || hasSeals">
@@ -35,6 +35,10 @@ $this->import('
 
         <div v-else-if="propertyType == 'location' || propertyType == 'addresses'" class="entity-data__data">
             {{getAddress(propertyData)}}
+        </div>
+        
+        <div v-else-if="isUrlProperty()" class="entity-data__value">
+            <a :href="formatUrl(propertyData)" target="_blank" rel="noopener noreferrer">{{removeProtocol(propertyData)}}</a>
         </div>
 
         <div v-else-if="propertyData" class="entity-data__value">

@@ -54,7 +54,7 @@ app.component('appeal-phase-chat', {
 
     computed: {
         statusList() {
-            return $MAPAS.config.evaluationMethodAppealPhase.statuses;
+            return $MAPAS.config.appealPhaseChatStatuses || $MAPAS.config.evaluationMethodAppealPhase.statuses;
         },
 
         userRequest() {
@@ -75,6 +75,8 @@ app.component('appeal-phase-chat', {
             switch (status) {
                 case 10:
                     return 'success__color';
+                case 9:
+                    return 'warning__color--dark';
 				case 3 : 
                     return 'danger__color';
 				case 8 : 

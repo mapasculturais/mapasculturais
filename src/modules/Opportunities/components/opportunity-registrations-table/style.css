@@ -1,0 +1,74 @@
+/**
+ * QA (#156/#157 — épico #149): layout da coluna "Termo de execução" da
+ * lista de inscritos da fase final, no redesign aprovado pelo PO — UM
+ * botão por inscrição selecionada (rótulo = prazo vigente, cor = status),
+ * com o link ghost de download ao lado. Escopo: apenas a coluna deste
+ * componente — o CSS global do tema não é alterado (o arquivo é
+ * enfileirado automaticamente pelo mecanismo de componentes).
+ */
+
+/* Célula: botão principal + link ghost de download na mesma linha. */
+.opportunity-registration-table__execution-term {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+/*
+ * Botão da coluna: texto sem borda (button--text) com a COR codificando o
+ * status derivado do termo — mesmo padrão visual da coluna "Editável do
+ * proponente" (_opportunity-registration-table.scss do BaseV2: __edit-open
+ * warning, __edit-sent success, __edit-missed danger, neutro gray-700).
+ *
+ * Retrabalho QA (#156): a cor neutra NÃO representa pendência — por
+ * default tudo começa pendente e o botão inicia amarelo (inclusive antes
+ * da janela abrir). O neutro sem modificador resta apenas como fallback
+ * defensivo quando não há contexto de exigência ativa (a coluna sequer
+ * deveria renderizar nesse caso); o único neutro real é a dispensada
+ * (--exempt abaixo).
+ */
+.opportunity-registration-table__execution-term-button {
+    color: var(--mc-gray-700);
+}
+
+.opportunity-registration-table__execution-term-button:hover {
+    color: var(--mc-low-500);
+}
+
+/* Pendente (sem envio — inclusive antes da janela abrir) → amarelo. */
+.opportunity-registration-table__execution-term-button--open {
+    color: var(--mc-warning-500);
+}
+
+.opportunity-registration-table__execution-term-button--open:hover {
+    color: var(--mc-warning-700);
+}
+
+/* Enviado dentro do prazo → verde. */
+.opportunity-registration-table__execution-term-button--sent {
+    color: var(--mc-success-500);
+}
+
+.opportunity-registration-table__execution-term-button--sent:hover {
+    color: var(--mc-success-700);
+}
+
+/* Passou o prazo e não foi enviado → vermelho. */
+.opportunity-registration-table__execution-term-button--missed {
+    color: var(--mc-danger-500);
+}
+
+.opportunity-registration-table__execution-term-button--missed:hover {
+    color: var(--mc-danger-700);
+}
+
+/* Dispensada da exigência → neutro (o rótulo "Dispensada" carrega o estado). */
+.opportunity-registration-table__execution-term-button--exempt {
+    color: var(--mc-gray-700);
+}
+
+.opportunity-registration-table__execution-term-button--exempt:hover {
+    color: var(--mc-low-500);
+}

@@ -1,6 +1,6 @@
 app.component('entity-file', {
     template: $TEMPLATES['entity-file'],
-    emits: ['delete', 'setFile', 'uploaded'],
+    emits: ['delete', 'setFile', 'uploaded', 'error'],
 
     setup(props, {slots}) {
         // os textos estão localizados no arquivo texts.php deste componente 
@@ -95,7 +95,10 @@ app.component('entity-file', {
             newFile: {},
             file: this.entity.files?.[this.groupName] || null,
             maxFileSize: $MAPAS.maxUploadSizeFormatted,
-            loading: false
+            loading: false,
+            // Mensagem de erro do último upload (exibida inline na modal,
+            // no padrão da modal do termo do proponente).
+            uploadError: null
         }
     },
 
@@ -153,6 +156,7 @@ app.component('entity-file', {
     methods: {
         setFile(event) {
             this.newFile = event.target.files[0];
+            this.uploadError = null;
 
             if (!this.uploadOnSubmit && this.newFile) {
                 this.file = this.newFile;
@@ -163,6 +167,7 @@ app.component('entity-file', {
 
         async upload(modal) {
             this.loading = true;
+            this.uploadError = null;
 
             let data = {
                 description: this.formData.description,
@@ -176,13 +181,16 @@ app.component('entity-file', {
                 });
             }
 
+            // O toast genérico do SDK ("não foi possível salvar") é suprimido
+            // aqui porque o erro é exibido inline na modal, com a mensagem
+            // real do servidor.
+            const messagesWereEnabled = this.entity.__messagesEnabled;
             this.entity.disableMessages();
+
             try{
                 const response = await this.entity.upload(this.newFile, data);
                 this.file = response;
                 this.$emit('uploaded', this);
-                this.loading = false;
-                this.entity.enableMessages();
 
                 this.file = null;
                 this.newFile = {};
@@ -192,16 +200,45 @@ app.component('entity-file', {
                 }
 
             } catch(e) {
-                this.loading = false;
-                if(e.error) {
-                    const messages = useMessages();
-                    messages.error(e.data[this.groupName]);
-                } else {
+                // errorJson do backend: {error: true, data: mensagem | {grupo: mensagem | mensagens}}
+                this.uploadError = this.parseUploadError(e);
+                this.$emit('error', this.uploadError);
+
+                if(!e.error) {
                     console.error(e);
                 }
+            } finally {
+                if (messagesWereEnabled) {
+                    this.entity.enableMessages();
+                }
+                this.loading = false;
             }
 
             return true;
+        },
+
+        parseUploadError(error) {
+            const payload = error?.data;
+
+            if (typeof payload === 'string') {
+                return payload;
+            }
+
+            const groupError = payload?.[this.groupName];
+
+            if (typeof groupError === 'string') {
+                return groupError;
+            }
+
+            if (Array.isArray(groupError) && groupError.length) {
+                return groupError[0];
+            }
+
+            return this.text('uploadError');
+        },
+
+        clearUploadError() {
+            this.uploadError = null;
         },
 
         async submit(modal) {

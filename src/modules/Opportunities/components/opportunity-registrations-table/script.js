@@ -6,6 +6,7 @@ app.component('opportunity-registrations-table', {
             required: true
         },
         visibleColumns: {
+            // F4 (#20): médias de nota visíveis por padrão (CA-11)
             type: Array,
             default: [
                 "number",
@@ -13,6 +14,9 @@ app.component('opportunity-registrations-table', {
                 "consolidatedResult",
                 "appliedPointReward",
                 "score",
+                "averageOriginalScore",
+                "averageCorrectedScore",
+                "scoreDifference",
                 "status",
             ],
         },
@@ -27,6 +31,12 @@ app.component('opportunity-registrations-table', {
         hideTitle: Boolean,
         hideHeader: Boolean,
         statusNotEditable: Boolean,
+        /**
+         * R09 (#165): repassado ao entity-table — desativa o popover
+         * "Configurar colunas" e a config local (localStorage) desta
+         * instância (usado na aba pública de Resultados).
+         */
+        disableColumnsConfig: Boolean,
     },
     setup() {
         // os textos estão localizados no arquivo texts.php deste componente
@@ -97,9 +107,59 @@ app.component('opportunity-registrations-table', {
         const defaultAvailable = $MAPAS.config.opportunityRegistrationTable.defaultAvailable;
         
         let avaliableFields = defaultAvailable.length > 0 ? [...defaultAvailable] : [];
-        let visible = this.visibleColumns.join(',');
+        // R06 (#131) — CA-18: "Diferença" só existe no método técnico (o da
+        // fase principal, quando a fase em contexto é a de recurso).
+        const appealScoreShowDifference = $MAPAS.config.opportunityRegistrationTable.appealScoreShowDifference !== false;
+        let visible = this.visibleColumns
+            .filter((column) => appealScoreShowDifference || column !== 'scoreDifference')
+            .join(',');
         let order = 'status DESC,consolidatedResult DESC';
         let consolidatedResultOrder = 'consolidatedResult';
+
+        /*
+            F1 (#17) — override 2026-09-08 (épica #7): a coluna vive na lista
+            de inscritos da FASE DE RECURSO. O contexto (appealContexts) é
+            injetado pelo init.php do componente
+            opportunity-appeal-correction-assignment SOMENTE quando a fase em
+            contexto é a própria fase de recurso ativa, com fase pai técnica,
+            e o usuário tem @control na fase pai (gates espelhados de
+            RegistrationAppealReview::eligibleCorrectors()) — a presença da
+            chave já carrega a checagem de permissão.
+        */
+        const appeal_correction_config = $MAPAS.config.appealCorrectionAssignment || {};
+        const appeal_context = appeal_correction_config.appealContexts?.[this.phase.id] ?? null;
+        const appeal_correction_enabled = appeal_context != null;
+
+        /*
+            R06 (#134) — CA-21: botão "Autoaplicar nas designações de
+            correção" + modal de seleção em lote (override 2026-11-18, teste
+            manual do PR #137: a coluna de seleção inline quebrava o layout
+            da tabela; rótulo ajustado no QA de 2026-11-23 para deixar claro
+            que o lote MARCA a autoaplicação — o resultado aplica no envio
+            da correção).
+            Somente no contexto da fase de recurso com método da fase
+            PRINCIPAL não-técnico (contorno D2: técnica mantém classificação
+            manual). O método vem do init desta tabela (appealScoreMethod,
+            resolvido via ResultFormatter::methodForOpportunity) e o
+            contexto de gestor @control vem da presença de appealContexts
+            (init do opportunity-appeal-correction-assignment).
+        */
+        const appeal_score_method = $MAPAS.config.opportunityRegistrationTable.appealScoreMethod ?? null;
+        const appeal_bulk_auto_apply_enabled = appeal_correction_enabled
+            && !!appeal_score_method
+            && appeal_score_method !== 'technical';
+
+        /*
+            T4 (#157) — RF-A34 (épico #149): coluna "Termo de execução" com
+            ações por inscrição (prorrogar prazo individual / dispensar da
+            exigência). O contexto (contexts) é injetado pelo init.php do
+            componente execution-term-actions SOMENTE quando a fase em
+            contexto é a final, com a exigência ativa, e o usuário tem
+            @control nela (ExecutionTerm\Module::isTermActionsContext) — a
+            presença da chave já carrega a checagem de permissão.
+        */
+        const execution_term_contexts = $MAPAS.config.executionTermActions?.contexts || {};
+        const execution_term_enabled = (execution_term_contexts[this.phase.id] ?? null) != null;
 
         const fieldTypes = ['select', 'boolean', 'checkbox', 'multiselect', 'checkboxes', 'agent-owner-field', 'agent-collective-field'];
 
@@ -191,7 +251,26 @@ app.component('opportunity-registrations-table', {
                 visible += ',range';
             }
         }
-        
+
+        // F1 (#17): coluna de designação de correção visível apenas no contexto elegível
+        if(appeal_correction_enabled) {
+            visible += ',appealCorrection';
+        }
+
+        // T4 (#157): coluna do termo de execução visível apenas no contexto elegível
+        if(execution_term_enabled) {
+            visible += ',executionTerm';
+        }
+
+        // bankFields: subcolunas devem aparecer por padrão (antes o campo único
+        // "Dados bancários" ficava oculto até o usuário marcar; com a expansão
+        // em colunas, sem isso a tabela some o campo por completo).
+        for (const header of defaultHeaders) {
+            if (header?.exportField && typeof header.slug === 'string' && header.slug.includes('.')) {
+                visible += ',' + header.slug;
+            }
+        }
+
         return {
             sortOptions,
             filters: {},
@@ -209,12 +288,20 @@ app.component('opportunity-registrations-table', {
             order,
             avaliableFields,
             visible,
+            appealCorrectionEnabled: appeal_correction_enabled,
+            executionTermEnabled: execution_term_enabled,
+            appealMainPhaseId: appeal_context?.mainPhaseId ?? null,
+            appealMainRegistrations: {},
+            appealScoreShowDifference,
+            appealBulkAutoApplyEnabled: appeal_bulk_auto_apply_enabled,
             isAffirmativePoliciesActive,
             hadTechnicalEvaluationPhase,
             isTechnicalEvaluationPhase,
             defaultHeaders,
             default_select,
-            downloadZipInLoandingEntity: null
+            downloadZipInLoandingEntity: null,
+            statusConfirm: null,
+            statusSelectKeys: {},
         }
     },
 
@@ -271,8 +358,7 @@ app.component('opportunity-registrations-table', {
             return null;
         },
         hasEvaluationMethodTechnical (){
-            const type = this.phase.evaluationMethodConfiguration?.type?.id;
-            const phases = $MAPAS.opportunityPhases;
+            const phases = $MAPAS.opportunityPhases || [];
             let result = false;
 
             for (const phase of phases){
@@ -280,7 +366,11 @@ app.component('opportunity-registrations-table', {
                     break;
                 }
 
-                const phaseType = phase.evaluationMethodConfiguration ? phase.evaluationMethodConfiguration.type?.id : phase.type.id;
+                // Fases de recurso/publicação podem ter type null e sem EMC —
+                // o fallback phase.type.id derrubava a lista inteira (TypeError).
+                const phaseType = phase.evaluationMethodConfiguration?.type?.id
+                    ?? phase.type?.id
+                    ?? phase.type;
 
                 if(phaseType == "technical"){
                     result = true;
@@ -342,9 +432,45 @@ app.component('opportunity-registrations-table', {
 
             if(this.phase.isLastPhase){
                 itens.splice(2,0,{ text: "Status", value: "consolidatedResult"});
-                itens.push({ text: __('Resultado final', 'opportunity-registrations-table'), value: "status", width: '250px', stickyRight: true})
+                // R09 (#165): "Resultado final" na fase final sem duplicar rótulo.
+                // A instância rotula a propriedade `score` como "Resultado final"
+                // (config/entities.php) — nesse caso a coluna de score JÁ É o
+                // resultado final e o status mantém o rótulo "Status". Sem a
+                // coluna de score (rótulo não configurado → descartada pelo loop
+                // de metadados), o status assume o papel de resultado final
+                // (sticky right), como no push original do upstream. A chave da
+                // tradução é lowercase para bater com o texts.php (a capitalizada
+                // gerava TRADUÇÃO FALTANDO no console).
+                const hasScoreColumn = itens.some(item => item.value === 'score');
+                const statusHeader = itens.find(item => item.value === 'status');
+                if (statusHeader && !hasScoreColumn) {
+                    statusHeader.text = __('resultado final', 'opportunity-registrations-table');
+                    statusHeader.stickyRight = true;
+                    statusHeader.width = '250px';
+                }
             } else {
                 itens.push({ text: __('status', 'opportunity-registrations-table'), value: "status", width: '250px', stickyRight: true})
+            }
+
+            // F1 (#17): coluna de designação de correção (recurso deferido),
+            // imediatamente antes da coluna de status (sticky right). A coluna
+            // também pode ser exposta no contexto de resultados pelo hook
+            // component(opportunity-results-table).visibleColumns.
+            if(this.appealCorrectionEnabled && !itens.some(item => item.value === 'appealCorrection')) {
+                itens.splice(itens.length - 1, 0, {
+                    text: __('Designar correção', 'opportunity-registrations-table'),
+                    value: 'appealCorrection',
+                });
+            }
+
+            // T4 (#157): coluna do termo de execução (fase final com
+            // exigência ativa + gestor @control), imediatamente antes da
+            // coluna de status (sticky right).
+            if(this.executionTermEnabled && !itens.some(item => item.value === 'executionTerm')) {
+                itens.splice(itens.length - 1, 0, {
+                    text: __('Termo de execução', 'opportunity-registrations-table'),
+                    value: 'executionTerm',
+                });
             }
 
             // Pontuação final (score = avaliação + bônus). Exibir na fase técnica,
@@ -440,6 +566,45 @@ app.component('opportunity-registrations-table', {
 
     methods: {
         /**
+         * Pipeline das linhas da lista de inscritos.
+         *
+         * F4 (#20): as colunas computadas de nota (averageOriginalScore,
+         * averageCorrectedScore, scoreDifference) vêm da API (hook
+         * ApiQuery(registration).findResult do OpportunityAppealPhase), mas o
+         * Entity.populate() do SDK DESCARTA propriedades fora de
+         * $PROPERTIES/$RELATIONS — com o pipeline padrão do mc-entities as
+         * chaves morriam entre a resposta HTTP e o render (célula "-").
+         * Com rawProcessor o fetch vira raw (mc-entities/script.js:137-140)
+         * e este método povoa a entidade e copia as chaves computadas da
+         * resposta bruta.
+         */
+        rawProcessor(rawData) {
+            const registrationApi = new API('registration');
+            const registration = registrationApi.getEntityInstance(rawData.id);
+            registration.populate(rawData, true);
+
+            registration.averageOriginalScore = rawData.averageOriginalScore ?? null;
+            registration.averageCorrectedScore = rawData.averageCorrectedScore ?? null;
+            registration.scoreDifference = rawData.scoreDifference ?? null;
+
+            /*
+                T3 (#156) — RF-A33 / QA (#157): as chaves VIRTUAIS do termo
+                (executionTermStatus / executionTermFile, computadas pelo
+                enrich do ApiQuery(registration).findResult) também morriam
+                no populate — era a causa do status sempre null na lista do
+                ambiente real, embora o enrich respondesse certo na API
+                (ExecutionTermListTest consome a ApiQuery direto, sem o
+                pipeline do SDK, e por isso não reproduzia). executionTermDeadline
+                e executionTermExempt são metadados registrados e sobrevivem
+                ao populate.
+            */
+            registration.executionTermStatus = rawData.executionTermStatus ?? null;
+            registration.executionTermFile = rawData.executionTermFile ?? null;
+
+            return registration;
+        },
+
+        /**
          * Agrupa Avaliação → Bônus por pontuação → Pontuação (nota final).
          */
         groupScoreRelatedColumns(itens) {
@@ -493,16 +658,91 @@ app.component('opportunity-registrations-table', {
             return this.statusDict.find(status => status.value === actualStatus);
         },
 
+        // F4 (#20): colunas de média/nota — null vira "-", números sem zeros à direita.
+        // R06 (#131) — CA-18: métodos não-técnicos retornam strings de exibição
+        // (rótulos do resultado no vocabulário do método) — passam direto.
+        formatScoreColumn(value) {
+            if (value === null || value === undefined || value === '') {
+                return '-';
+            }
+
+            if (typeof value === 'string' && value.trim() !== '' && !Number.isFinite(Number(value))) {
+                return value;
+            }
+
+            const number = Number(value);
+
+            return Number.isFinite(number) ? String(parseFloat(number.toFixed(2))) : '-';
+        },
+
+        statusSelectKey(entity) {
+            return this.statusSelectKeys[entity.id] || 0;
+        },
+
         setStatus(selected, entity) {
+            const currentStatus = Number(entity.status);
+            const newStatus = Number(selected.value);
+
+            if (currentStatus === 10 && newStatus !== 10) {
+                this.statusConfirm = {
+                    entity,
+                    selected,
+                    previousStatus: currentStatus,
+                };
+                this.$nextTick(() => this.$refs.statusConfirmModal?.open());
+                return;
+            }
+
+            this.applyStatus(selected, entity);
+        },
+
+        applyStatus(selected, entity) {
             const api = new API();
             const url = Utils.createUrl('registration', 'setStatusTo', {id: entity.id});
             api.POST(url, {status: selected.value}).then(res => res.json()).then(response => {
                 if(response.error) {
                     this.messages.error(this.text(response.data))
                 } else {
+                    entity.status = Number(selected.value);
                     this.messages.success(this.text('status alterado com sucesso'))
                 }
             });
+        },
+
+        confirmStatusChange() {
+            if (!this.statusConfirm) {
+                return;
+            }
+
+            const { entity, selected } = this.statusConfirm;
+            this.statusConfirm = null;
+            this.$refs.statusConfirmModal?.close();
+            this.applyStatus(selected, entity);
+        },
+
+        cancelStatusChange() {
+            if (!this.statusConfirm) {
+                this.$refs.statusConfirmModal?.close();
+                return;
+            }
+
+            const { entity, previousStatus } = this.statusConfirm;
+            entity.status = previousStatus;
+            this.statusSelectKeys = {
+                ...this.statusSelectKeys,
+                [entity.id]: (this.statusSelectKeys[entity.id] || 0) + 1,
+            };
+            this.statusConfirm = null;
+            this.$refs.statusConfirmModal?.close();
+        },
+
+        onStatusConfirmClose() {
+            if (!this.statusConfirm) {
+                return;
+            }
+
+            // Fechou pelo X / ESC / click fora → trata como cancelar.
+            this.cancelStatusChange();
         },
 
         clearFilters(entities) {
@@ -671,6 +911,265 @@ app.component('opportunity-registrations-table', {
         generateOrDownloadZip(entity) {
             const apiUrl = Utils.createUrl('registration', 'createZipFiles', { id: entity.id });
             window.open(apiUrl, '_blank');
-        }
+        },
+
+        /**
+         * F1 (#17) — override 2026-09-08: o botão vive na linha do recurso
+         * com status Deferido (10) da lista da fase de recurso. Abre o modal
+         * de designação (F2) pela interface pública documentada no init.php
+         * do componente opportunity-appeal-correction-assignment, com
+         * {opportunity: fase PRINCIPAL, registration: inscrição da fase
+         * PRINCIPAL} — ambos derivados da linha da fase de recurso. O modal
+         * decide o que exibir (designação ou acompanhamento).
+         */
+        async openAppealCorrectionAssignment(entity) {
+            const main_registration = await this.findMainPhaseRegistration(entity);
+
+            if (!main_registration) {
+                return;
+            }
+
+            window.dispatchEvent(new CustomEvent('opportunity-appeal-correction-assignment:open', {
+                detail: {
+                    opportunity: { id: this.appealMainPhaseId },
+                    registration: { id: main_registration.id, number: main_registration.number },
+                },
+            }));
+        },
+
+        /**
+         * F1 (#17): deriva a inscrição da fase principal a partir da
+         * inscrição da fase de recurso. A inscrição de recurso herda o
+         * `number` da inscrição principal (createAppealPhaseRegistration,
+         * OpportunityAppealPhase/Module.php:201) e não existe meta/relation
+         * armazenada ligando as duas — o casamento por `number` na fase pai
+         * é o mecanismo canônico do backend (Module.php:240-243). Uma
+         * chamada por inscrição, cacheada para cliques repetidos.
+         */
+        async findMainPhaseRegistration(appealRegistration) {
+            const appeal_registration_id = appealRegistration?.id;
+
+            if (!appeal_registration_id || !this.appealMainPhaseId) {
+                return null;
+            }
+
+            if (this.appealMainRegistrations[appeal_registration_id]) {
+                return this.appealMainRegistrations[appeal_registration_id];
+            }
+
+            const api = new API('registration');
+
+            try {
+                const found = await api.find({
+                    'opportunity': `EQ(${this.appealMainPhaseId})`,
+                    'number': `EQ(${appealRegistration.number})`,
+                    '@select': 'id,number',
+                    '@permissions': 'view',
+                });
+
+                const main_registration = (found || [])[0] || null;
+
+                if (!main_registration) {
+                    throw new Error(`inscrição da fase principal não encontrada (number=${appealRegistration.number})`);
+                }
+
+                this.appealMainRegistrations[appeal_registration_id] = main_registration;
+
+                return main_registration;
+            } catch (error) {
+                console.error('opportunity-registrations-table:findMainPhaseRegistration', error);
+                this.messages.error(this.text('inscrição da fase principal não encontrada'));
+
+                return null;
+            }
+        },
+
+        /**
+         * R06 (#134) — CA-21: abre o modal de autoaplicação em lote
+         * (override 2026-11-18: a seleção saiu da tabela — coluna de
+         * seleção quebrava o layout — e vive no modal
+         * opportunity-appeal-bulk-auto-apply, aberto por evento global na
+         * mesma interface pública do modal de designação). O modal resolve
+         * a fase principal a partir do id da fase de recurso (appealContexts).
+         */
+        openAppealBulkAutoApply() {
+            if (!this.appealBulkAutoApplyEnabled) {
+                return;
+            }
+
+            window.dispatchEvent(new CustomEvent('opportunity-appeal-bulk-auto-apply:open', {
+                detail: { phase: { id: this.phase.id } },
+            }));
+        },
+
+        /**
+         * QA (#156/#157 — épico #149) — redesign da coluna: UM botão por
+         * inscrição selecionada abre a modal ÚNICA de ações do termo
+         * (prorrogar prazo individual / remover prazo individual /
+         * dispensar / remover dispensa) pela interface pública documentada
+         * no init.php do componente execution-term-actions. O detail carrega
+         * o estado atual da linha (prazo individual e dispensa) para a
+         * modal abrir preenchida; após cada gravação, a linha/lista é
+         * recarregada pelo refresh do slot do entity-table.
+         */
+        openExecutionTermActions(entity, refresh) {
+            if (!this.executionTermEnabled) {
+                return;
+            }
+
+            window.dispatchEvent(new CustomEvent('execution-term-actions:open', {
+                detail: {
+                    registration: {
+                        id: entity.id,
+                        number: entity.number,
+                        executionTermDeadline: entity.executionTermDeadline ?? null,
+                        executionTermExempt: !!entity.executionTermExempt,
+                    },
+                    phaseId: this.phase.id,
+                    onSaved: () => refresh?.(),
+                },
+            }));
+        },
+
+        /**
+         * QA (#156/#157): contexto da fase final (janela global do termo),
+         * injetado pelo init do execution-term-actions.
+         */
+        executionTermContext() {
+            return $MAPAS.config.executionTermActions?.contexts?.[this.phase.id] ?? null;
+        },
+
+        /**
+         * QA (#156/#157): prazo VIGENTE da inscrição — o individual
+         * (executionTermDeadline) prevalece sobre o global da fase
+         * (windowClose do contexto) — mesma regra de Term::deadline().
+         */
+        executionTermEffectiveDeadline(entity) {
+            return entity.executionTermDeadline || this.executionTermContext()?.windowClose || null;
+        },
+
+        /**
+         * QA (#156/#157): rótulo do botão = prazo vigente formatado
+         * (data/hora). Inscrição dispensada indica o estado no rótulo.
+         */
+        executionTermButtonLabel(entity) {
+            if (entity.executionTermExempt) {
+                return this.text('termo: dispensada');
+            }
+
+            const deadline = this.executionTermEffectiveDeadline(entity);
+
+            return deadline ? this.formatExecutionTermDate(deadline) : this.text('Termo de execução');
+        },
+
+        /**
+         * QA (#156/#157): a COR do botão codifica o status, no padrão da
+         * coluna "Editável do proponente" (botão de texto sem borda, cor
+         * semântica — _opportunity-registration-table.scss).
+         *
+         * Retrabalho QA (#156) — a cor neutra/preta NÃO existe para
+         * pendência: por default tudo começa pendente, então o botão
+         * inicia amarelo — inclusive ANTES da janela abrir (a checagem
+         * client-side de windowOpen que rebaixava o draft para neutro foi
+         * removida; o backend — Term::status/listData — já devolve 'draft'
+         * antes da abertura). Mapeamento:
+         * - pendente (draft, sem envio) → amarelo (--open);
+         * - perdeu prazo (missed) → vermelho (--missed);
+         * - enviado (pending) → verde (--sent);
+         * - dispensada → neutro (--exempt) — estado inativo, não
+         *   pendência: é o ÚNICO caso neutro remanescente.
+         *
+         * Status null: o enrich (Term::listData) só devolve null fora da
+         * exigência — não selecionada (a coluna nem renderiza o botão) ou
+         * dispensada (tratada acima). Numa linha renderizada com exigência
+         * ativa, null é falha técnica (enrich não rodou / chave perdida no
+         * pipeline): o fallback é o amarelo de pendente, nunca o neutro —
+         * linha selecionada com exigência ativa não fica preta. O neutro
+         * sem modificador só resta como fallback defensivo quando NÃO há
+         * contexto de exigência ativa (a coluna sequer deveria renderizar).
+         */
+        executionTermButtonClass(entity) {
+            if (entity.executionTermExempt) {
+                return 'opportunity-registration-table__execution-term-button--exempt';
+            }
+
+            const status = entity.executionTermStatus;
+
+            if (status === 'pending') {
+                return 'opportunity-registration-table__execution-term-button--sent';
+            }
+
+            if (status === 'missed') {
+                return 'opportunity-registration-table__execution-term-button--missed';
+            }
+
+            if (status === 'draft') {
+                return 'opportunity-registration-table__execution-term-button--open';
+            }
+
+            // Fallback técnico (status null — ver docblock): com exigência
+            // ativa a linha selecionada está pendente por definição.
+            return this.executionTermContext()
+                ? 'opportunity-registration-table__execution-term-button--open'
+                : '';
+        },
+
+        /**
+         * QA (#156/#157): ícone do botão, acompanhando a cor semântica
+         * (mesmo vocabulário da coluna "Editável do proponente").
+         */
+        executionTermButtonIcon(entity) {
+            if (entity.executionTermExempt) {
+                return 'check';
+            }
+
+            const status = entity.executionTermStatus;
+
+            if (status === 'pending') {
+                return 'circle-checked';
+            }
+
+            if (status === 'missed') {
+                return 'exclamation';
+            }
+
+            return 'clock';
+        },
+
+        /**
+         * T4 (#157): formata o prazo vigente da linha (rótulo do botão da
+         * coluna — QA #156/#157) — o valor pode chegar como McDate
+         * (populate do SDK) ou string crua (contexto do init).
+         */
+        formatExecutionTermDate(value) {
+            if (!value) {
+                return '';
+            }
+
+            if (typeof value === 'object' && typeof value.date === 'function') {
+                return `${value.date('2-digit year')} ${value.time()}`;
+            }
+
+            const raw = value instanceof Date ? value : new Date(typeof value === 'object' ? (value.date ?? value) : value);
+            if (Number.isNaN(raw.getTime())) {
+                return String(value);
+            }
+
+            try {
+                const mcdate = new McDate(raw);
+                return `${mcdate.date('2-digit year')} ${mcdate.time()}`;
+            } catch (error) {
+                return raw.toLocaleString();
+            }
+        },
+
+        /**
+         * T3 (#156) — RF-A33: URL do download em lote (ZIP) dos termos da
+         * fase final (GET_executionTermsZip do controller executionTerm;
+         * @control rechecado no servidor).
+         */
+        executionTermsZipUrl() {
+            return Utils.createUrl('executionTerm', 'executionTermsZip', { id: this.phase.id });
+        },
     }
 });

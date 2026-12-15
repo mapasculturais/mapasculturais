@@ -1,0 +1,31 @@
+{{{_header}}}
+<table role="presentation" class="main">
+    <tr>
+        <td class="wrapper">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+                <tr>
+                    <td>
+                        <p>{{message}}</p>
+
+                        <p>Descargue el documento modelo, fírmelo y envíe el término desde la página de seguimiento de su inscripción.</p>
+
+                        <p>
+                            <strong>Oportunidad: </strong> <a href="{{opportunityUrl}}" rel="noopener noreferrer">{{opportunityName}}</a><br>
+                            <strong>Inscripción: </strong> <a href="{{registrationUrl}}" rel="noopener noreferrer">{{registrationNumber}}</a><br>
+                            {{#windowOpen}}<strong>Apertura del período de envío: </strong> {{windowOpen}}<br>{{/windowOpen}}
+                            {{#deadline}}<strong>Plazo final para el envío: </strong> {{deadline}}{{/deadline}}
+                        </p>
+
+                        <br>
+                        <a href="{{registrationUrl}}" rel="noopener noreferrer">
+                            <div class="status-card status-card--primary">
+                                <h2 class="status-card--title">Acceder a la inscripción</h2>
+                            </div>
+                        </a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+{{{_footer}}}

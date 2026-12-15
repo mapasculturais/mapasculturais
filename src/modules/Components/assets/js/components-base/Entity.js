@@ -59,7 +59,8 @@ class Entity {
             'relatedSpaces', 'spaceRelations',
             'editableFields', 'allowedFields',
         ];
-        
+        const relationProperties = ['relatedAgents', 'agentRelations', 'relatedSpaces', 'spaceRelations'];
+
         this.populateId(obj);
 
         if(obj.__lockedFields) {
@@ -79,7 +80,15 @@ class Entity {
                 continue;
             }
             let _default = prop == 'terms' ? [] : {};
-            this[prop] = obj[prop] || _default;
+            let value = obj[prop] || _default;
+
+            // o PHP serializa um mapa vazio como `[]`: nas relações, que são mapas indexados pelo nome do
+            // grupo, um array vazio faz com que adicionar um grupo (`relations[grupo] = []`) não seja reativo
+            if (relationProperties.includes(prop) && Array.isArray(value) && value.length === 0) {
+                value = {};
+            }
+
+            this[prop] = value;
         }
 
         for (let prop in __properties) {
@@ -234,7 +243,7 @@ class Entity {
         this.__validationMessages = [];
     }
 
-    catchErrors(res, data) {
+    catchErrors(res, data, persistentErrors = false) {
         let message = null;
         let handled = false;
         
@@ -264,7 +273,7 @@ class Entity {
                     this.sendMessage({
                         title: this.text('nao foi possivel salvar'),
                         messages: this.__validationMessages,
-                        persistent: true,
+                        persistent: persistentErrors,
                     }, 'error');
                 } else {
                     this.sendMessage(message || this.text('erro de validacao'), 'error');
@@ -516,7 +525,7 @@ class Entity {
         });
     }
 
-    async doPromise(res, cb) {
+    async doPromise(res, cb, {persistentErrors = false} = {}) {
         let data = await res.json();
         let result; 
 
@@ -524,7 +533,7 @@ class Entity {
             data = cb(data) || data;
             result = Promise.resolve(data);
         } else {
-            const handled = this.catchErrors(res, data);
+            const handled = this.catchErrors(res, data, persistentErrors);
             const error = data && typeof data === 'object' ? data : {error: true, data};
             error.status = res.status;
             if (handled) {
@@ -818,7 +827,7 @@ class Entity {
                     this.files[group] = file;
                 }
                 return file;
-            });
+            }, {persistentErrors: false});
         } catch (error) {
             return this.doCatch(error);
         }

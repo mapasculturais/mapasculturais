@@ -9,6 +9,7 @@ use MapasCulturais\i;
 
 $this->import('
     entity-field
+    fields-visible-evaluators
     mc-accordion
     mc-confirm-button
     mc-icon
@@ -98,7 +99,7 @@ $this->import('
             </template>
 
             <template #content v-if="tab === 'registrations'">
-                <opportunity-phase-status :entity="phase.appealPhase" :phases="phases" :tab="tab"></opportunity-phase-status>
+                <opportunity-phase-status :entity="phase.appealPhase" :phases="phases" :tab="tab" :main-phase-only="false" hide-publish></opportunity-phase-status>
             </template>
         </mc-accordion>
 
@@ -157,6 +158,10 @@ $this->import('
                     <opportunity-committee-groups :entity="entity.evaluationMethodConfiguration"></opportunity-committee-groups>
                 </div>
 
+                <section class="evaluation-section col-12">
+                    <fields-visible-evaluators :entity="entity.evaluationMethodConfiguration"></fields-visible-evaluators>
+                </section>
+
                 <opportunity-phase-config-status :phase="entity"></opportunity-phase-config-status>
 
                 <opportunity-phase-publish-date-config :phase="entity" :phases="phases" hide-description hide-button></opportunity-phase-publish-date-config>
@@ -167,7 +172,7 @@ $this->import('
             </template>
 
             <template #content v-if="tab === 'registrations'">
-                <opportunity-phase-list-evaluation :entity="phase.appealPhase.evaluationMethodConfiguration" :phases="phases" :tab="tab"></opportunity-phase-list-evaluation>
+                <opportunity-phase-list-evaluation :entity="phase.appealPhase.evaluationMethodConfiguration" :phases="phases" :tab="tab" :main-phase-only="false"></opportunity-phase-list-evaluation>
             </template>
         </mc-accordion>
     </div>

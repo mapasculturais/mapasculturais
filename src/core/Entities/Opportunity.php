@@ -25,6 +25,7 @@ use MapasCulturais\EvaluationMethod;
  * @property-read boolean $autoPublish
  * @property \DateTime $publishTimestamp
  * @property-read boolean $publishedRegistrations
+ * @property boolean $publishedPreliminaryRegistrations
  * @property-read int $totalRegistrations
  *
  *
@@ -77,6 +78,7 @@ abstract class Opportunity extends \MapasCulturais\Entity
         Traits\EntityFiles,
         Traits\EntityAvatar,
         Traits\EntityMetaLists,
+        Traits\EntityGeoLocation,
         Traits\EntityTaxonomies,
         Traits\EntityRevision,
         Traits\EntityAgentRelation,
@@ -125,6 +127,27 @@ abstract class Opportunity extends \MapasCulturais\Entity
      * @ORM\Column(name="name", type="string", length=255, nullable=false)
      */
     protected $name;
+
+    /**
+     * @var bool
+     *
+     * @ORM\Column(name="public_location", type="boolean", nullable=true)
+     */
+    public $publicLocation = false;
+
+    /**
+     * @var \MapasCulturais\Types\GeoPoint
+     *
+     * @ORM\Column(name="location", type="point", nullable=false)
+     */
+    protected $location;
+
+    /**
+     * @var geography
+     *
+     * @ORM\Column(name="_geo_location", type="geography", nullable=false)
+     */
+    protected $_geoLocation;
 
     /**
      * @var string
@@ -427,6 +450,15 @@ abstract class Opportunity extends \MapasCulturais\Entity
         }
     }
 
+    /**
+     * Valor gravado na coluna, sem o hook de leitura nem o cache do getter mágico.
+     *
+     * @return array
+     */
+    public function getStoredAvaliableEvaluationFields(): array {
+        return (array) $this->avaliableEvaluationFields;
+    }
+
     function setContinuousFlow($value) {
         if ($value !== null) {
             try {
@@ -572,6 +604,48 @@ abstract class Opportunity extends \MapasCulturais\Entity
         return $users;
     }
 
+    /**
+     * Grava a permissão de leitura do usuário nas inscrições desta oportunidade que ainda não a têm.
+     * Segue Registration::canUserView, que libera a leitura para quem controla a oportunidade.
+     *
+     * @param User $user
+     * @return void
+     */
+    public function createRegistrationsViewPermissionCacheForUser(User $user) {
+        $conn = App::i()->em->getConnection();
+
+        $params = [
+            'opportunity_id' => $this->id,
+            'user_id' => $user->id,
+            'action' => 'view',
+            'object_type' => Registration::getPCacheObjectType(),
+        ];
+
+        $missing_view = "
+            FROM registration r
+            WHERE
+                r.opportunity_id = :opportunity_id AND
+                NOT EXISTS (
+                    SELECT 1 FROM pcache pc
+                    WHERE
+                        pc.object_type = :object_type AND
+                        pc.object_id = r.id AND
+                        pc.action = :action AND
+                        pc.user_id = :user_id
+                )";
+
+        // Só grava quando há inscrição sem a linha de leitura.
+        if (!$conn->fetchOne("SELECT 1 {$missing_view} LIMIT 1", $params)) {
+            return;
+        }
+
+        $conn->executeQuery("
+            INSERT INTO pcache (user_id, action, object_type, object_id, create_timestamp)
+            SELECT :user_id, :action, :object_type, r.id, now()
+            {$missing_view}
+            ON CONFLICT DO NOTHING", $params);
+    }
+
     function getExtraEntitiesToRecreatePermissionCache(){
         $entities = $this->getAllRegistrations();
         
@@ -580,6 +654,14 @@ abstract class Opportunity extends \MapasCulturais\Entity
 
     function getEvents(){
         return $this->fetchByStatus($this->_events, self::STATUS_ENABLED);
+    }
+
+    function getLocation(){
+        if($this->publicLocation || $this->canUser('viewPrivateData')){
+            return $this->location;
+        }else{
+            return new \MapasCulturais\Types\GeoPoint(0,0);
+        }
     }
 
     function getAllRegistrations($status = null){
@@ -1113,7 +1195,7 @@ abstract class Opportunity extends \MapasCulturais\Entity
 
         $query = new ApiQuery(Registration::class, [
             'opportunity' => "EQ({$this->id})",
-            'status'=>'EQ(10)'
+            'status' => 'IN(' . Registration::STATUS_APPROVED . ',' . Registration::STATUS_PARTIALLY_APPROVED . ')'
         ]);
 
         $registration_ids = $query->findIds();
@@ -1135,6 +1217,159 @@ abstract class Opportunity extends \MapasCulturais\Entity
         $app->em->commit();
     }
 
+    /**
+     * Publica o resultado preliminar da fase avaliativa (sem aplicar selos).
+     * Requer feature flag APPEAL_TWO_STAGE_PUBLISH.
+     * Não altera publishedRegistrations (resultado final).
+     *
+     * R02 (#64): captura o snapshot do consolidado por inscrição no ato da
+     * publicação (fidelidade histórica em todos os métodos).
+     */
+    function publishPreliminaryRegistrations(){
+        $this->assertTwoStagePublishEnabled();
+        $this->checkPermission('publishRegistrations');
+
+        $app = App::i();
+        $app->em->beginTransaction();
+
+        $app->applyHookBoundTo($this, "entity({$this->getHookClassPath()}).publishPreliminaryRegistrations:before");
+
+        $this->publishedPreliminaryRegistrations = true;
+        $this->save(true);
+
+        $this->writePreliminaryResultSnapshots();
+
+        $app->applyHookBoundTo($this, "entity({$this->getHookClassPath()}).publishPreliminaryRegistrations:after");
+
+        $app->em->commit();
+    }
+
+    /**
+     * Despublica o resultado preliminar. Não afeta publishedRegistrations nem selos.
+     *
+     * R02 (#64): limpa o snapshot capturado na publicação preliminar.
+     */
+    function unPublishPreliminaryRegistrations()
+    {
+        $this->assertTwoStagePublishEnabled();
+        $this->checkPermission('publishRegistrations');
+
+        $app = App::i();
+        $app->em->beginTransaction();
+
+        $app->applyHookBoundTo($this, "entity({$this->getHookClassPath()}).unPublishPreliminaryRegistrations:before");
+
+        $this->publishedPreliminaryRegistrations = false;
+        $this->save(true);
+
+        $this->clearPreliminaryResultSnapshots();
+
+        $app->applyHookBoundTo($this, "entity({$this->getHookClassPath()}).unPublishPreliminaryRegistrations:after");
+
+        $app->em->commit();
+    }
+
+    /**
+     * R02 (#64): grava a metadata `preliminaryResultSnapshot` (registrada pelo
+     * módulo OpportunityAppealPhase) com o consolidado vigente de cada
+     * inscrição enviada da fase — formato por método (getConsolidatedResult:
+     * técnica = valor numérico; documental = 1/-1; simples = código do status
+     * MIN; qualificação = status do mapa). Sem o módulo (metadata não
+     * registrada) a captura é no-op. Padrão de lote do publishRegistrations.
+     */
+    private function writePreliminaryResultSnapshots(): void
+    {
+        $app = App::i();
+
+        if (!array_key_exists('preliminaryResultSnapshot', $app->getRegisteredMetadata(Registration::class))) {
+            return;
+        }
+
+        $registration_ids = (new ApiQuery(Registration::class, [
+            'opportunity' => "EQ({$this->id})",
+            'status' => 'GTE(1)', // inscrições enviadas: têm resultado consolidado
+        ]))->findIds();
+
+        foreach ($registration_ids as $registration_id) {
+            $registration = $app->repo('Registration')->find($registration_id);
+
+            // Consolidado no formato do método (getEvaluationResultValue →
+            // EvaluationMethod::getConsolidatedResult): técnica = valor
+            // numérico; documental = 1/-1; simples = código do status;
+            // qualificação = status do mapa.
+            $consolidated = $registration->getEvaluationResultValue();
+            $registration->preliminaryResultSnapshot = $consolidated !== null ? (string) $consolidated : null;
+            $registration->save(true);
+
+            $app->em->flush();
+            $app->em->clear();
+        }
+    }
+
+    /**
+     * R02 (#64): remove o snapshot das inscrições da fase (despublicação
+     * preliminar). A publicação final NÃO passa por aqui — o snapshot
+     * permanece como registro histórico do estágio preliminar.
+     */
+    private function clearPreliminaryResultSnapshots(): void
+    {
+        $app = App::i();
+
+        if (!array_key_exists('preliminaryResultSnapshot', $app->getRegisteredMetadata(Registration::class))) {
+            return;
+        }
+
+        $registration_ids = (new ApiQuery(Registration::class, [
+            'opportunity' => "EQ({$this->id})",
+            'status' => 'GTE(1)',
+        ]))->findIds();
+
+        foreach ($registration_ids as $registration_id) {
+            $registration = $app->repo('Registration')->find($registration_id);
+
+            $registration->preliminaryResultSnapshot = null;
+            $registration->save(true);
+
+            $app->em->flush();
+            $app->em->clear();
+        }
+    }
+
+    /**
+     * Resultado visível ao proponente/público: final OU preliminar (com flag ON).
+     */
+    function areRegistrationResultsPublished(): bool
+    {
+        if ($this->publishedRegistrations) {
+            return true;
+        }
+
+        if (!$this->isTwoStagePublishEnabled()) {
+            return false;
+        }
+
+        return (bool) $this->publishedPreliminaryRegistrations;
+    }
+
+    protected function isTwoStagePublishEnabled(): bool
+    {
+        $module = App::i()->modules['OpportunityAppealPhase'] ?? null;
+        if ($module && method_exists($module, 'isTwoStagePublishEnabled')) {
+            return $module->isTwoStagePublishEnabled();
+        }
+
+        return (bool) env('APPEAL_TWO_STAGE_PUBLISH', false);
+    }
+
+    protected function assertTwoStagePublishEnabled(): void
+    {
+        if ($this->isTwoStagePublishEnabled()) {
+            return;
+        }
+
+        throw new PermissionDenied(App::i()->user, $this, 'publishPreliminaryRegistrations');
+    }
+
     function unPublishRegistrations()
     {
         $this->checkPermission('unPublishRegistrations');
@@ -1149,7 +1384,7 @@ abstract class Opportunity extends \MapasCulturais\Entity
 
         $query = new ApiQuery(Registration::class, [
             'opportunity' => "EQ({$this->id})",
-            'status'=>'EQ(10)'
+            'status' => 'IN(' . Registration::STATUS_APPROVED . ',' . Registration::STATUS_PARTIALLY_APPROVED . ')'
         ]);
 
         $registration_ids = $query->findIds();
@@ -1625,7 +1860,16 @@ abstract class Opportunity extends \MapasCulturais\Entity
         return $revision_data;
     }
 
-    function unregisterRegistrationMetadata(bool $include_previous_phases = false){
+    function unregisterRegistrationMetadata(bool $include_previous_phases = false, ?array &$visited_phases = null){
+        // Guarda de ciclo (QA #155): com mais de uma fase marcada como
+        // isLastPhase na mesma oportunidade, o getter previousPhase
+        // (OpportunityPhases/Module.php) pode formar um ciclo (ex.:
+        // A.previousPhase = B e B.previousPhase = A) e a caminhada abaixo
+        // entraria em recursão infinita. Os ids visitados são propagados
+        // pela cadeia recursiva e cortam o ciclo no primeiro reencontro.
+        $visited_phases = $visited_phases ?? [];
+        $visited_phases[$this->id] = true;
+
         $app = App::i();
 
         $registered_metadata = $app->getRegisteredMetadata(Registration::class);
@@ -1640,12 +1884,18 @@ abstract class Opportunity extends \MapasCulturais\Entity
             }
         }
 
-        if($include_previous_phases && ($previous_phase = $this->previousPhase)) {
-            $previous_phase->unregisterRegistrationMetadata(true);
+        if($include_previous_phases && ($previous_phase = $this->previousPhase) && !isset($visited_phases[$previous_phase->id])) {
+            $previous_phase->unregisterRegistrationMetadata(true, $visited_phases);
         }
     }
 
-    function registerRegistrationMetadata($also_previous_phases = false){
+    function registerRegistrationMetadata($also_previous_phases = false, ?array &$visited_phases = null){
+        // Guarda de ciclo (QA #155): mesmo mecanismo e justificativa de
+        // unregisterRegistrationMetadata() — sem ela, uma cadeia de fases
+        // com ciclo no getter previousPhase (duas fases com isLastPhase=1)
+        // recursa indefinidamente até estourar o max_execution_time.
+        $visited_phases = $visited_phases ?? [];
+        $visited_phases[$this->id] = true;
 
         $app = App::i();
 
@@ -1764,7 +2014,9 @@ abstract class Opportunity extends \MapasCulturais\Entity
         $app->applyHookBoundTo($this, "{$this->hookPrefix}.registrationMetadata");
 
         if($previous_phase = $this->previousPhase) {
-            $previous_phase->registerRegistrationMetadata();
+            if (!isset($visited_phases[$previous_phase->id])) {
+                $previous_phase->registerRegistrationMetadata(false, $visited_phases);
+            }
         }
 
     }

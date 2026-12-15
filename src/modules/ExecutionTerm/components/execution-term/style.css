@@ -1,0 +1,32 @@
+/**
+ * QA #155 — No mc-file, a zona clicável é o label .mc-file__field
+ * (display: grid, block-level, grid-template-columns: 200px 1fr), que
+ * ocupa a largura inteira do container; como o label tem :for apontando
+ * para o input de arquivo, qualquer clique na linha — inclusive na área
+ * vazia à direita — abria o seletor de arquivo.
+ *
+ * Com inline-grid o label encolhe ao conteúdo (botão "Escolher arquivo"
+ * + nome do arquivo), restringindo o clique ao componente sem alterar o
+ * mc-file globalmente (escopo: apenas a modal do termo de execução).
+ */
+.execution-term-modal .mc-file__field {
+    display: inline-grid;
+}
+
+/**
+ * QA #155 — Espaçamento entre rótulo e valor nas linhas "Documento-modelo:"
+ * e "Prazo para envio:" (mesmo padrão label + valor, alinhados): o texto do
+ * rótulo estava colado no link/valor seguinte.
+ */
+.execution-term-modal .execution-term__row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.execution-term-modal .execution-term__download {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}

@@ -198,6 +198,37 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
         return "opportunityPhase.defaultStatuses.{$evaluation_method_configuration->slug}";
     }
 
+    /**
+     * Retorna os status que o avaliador pode atribuir, conforme a configuração de status da fase
+     * 
+     * @param EvaluationMethodConfiguration $evaluation_method_configuration
+     * @return array [status => label]
+     */
+    public function getEvaluatorStatuses(EvaluationMethodConfiguration $evaluation_method_configuration): array {
+        $status_labels = $evaluation_method_configuration->opportunity->statusLabels ?: $evaluation_method_configuration->defaultStatuses;
+
+        $statuses = [];
+        foreach ($status_labels as $status => $label) {
+            if (!in_array((int) $status, [Registration::STATUS_DRAFT, Registration::STATUS_SENT], true)) {
+                $statuses[$status] = $label;
+            }
+        }
+
+        return $statuses;
+    }
+
+    /**
+     * Retorna os status de inscrição que o resultado de uma avaliação pode assumir
+     *
+     * Array vazio significa que o resultado deste método não é um status de inscrição.
+     *
+     * @param EvaluationMethodConfiguration $evaluation_method_configuration
+     * @return array [status => label]
+     */
+    public function getResultStatuses(EvaluationMethodConfiguration $evaluation_method_configuration): array {
+        return [];
+    }
+
 
     /**
      * Retorna a próxima data e hora para redistribuição de inscrições
@@ -361,7 +392,49 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
      * @return string
      */
     function evaluationToString(Entities\RegistrationEvaluation $evaluation){
-        return $this->valueToString($evaluation->result);
+        return $this->resultToString($evaluation->registration->opportunity, $evaluation->result);
+    }
+
+    /**
+     * Converte o resultado de uma avaliação para string, usando o rótulo configurado na fase
+     *
+     * @param Entities\Opportunity $opportunity
+     * @param mixed $value
+     * @return mixed o rótulo configurado para o status, ou o que valueToString devolver
+     */
+    public function resultToString(Entities\Opportunity $opportunity, $value) {
+        $evaluation_method_configuration = $opportunity->evaluationMethodConfiguration;
+
+        if ($evaluation_method_configuration && is_scalar($value)) {
+            foreach ($this->getResultStatuses($evaluation_method_configuration) as $status => $label) {
+                if ((string) $status === (string) $value) {
+                    return $label;
+                }
+            }
+        }
+
+        return $this->valueToString($value);
+    }
+
+    /**
+     * Retorna o texto de cada resultado consolidado, indexado pelo valor
+     *
+     * @param Entities\Opportunity $opportunity
+     * @param array $consolidated_results linhas devolvidas por findConsolidatedResult
+     * @return array [valor => texto]
+     */
+    public function getConsolidatedResultLabels(Entities\Opportunity $opportunity, array $consolidated_results): array {
+        $labels = [];
+
+        foreach ($consolidated_results as $consolidated_result) {
+            $value = $consolidated_result['evaluation'];
+
+            $labels[$value] = (string) $value === (string) Registration::STATUS_DRAFT
+                ? i::__('Rascunho em análise')
+                : $this->resultToString($opportunity, $value);
+        }
+
+        return $labels;
     }
 
     /**
@@ -562,7 +635,7 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
      */
     function shouldDisplayEvaluationResults(Registration $registration): bool
     {
-        return $registration->opportunity->publishedRegistrations && $registration->opportunity->evaluationMethodConfiguration->publishEvaluationDetails;
+        return $registration->opportunity->areRegistrationResultsPublished() && $registration->opportunity->evaluationMethodConfiguration->publishEvaluationDetails;
     }
 
     /**
@@ -1164,7 +1237,16 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
                     }
                 }
 
-                usort($users, function($u1, $u2) use ($registration, $registration_lists_per_valuer, $registration_list_exclusive_per_valuer, $committee_name, $valuers_committee_registrations_count, $committee_quotas, $distribution_comparator, $pending_assignments_count) {
+                // usort do PHP é instável: empates (incl. comparator customizado retornando 0)
+                // precisam preservar a ordem original da comissão via índice.
+                $users_with_index = [];
+                foreach ($users as $index => $user) {
+                    $users_with_index[] = (object) ['user' => $user, 'index' => $index];
+                }
+
+                usort($users_with_index, function($item1, $item2) use ($registration, $registration_lists_per_valuer, $registration_list_exclusive_per_valuer, $committee_name, $valuers_committee_registrations_count, $committee_quotas, $distribution_comparator, $pending_assignments_count) {
+                    $u1 = $item1->user;
+                    $u2 = $item2->user;
                     $registration_number = $registration->number;
 
                     $list1 = $registration_lists_per_valuer[$committee_name][$u1->id] ?? [];
@@ -1193,6 +1275,7 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
 
                     // O comparador personalizado atua depois das prioridades de lista. Ao retornar
                     // null, delega a decisão para a ordenação por quotas já existente no core.
+                    // Ao retornar 0 (empate definitivo), preserva a ordem original e NÃO cai no fallback.
                     if(is_callable($distribution_comparator)) {
                         $custom_result = $distribution_comparator(
                             $u1,
@@ -1202,7 +1285,12 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
                         );
 
                         if($custom_result !== null) {
-                            return (int) $custom_result;
+                            $custom_result = (int) $custom_result;
+                            if ($custom_result !== 0) {
+                                return $custom_result;
+                            }
+
+                            return $item1->index <=> $item2->index;
                         }
                     }
 
@@ -1227,8 +1315,14 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
                         }
                     }
 
-                    return $result;
+                    if ($result !== 0) {
+                        return $result;
+                    }
+
+                    return $item1->index <=> $item2->index;
                 });
+
+                $users = array_map(fn($item) => $item->user, $users_with_index);
                 
                 // adiciona os avaliadores da comissão na inscrição
                 foreach($users as $user) {
@@ -1816,7 +1910,7 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
     function canUserViewConsolidatedResult(Entities\Registration $registration){
         $opp = $registration->opportunity;
 
-        if($opp->publishedRegistrations || $opp->canUser('@control')){
+        if($opp->areRegistrationResultsPublished() || $opp->canUser('@control')){
             return true;
         } else {
             return false;

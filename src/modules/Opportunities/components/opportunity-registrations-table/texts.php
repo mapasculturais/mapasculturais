@@ -8,6 +8,7 @@ return [
     Registration::STATUS_INVALID => i::__('Inválida'),
     Registration::STATUS_NOTAPPROVED => i::__('Não selecionada'),
     Registration::STATUS_WAITLIST => i::__('Suplente'),
+    Registration::STATUS_PARTIALLY_APPROVED => i::__('Deferido parcialmente'),
     Registration::STATUS_APPROVED => i::__('Selecionada'),
 
     'classificação final' => i::__('classificação final'),
@@ -30,7 +31,11 @@ return [
     'Cotas aplicadas' => i::__('Cotas aplicadas'),
     'Critérios de desempate' => i::__('Critérios de desempate utilizados'),
     'Região' => i::__('Região'),
-    'status alterado com sucesso' => i::__('Status alterado com sucesso'), 
+    'status alterado com sucesso' => i::__('Status alterado com sucesso'),
+    'confirmar saída de selecionada título' => i::__('Alterar status de Selecionada?'),
+    'confirmar saída de selecionada' => i::__('Ao tirar esta inscrição de Selecionada, as inscrições e dados preenchidos nas fases seguintes — inclusive prestação de informações e pedidos de execução — serão removidos. Esta ação não pode ser desfeita.'),
+    'confirmar saída de selecionada sim' => i::__('Sim, alterar status'),
+    'confirmar saída de selecionada não' => i::__('Cancelar'),
     'First status change should be pending' => i::__('A inscrição está atualmente como rascunho. Para alterar o status, por favor, defina-o como Pendente primeiro'), 
     'Invalid status name' => i::__('Não foi possível alterar o status, fale com admnistrador'), 
     'pontuação final' => i::__('pontuação final'),
@@ -39,4 +44,9 @@ return [
     'aguardando desempate' => i::__('Aguardando desempate'),
     'Elegível para cotas' => i::__('Elegível para cotas'),
     'Elegível para as cotas' => i::__('Elegível para cotas'),
+    'Designar correção' => i::__('Designar correção'),
+    'inscrição da fase principal não encontrada' => i::__('Não foi possível localizar a inscrição da fase principal deste recurso'),
+    'Termo de execução' => i::__('Termo de execução'),
+    // QA (#156/#157): rótulo do botão da coluna para inscrição dispensada
+    'termo: dispensada' => i::__('Dispensada'),
 ];

@@ -73,33 +73,71 @@ $this->import('
         </template>
     </template>
     <template #after-li="{index, item, step}">
-        <div v-if="!step?.active && item.__objectType === 'evaluationmethodconfiguration' && item?.opportunity?.appealPhase" class="appeal-phase-info">
+        <!--
+            Mini card de recurso (#149/#154): exibido na visão colapsada
+            (step inativo) tanto no item da fase de avaliação (dados em
+            item.opportunity.appealPhase) quanto no item da fase final de
+            publicação quando o recurso está anexado direto nela (dados em
+            item.appealPhase) — ver appealPhaseOf() no script.js. Na fase
+            final este bloco fica posicionado ANTES do mini card do termo
+            de execução, garantindo a ordem visual: recurso acima, termo
+            abaixo, sob o mesmo cabeçalho "Publicação final do resultado".
+        -->
+        <div v-if="!step?.active && appealPhaseOf(item)" class="appeal-phase-info">
            <div class="data-collection">
                 <div>
                     <small><strong><?= i::__("Recurso") ?></strong></small>
                 </div>
                 <div class="data-collection-dates">
                     <small>
-                        {{item?.opportunity?.appealPhase?.registrationFrom?.date('2-digit year')}} {{item?.opportunity?.appealPhase?.registrationFrom?.time('numeric')}}
+                        {{appealPhaseOf(item)?.registrationFrom?.date('2-digit year')}} {{appealPhaseOf(item)?.registrationFrom?.time('numeric')}}
                     </small>
                     <small><strong><?= i::__("à") ?></strong></small>
                     <small>
-                        {{item?.opportunity?.appealPhase?.registrationTo?.date('2-digit year')}} {{item?.opportunity?.appealPhase?.registrationTo?.time('numeric')}}
+                        {{appealPhaseOf(item)?.registrationTo?.date('2-digit year')}} {{appealPhaseOf(item)?.registrationTo?.time('numeric')}}
                     </small>
                 </div>
            </div>
 
-           <div class="evaluation">
+           <div v-if="appealPhaseOf(item)?.evaluationMethodConfiguration?.evaluationFrom" class="evaluation">
                 <div>
                     <small><strong><?= i::__("Avaliação do recurso") ?></strong></small>
                 </div>
                 <div class="evaluation-dates">
                     <small>
-                        {{item?.opportunity?.appealPhase?.evaluationMethodConfiguration?.evaluationFrom?.date('2-digit year')}} {{item?.opportunity?.appealPhase?.evaluationMethodConfiguration?.evaluationFrom?.time('numeric')}}
+                        {{appealPhaseOf(item)?.evaluationMethodConfiguration?.evaluationFrom?.date('2-digit year')}} {{appealPhaseOf(item)?.evaluationMethodConfiguration?.evaluationFrom?.time('numeric')}}
                     </small>
                     <small><strong><?= i::__("à") ?></strong></small>
                     <small>
-                        {{item?.opportunity?.appealPhase?.evaluationMethodConfiguration?.evaluationTo?.date('2-digit year')}} {{item?.opportunity?.appealPhase?.evaluationMethodConfiguration?.evaluationTo?.time('numeric')}}
+                        {{appealPhaseOf(item)?.evaluationMethodConfiguration?.evaluationTo?.date('2-digit year')}} {{appealPhaseOf(item)?.evaluationMethodConfiguration?.evaluationTo?.time('numeric')}}
+                    </small>
+                </div>
+           </div>
+        </div>
+
+        <!--
+            Mini card do termo de execução (#154): espelha o mini card de
+            recurso acima (mesmas classes/estilo), exibido na visão colapsada
+            da fase final de publicação quando a exigência está ativa. Fica
+            posicionado DEPOIS do mini card de recurso no slot, garantindo a
+            ordem: fase → mini card recurso → mini card termo. Os metadados
+            executionTerm* chegam no simplify das fases via hook
+            module(OpportunityPhases).dataCollectionPhaseData (módulo
+            ExecutionTerm) e viram McDate no populate da Entity (type
+            datetime), assim como registrationFrom/evaluationFrom.
+        -->
+        <div v-if="!step?.active && item.isLastPhase && item.executionTermRequired" class="appeal-phase-info">
+           <div class="data-collection">
+                <div>
+                    <small><strong><?= i::__("Termo de execução") ?></strong></small>
+                </div>
+                <div class="data-collection-dates">
+                    <small>
+                        {{item?.executionTermWindowOpen?.date('2-digit year')}} {{item?.executionTermWindowOpen?.time('numeric')}}
+                    </small>
+                    <small><strong><?= i::__("à") ?></strong></small>
+                    <small>
+                        {{item?.executionTermWindowClose?.date('2-digit year')}} {{item?.executionTermWindowClose?.time('numeric')}}
                     </small>
                 </div>
            </div>

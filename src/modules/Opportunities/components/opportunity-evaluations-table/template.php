@@ -6,6 +6,7 @@
  */
 
 use MapasCulturais\i;
+use OpportunityAppealPhase\AppealReview\ResultFormatter;
 use SealExemption\SealExemptionService;
 
 $this->layout = 'entity';
@@ -14,11 +15,16 @@ $opportunity = $this->getOpportunityFromEntity($entity);
 $has_seal_exemption_config = SealExemptionService::hasActiveConfig(
     $opportunity->evaluationMethodConfiguration?->sealExemptionConfig
 );
+// F4 (#20): colunas de nota por slot visíveis por padrão (CA-11).
+// R06 (#131) — CA-18: "Diferença" só no método técnico (o da fase principal,
+// quando o contexto é a fase de recurso).
+$show_score_difference = ResultFormatter::showDifference(ResultFormatter::methodForOpportunity($opportunity));
+$difference_field = $show_score_difference ? ", 'scoreDifference'" : '';
 $required_fields = 'number,committeeSequentialNumber,valuerUserId,valuerAgentId,evaluator,result,status,delete';
-$visible_fields = "['agent', 'number', 'committeeSequentialNumber', 'valuerUserId', 'valuerAgentId', 'evaluator', 'result', 'status', 'coletivo', 'goalStatuses']";
+$visible_fields = "['agent', 'number', 'committeeSequentialNumber', 'valuerUserId', 'valuerAgentId', 'evaluator', 'result', 'originalScore', 'correctedScore'{$difference_field}, 'status', 'coletivo', 'goalStatuses']";
 if ($has_seal_exemption_config) {
     $required_fields = 'number,committeeSequentialNumber,valuerUserId,valuerAgentId,evaluator,result,status,sealExemptionStatus,sealExemptionTimestamp,delete';
-    $visible_fields = "['agent', 'number', 'committeeSequentialNumber', 'valuerUserId', 'valuerAgentId', 'evaluator', 'result', 'status', 'sealExemption', 'coletivo', 'goalStatuses']";
+    $visible_fields = "['agent', 'number', 'committeeSequentialNumber', 'valuerUserId', 'valuerAgentId', 'evaluator', 'result', 'originalScore', 'correctedScore'{$difference_field}, 'status', 'sealExemption', 'coletivo', 'goalStatuses']";
 }
 
 $this->import('
@@ -95,7 +101,7 @@ $this->import('
                                 :enable-time-picker=false
                                 text-input autoApply>
                                 <template #dp-input="{ value, onBlur, onInput, onEnter, onTab, onClear }">
-                                    <input type="text" data-maska="##/##/####" :value="value" maxlength="10" @input="onChange($event, onInput, entities)" @blur="onBlur" @keydown.enter="onEnter" @keydown.tab="onTab" v-maska placeholder="Data inicial">
+                                    <input type="text" data-maska="##/##/####" :value="value" maxlength="10" @input="onChange($event, onInput, entities)" @blur="onBlur" @keydown.enter="onEnter" @keydown.tab="onTab" v-maska placeholder="<?= i::esc_attr__('Data inicial') ?>">
                                 </template>
                             </datepicker>
                         </div>
@@ -111,7 +117,7 @@ $this->import('
                                 :enable-time-picker=false
                                 text-input autoApply>
                                 <template #dp-input="{ value, onBlur, onInput, onEnter, onTab, onClear }">
-                                    <input type="text" data-maska="##/##/####" :value="value" maxlength="10" @input="onChange($event, onInput, entities)" @blur="onBlur" @keydown.enter="onEnter" @keydown.tab="onTab" v-maska placeholder="Data final">
+                                    <input type="text" data-maska="##/##/####" :value="value" maxlength="10" @input="onChange($event, onInput, entities)" @blur="onBlur" @keydown.enter="onEnter" @keydown.tab="onTab" v-maska placeholder="<?= i::esc_attr__('Data final') ?>">
                                 </template>
                             </datepicker>
                         </div>
@@ -137,6 +143,27 @@ $this->import('
 
                 <template #result="{entity}">
                     {{getResultString(entity)}}
+                </template>
+
+                <!-- F4 (#20) — CA-11: nota original/corrigida/diferença por slot -->
+                <template #originalScore="{entity}">
+                    {{ formatScoreColumn(entity.evaluation?.originalScore) }}
+                </template>
+
+                <template #correctedScore="{entity}">
+                    {{ formatScoreColumn(entity.evaluation?.correctedScore) }}
+                </template>
+
+                <template #scoreDifference="{entity}">
+                    <span
+                        v-if="entity.evaluation?.scoreDifference !== null && entity.evaluation?.scoreDifference !== undefined"
+                        class="semibold"
+                        :class="entity.evaluation.scoreDifference > 0
+                            ? 'success__color'
+                            : (entity.evaluation.scoreDifference < 0 ? 'danger__color' : '')">
+                        {{ formatScoreColumn(entity.evaluation.scoreDifference) }}
+                    </span>
+                    <span v-else>-</span>
                 </template>
 
                 <template #coletivo="{entity}">

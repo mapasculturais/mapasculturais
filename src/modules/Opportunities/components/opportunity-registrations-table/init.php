@@ -2,6 +2,7 @@
 
 use MapasCulturais\i;
 use MapasCulturais\Entities\Registration;
+use OpportunityAppealPhase\AppealReview\ResultFormatter;
 
 $opportunity = $this->controller->requestedEntity;
 $data = [];
@@ -26,6 +27,15 @@ $data['evaluationStatusDict'] = [
     ],
     'qualification' => [
         '0'  => i::__('Não avaliada'),
+        // Chaves canônicas do consolidado (desde a 7.6 o resultado da
+        // habilitação é 'valid'/'invalid' — EvaluationMethodQualification\
+        // Module::_getConsolidatedResult), com rótulos da fonte única do
+        // método (ResultFormatter → valueToString, mesma fonte das colunas
+        // de correção #131). QA 2026-11-23 (#134): sem elas o modal de
+        // autoaplicação em lote exibia o valor cru ("invalid").
+        'valid' => ResultFormatter::formatValue('qualification', 'valid'),
+        'invalid' => ResultFormatter::formatValue('qualification', 'invalid'),
+        // Chaves legadas localizadas (consolidados anteriores à 7.6).
         'Habilitado' => i::__('Habilitado'),
         'Inabilitado' => i::__('Inabilitado'),
     ],
@@ -34,13 +44,26 @@ $data['evaluationStatusDict'] = [
         '2'  => i::__('Inválida'),
         '3'  => i::__('Não selecionada'),
         '8'  => i::__('Suplente'),
+        '9'  => i::__('Deferido parcialmente'),
         '10' => i::__('Selecionada')
     ]
 ];
 
 $phase = $this->controller->requestedEntity;
 
-$skipFields = ["previousPhaseRegistrationId", "nextPhaseRegistrationId", "id"];
+$skipFields = [
+    "previousPhaseRegistrationId",
+    "nextPhaseRegistrationId",
+    "id",
+    // preliminaryResultSnapshot: metadado interno da publicação em dois estágios
+    // (exibido no acompanhamento do proponente). Não entra como coluna da lista —
+    // o valor costuma coincidir com "Média original" e confunde o gestor.
+    "preliminaryResultSnapshot",
+    // Dados internos de distribuição; não exibir na tabela nem na planilha
+    "valuersIncludeList",
+    "valuersExcludeList",
+    "valuers",
+];
 $default_select = "agentsData,number,singleUrl,consolidatedResult,appliedPointReward,score,status,sentTimestamp,createTimestamp,files,owner.{name,geoMesorregiao,geoEstado,geoMicrorregiao,geoMunicipio,geoPais},editSentTimestamp,editableUntil,editableFields";
 $default_headers = [
     [
@@ -94,6 +117,34 @@ $default_headers = [
     ],
 ];
 
+// F4 (#20) — CA-11 / R06 (#131) — CA-18: colunas de correção por inscrição
+// (computadas pelo módulo OpportunityAppealPhase no findResult da ApiQuery;
+// o slug entra no default_select pelo merge de headers abaixo). Rótulos e
+// presença da coluna "Diferença" vêm do método da fase que origina as
+// notas — na fase de recurso, o método da fase PRINCIPAL (ResultFormatter).
+$score_method = ResultFormatter::methodForOpportunity($phase);
+$score_labels = ResultFormatter::headerLabels($score_method, 'registration');
+
+$default_headers[] = [
+    'text' => $score_labels['original'],
+    'value' => 'averageOriginalScore',
+    'slug' => 'averageOriginalScore',
+];
+$default_headers[] = [
+    'text' => $score_labels['corrected'],
+    'value' => 'averageCorrectedScore',
+    'slug' => 'averageCorrectedScore',
+];
+
+// CA-18: "Diferença" somente no método técnico.
+if ($score_labels['difference'] !== null) {
+    $default_headers[] = [
+        'text' => $score_labels['difference'],
+        'value' => 'scoreDifference',
+        'slug' => 'scoreDifference',
+    ];
+}
+
 if($phase->isReportingPhase || $phase->isFinalReportingPhase) {
     $default_select .= ',goalStatuses';
 
@@ -114,17 +165,42 @@ $can_see = function ($def) use ($app, $opportunity) {
     return ($app->user->is('admin') || $opportunity->canUser('@control')) ? true : !(isset($def['private']) && $def['private']);
 };
 
+$bank_fields_sub_columns = [
+    'account_type' => i::__('Tipo de conta'),
+    'number' => i::__('Banco'),
+    'branch' => i::__('Agência'),
+    'dv_branch' => i::__('Dígito verificador da agência'),
+    'account_number' => i::__('Número da conta'),
+    'dv_account_number' => i::__('Dígito verificador da conta'),
+];
+
 foreach ($definitions as $field => $def) {
-    if (!in_array($field, $skipFields) && !str_starts_with($field, "_") && $can_see($def) && $def['label']) {
-        $header = [
-            'text' => str_starts_with($field, 'geo') ? $def['label'] . " - Divisão geográfica" : $def['label'],
-            'value' => $field,
-            'slug' => $field
-        ];
-        $default_headers[] = $header;
+    if (in_array($field, $skipFields) || str_starts_with($field, "_") || !$can_see($def) || !$def['label']) {
+        continue;
     }
 
-    if(isset($def['type']) && $def['type'] == 'location' && $can_see($def)) {
+    // bankFields: uma coluna por subcampo (evita [object Object] na lista)
+    if (($def['type'] ?? null) === 'bankFields') {
+        foreach ($bank_fields_sub_columns as $sub => $label) {
+            $default_headers[] = [
+                'text' => $label,
+                'value' => "{$field}.{$sub}",
+                'slug' => "{$field}.{$sub}",
+                // Export pede o objeto inteiro; o job da planilha expande em colunas.
+                'exportField' => $field,
+            ];
+        }
+        continue;
+    }
+
+    $header = [
+        'text' => str_starts_with($field, 'geo') ? $def['label'] . " - Divisão geográfica" : $def['label'],
+        'value' => $field,
+        'slug' => $field
+    ];
+    $default_headers[] = $header;
+
+    if(isset($def['type']) && $def['type'] == 'location') {
         $field_id = str_replace('field_', '', $field);
 
         $level_labels = $app->config['address.defaultLevelsLabels'];
@@ -204,7 +280,9 @@ foreach ($original_fields as $field) {
 
 // Processa headers para adicionar ao select
 foreach ($default_headers as $header) {
-    $field = $header['slug'] ?? $header['value'];
+    // bankFields (e similares): exportField pede o objeto inteiro; value/slug
+    // com "field_N.sub" não funciona no @select da API de metadados JSON.
+    $field = $header['exportField'] ?? $header['slug'] ?? $header['value'];
     $parsed = parseField($field);
     $parent = $parsed['parent'];
     $children = $parsed['children'];
@@ -260,9 +338,13 @@ $app->applyHook('component(opportunity-registrations-table).additionalHeaders', 
 $data['defaultSelect'] = $default_select;
 $data['defaultHeaders'] = $default_headers;
 $data['defaultAvailable'] = $available_fields;
+$data['bankFieldsDict'] = [
+    'accountTypes' => $app->config['module.registrationFieldTypes']['account_types'] ?? [],
+    'bankTypes' => $app->config['module.registrationFieldTypes']['bank_types'] ?? [],
+];
 
 foreach ($statuses_names as $status => $status_name) {
-    if (in_array($status, [0, 1, 2, 3, 8, 10])) {
+    if (in_array($status, [0, 1, 2, 3, 8, 9, 10])) {
         $data["registrationStatusDict"][] = ["label" => $status_name, "value" => $status];
     }
 }
@@ -270,5 +352,10 @@ foreach ($statuses_names as $status => $status_name) {
 $data['isAffirmativePoliciesActive'] = $phase->isAffirmativePoliciesActive();
 $data['hadTechnicalEvaluationPhase'] = $phase->hadTechnicalEvaluationPhase();
 $data['isTechnicalEvaluationPhase'] = ($phase->evaluationMethodConfiguration && $phase->evaluationMethodConfiguration->type->id == 'technical');
+
+// R06 (#131) — CA-18: método que dá formato às colunas de correção (na fase
+// de recurso, o da fase principal) e presença da coluna "Diferença".
+$data['appealScoreMethod'] = $score_method;
+$data['appealScoreShowDifference'] = ResultFormatter::showDifference($score_method);
 
 $this->jsObject['config']['opportunityRegistrationTable'] = $data;

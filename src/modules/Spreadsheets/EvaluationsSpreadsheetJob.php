@@ -6,6 +6,7 @@ use MapasCulturais\App;
 use MapasCulturais\Entities\Job;
 use MapasCulturais\Entities\Registration;
 use MapasCulturais\i;
+use OpportunityAppealPhase\AppealReview\ResultFormatter;
 use SealExemption\SealExemptionService;
 
 /**
@@ -437,6 +438,48 @@ abstract class EvaluationsSpreadsheetJob extends SpreadsheetJob
     }
 
     /**
+     * R06 (#131) — CA-18: sub-cabeçalho das colunas de correção por slot
+     * (original/corrigida), incluído quando a fase possui designações de
+     * correção de recurso. Os rótulos vêm da fonte única por método
+     * (ResultFormatter: "Resultado original/Resultado corrigido" fora do
+     * técnico; o job técnico não consome este helper).
+     *
+     * @return array<string, string>
+     */
+    protected function appealReviewSubHeader(Job $job): array
+    {
+        if (!ResultFormatter::opportunityHasAppealReviews($job->owner)) {
+            return [];
+        }
+
+        $labels = ResultFormatter::headerLabels(ResultFormatter::methodForOpportunity($job->owner), 'slot');
+
+        return [
+            'originalScore' => $labels['original'],
+            'correctedScore' => $labels['corrected'],
+        ];
+    }
+
+    /**
+     * Valores das colunas de correção por slot — já formatados pelo enrichment
+     * do módulo OpportunityAppealPhase (números no técnico; rótulos do método
+     * nos demais). Chaves fora do sub_header são ignoradas pelo _execute.
+     *
+     * @return array<string, mixed>
+     */
+    protected function appealReviewColumns(?array $evaluation): array
+    {
+        if ($evaluation === null) {
+            return [];
+        }
+
+        return [
+            'originalScore' => $evaluation['originalScore'] ?? null,
+            'correctedScore' => $evaluation['correctedScore'] ?? null,
+        ];
+    }
+
+    /**
      * Andamento da avaliação, com os mesmos textos da coluna Status da tela de avaliações.
      */
     function evaluationStatusName($status) {
@@ -452,20 +495,10 @@ abstract class EvaluationsSpreadsheetJob extends SpreadsheetJob
         };
     }
 
+    // Nome do status da inscrição, o mesmo exibido nas telas.
     function statusName($status) {
-        if($status === 10) {
-            return i::__('Selecionada');
-        } elseif($status === 8) {
-            return i::__('Suplente');
-        } elseif($status === 3) {
-            return i::__('Não selecionada');
-        } elseif($status === 2) {
-            return i::__('Inválida');
-        } elseif($status === 1) {
-            return i::__('Pendente');
-        } else {
-            return i::__('Rascunho');
-        }
+        $names = Registration::getStatusesNames();
+        return $names[(int) $status] ?? $names[Registration::STATUS_DRAFT];
     }
 
     function getEvaluationDataHeader(Job $job, int $total_properties)

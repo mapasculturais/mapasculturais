@@ -2950,7 +2950,8 @@ class App
     function enqueueMailMessageJob(Email $message): void
     {
         $data = [
-            "message" => serialize($message),
+            // JSON payload — avoids PHP object injection via job.queue unserialize (CWE-502).
+            "message" => MailMessage::encodeMessage($message),
         ];
 
         $this->enqueueJob(MailMessage::SLUG, $data);
@@ -3652,6 +3653,9 @@ class App
         // register job types
         $this->registerJobType(
             new JobTypes\ReopenEvaluations(JobTypes\ReopenEvaluations::SLUG),
+        );
+        $this->registerJobType(
+            new JobTypes\EntitiesUpdateNotifications(JobTypes\EntitiesUpdateNotifications::SLUG),
         );
 
         // get types and metadata configurations

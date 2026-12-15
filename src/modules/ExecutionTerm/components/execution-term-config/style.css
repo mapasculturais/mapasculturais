@@ -1,0 +1,63 @@
+/**
+ * QA (#154 — épico #149): seção "Termo de execução" colapsável e FECHADA
+ * por padrão na configuração da fase, no mesmo padrão visual da seção
+ * "Selos certificadores" da mesma página (componente mc-accordion).
+ * Escopo: apenas este componente — o CSS global do tema não é alterado
+ * (o arquivo é enfileirado automaticamente pelo mecanismo de componentes).
+ * Os overrides abaixo espelham os de _seals-certifier.scss (BaseV2).
+ */
+
+/* O componente é injetado pelo hook 'component(opportunity-phase-config-results):bottom'
+   DENTRO de um <div class="col-12 sm:col-12"> (wrapper do hook), ou seja, não é filho
+   direto do grid .config-phase como o seals-certifier. Sem isso, a regra global
+   [class*="col-"] { float: left } faz a raiz encolher para o conteúdo (shrink-to-fit)
+   e a hairline do header não pega a largura inteira — float só é ignorado em grid items. */
+.execution-term-config {
+    width: 100%;
+}
+
+/* Overrides com escopo para o mc-accordion de "Termo de execução"
+   (não alterar o base — outros consumidores dependem dele). */
+.execution-term-config .mc-accordion {
+    background-color: transparent;
+}
+
+.execution-term-config .mc-accordion__header {
+    background-color: transparent;
+    border-bottom: var(--mc-border-hairline) var(--mc-gray-300);
+    grid-template-columns: 1fr 7.75rem;
+    max-width: 100%;
+    padding: 0.5rem 0 1rem;
+}
+
+@media (max-width: 488px) {
+    .execution-term-config .mc-accordion__header {
+        grid-template-columns: 1fr;
+    }
+}
+
+.execution-term-config .mc-accordion__content {
+    background-color: transparent;
+    max-width: 100%;
+    padding: 1rem 0;
+}
+
+.execution-term-config .mc-accordion__icon {
+    align-items: center;
+    color: var(--mc-primary-500);
+    display: flex;
+    gap: 0.25rem;
+    justify-content: flex-end;
+}
+
+@media (max-width: 488px) {
+    .execution-term-config .mc-accordion__icon {
+        justify-content: center;
+    }
+}
+
+.execution-term-config .mc-accordion__icon label {
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.1875rem;
+}
