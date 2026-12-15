@@ -7,6 +7,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Novas Funcionalidades
+- **Lista de inscrições na mesma ordem da classificação final**: quando o edital usa cotas na avaliação técnica, as listas das fases seguintes (incluindo o recurso e a publicação final), a aba pública de Resultados e a planilha exportada passam a seguir a **mesma ordem da classificação da fase técnica**. Antes, essas listas ordenavam apenas pela nota, e a ordem podia ficar diferente: quem entrou por cota com nota menor aparecia mais abaixo, mesmo estando classificado dentro das vagas.
+- **Explicação da posição de cada inscrição**: quem gerencia ou avalia a fase pode mostrar na lista colunas que explicam por que cada inscrição está naquela posição: se concorre por cota, por qual cota entrou, se ficou dentro das vagas, se ficou abaixo da nota de corte e, quando perdeu a vaga, qual inscrição ficou no lugar dela. Essas informações são sensíveis e **não aparecem para o público**, que vê apenas a lista já na ordem certa.
+- **A classificação se atualiza sozinha**: quando algo que muda a ordem acontece (uma avaliação é enviada ou alterada, um dado de cota é corrigido, as vagas ou as regras do edital mudam, uma inscrição entra ou sai da lista), o sistema refaz a classificação em segundo plano, em alguns instantes. Várias mudanças seguidas viram um único cálculo. Na lista, o gestor vê quando a classificação foi atualizada pela última vez e pode clicar em **"Recalcular agora"** para forçar a atualização. Para isso, o serviço de tarefas em segundo plano da plataforma precisa estar funcionando; se estiver parado, use o botão. Nos editais que já existem, a primeira classificação é calculada na atualização do sistema.
+
 ### Correções
 - **Oportunidade apenas para divulgação**: no modal de criação de oportunidade, o checkbox deixa de ser exibido como obrigatório. O campo permanece opcional, desmarcado por padrão, e a oportunidade pode ser criada sem marcá-lo.
 - **Colunas de correção nas listas**: nota original, nota corrigida e diferença só aparecem nas listas de avaliações e de inscritos quando a fase já tem designação de correção. Sem designação, essas colunas ficam ocultas.
@@ -17,9 +22,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Substituição do corretor designado**: ao trocar o corretor, o escopo ou a visibilidade, o botão Salvar designações fica disponível e grava a substituição. Antes, o botão ficava bloqueado porque a linha já designada não podia ser marcada.
 - **Escopo liberado na designação**: quando a designação libera só alguns critérios, o corretor designado corrige apenas esses critérios. Quando libera só alguns campos, a correção mostra apenas os campos liberados, e os dados não liberados deixam de aparecer para o corretor na ficha da inscrição. A alteração direta da avaliação pelo corretor designado passa a ser recusada, para a correção seguir o escopo da designação.
 - **Salvamento da correção com escopo parcial**: alterar a nota de um critério liberado falhava com a mensagem "Critérios fora do escopo liberado: status". A correção técnica passa a salvar a nota dos critérios liberados.
+- **Desempate por critérios**: o desempate deixa de gerar um aviso interno quando alguma inscrição não tem o campo do critério preenchido. Em alguns ambientes, esse aviso impedia a lista de carregar.
 
 ### Melhorias não funcionais
 - Testes de regressão para colunas e planilhas de correção, visibilidade das colunas sem designação, `publicityOnly` opcional, limite de inscrições por agente, escopo do corretor designado (bloqueio de PATCH direto e filtro da ficha), modal de designação e salvamento técnico com escopo parcial.
+- Novos testes automáticos para a classificação com cotas: a ordem nas fases seguintes, a atualização sozinha e o que cada perfil pode ver. Os testes também passaram a apagar os arquivos que criam, o que evitava falhas aleatórias.
 
 ## [7.9.0] - 2026-12-09
 
