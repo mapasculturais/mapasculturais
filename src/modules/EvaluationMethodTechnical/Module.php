@@ -290,6 +290,7 @@ class Module extends \MapasCulturais\EvaluationMethod
         ]);
 
         $app->registerJobType(new JobTypes\Spreadsheet('technical-spreadsheets'));
+        $app->registerJobType(new JobTypes\RecalculateQuotaRanking(JobTypes\RecalculateQuotaRanking::SLUG));
     }
 
     function enqueueScriptsAndStyles() {
@@ -494,6 +495,8 @@ class Module extends \MapasCulturais\EvaluationMethod
 
                 $score = $self->applyPointReward((float) $this->consolidatedResult, $registration);
                 $eligible = $this->isEligibleForAffirmativePolicies() ? 'true' : 'false';
+
+                $previous_values = $connection->fetchAssociative('SELECT score, eligible FROM registration WHERE id = :id', ['id' => $registration->id]) ?: [];
                 
                 do {
                     $connection->executeQuery("UPDATE registration SET score = :score, eligible = '{$eligible}' WHERE id = :id", [
@@ -504,6 +507,15 @@ class Module extends \MapasCulturais\EvaluationMethod
                 while ($registration = $registration->nextPhase);
                
                 $app->enableAccessControl();
+
+                // a classificação com cotas só precisa ser recalculada se a nota ou o indicador de cota mudou
+                QuotaRankingHooks::onResultConsolidated(
+                    $this,
+                    $previous_values['score'] ?? null,
+                    $previous_values['eligible'] ?? null,
+                    $score,
+                    $eligible === 'true'
+                );
                 
             }
            
@@ -1063,6 +1075,11 @@ class Module extends \MapasCulturais\EvaluationMethod
                 $result['affirmativePoliciesEligibleFields'] = $this->getFields();
             }
         });
+
+        // classificação com cotas gravada em segundo plano (posição + motivo) e espelhada nas fases seguintes.
+        // Registrado por último de propósito: o gancho "antes de salvar" da inscrição precisa rodar depois
+        // do que recalcula o indicador de cota (eligible), senão enxerga um valor temporário e marca à toa.
+        QuotaRankingHooks::register();
     }
 
     function getValidationErrors(Entities\EvaluationMethodConfiguration $evaluation_method_configuration, array $data){

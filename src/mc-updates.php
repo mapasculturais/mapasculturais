@@ -1041,4 +1041,15 @@ return [
         });
     },
 
+    // Calcula, em segundo plano, a classificação com cotas gravada (quota_rank) dos editais que já têm fase técnica com cotas
+    'enqueue quota ranking for technical phases' => function () {
+        DB_UPDATE::enqueue('EvaluationMethodConfiguration', 'id > 0', function (EvaluationMethodConfiguration $emc) {
+            $phase = $emc->opportunity;
+
+            if ($phase && \EvaluationMethodTechnical\QuotaRanking::isRankingActive($phase)) {
+                \EvaluationMethodTechnical\QuotaRanking::markDirty((int) $phase->id, false, true);
+            }
+        });
+    },
+
 ];
