@@ -7,6 +7,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Melhorias
+
+- O gestor pode habilitar a **correção de nota durante a análise do recurso** em fases de recurso de avaliações técnicas. A opção vem desativada por padrão. Na mesma ficha em que preenche o status e o parecer, o parecerista pode ajustar critérios já pontuados de uma ou mais avaliações originais e acompanhar o total de cada uma. A nota da inscrição é reconsolidada quando o deferimento total ou parcial é efetivado, preservando o resultado preliminar publicado.
+
 ### Correções
 - **Oportunidade apenas para divulgação**: no modal de criação de oportunidade, o checkbox deixa de ser exibido como obrigatório. O campo permanece opcional, desmarcado por padrão, e a oportunidade pode ser criada sem marcá-lo.
 - **Colunas de correção nas listas**: nota original, nota corrigida e diferença só aparecem nas listas de avaliações e de inscritos quando a fase já tem designação de correção. Sem designação, essas colunas ficam ocultas.
