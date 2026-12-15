@@ -18,6 +18,7 @@ use MapasCulturais\Entities\User;
  *
  * @property int $id
  * @property RegistrationEvaluation $originalEvaluation
+ * @property ?RegistrationEvaluation $appealEvaluation
  * @property Registration $registration
  * @property Opportunity $appealPhase
  * @property User $slotOwnerUser
@@ -70,6 +71,12 @@ class RegistrationAppealReview extends Entity
      * })
      */
     protected $originalEvaluation;
+
+    /**
+     * @ORM\ManyToOne(targetEntity="MapasCulturais\Entities\RegistrationEvaluation")
+     * @ORM\JoinColumn(name="appeal_evaluation_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
+     */
+    protected ?RegistrationEvaluation $appealEvaluation = null;
 
     /**
      * @var Registration
@@ -298,6 +305,7 @@ class RegistrationAppealReview extends Entity
         /** @var self[] $reviews */
         $reviews = $app->repo(self::class)->findBy([
             'originalEvaluation' => $slot,
+            'appealEvaluation' => null,
             'correctorUser' => $user,
             'status' => self::getActiveStatuses(),
         ]);

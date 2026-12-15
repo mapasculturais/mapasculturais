@@ -188,6 +188,7 @@ class RegistrationAppealReview extends EntityController
         }
 
         $this->applyStatusDomainDefaults();
+        $this->getData['appealEvaluation'] = 'NULL()';
 
         $data = $this->apiQuery($this->getData);
         $this->apiResponse($data);
@@ -398,7 +399,7 @@ class RegistrationAppealReview extends EntityController
                 /** @var ReviewEntity|null $review */
                 $review = $app->repo(ReviewEntity::class)->find($id);
 
-                if (!$review) {
+                if (!$review || $review->appealEvaluation) {
                     $skipped[] = ['id' => $id, 'reason' => i::__('designação inexistente')];
                     continue;
                 }
@@ -591,6 +592,10 @@ class RegistrationAppealReview extends EntityController
     private function guardMutableFields(ReviewEntity $review, array &$data): void
     {
         $app = App::i();
+
+        if (array_key_exists('appealEvaluation', $data)) {
+            $this->errorJson(i::__('A avaliação de recurso é vinculada no envio do parecer.'), 400);
+        }
 
         foreach (self::DERIVED_FIELDS as $field) {
             if (array_key_exists($field, $data) && $this->resolveIdParam($data[$field]) !== (int) $review->$field->id) {
@@ -846,7 +851,7 @@ class RegistrationAppealReview extends EntityController
 
         $review = $this->requestedEntity;
 
-        if (!$review) {
+        if (!$review || $review->appealEvaluation) {
             $app->pass();
         }
 
@@ -869,7 +874,7 @@ class RegistrationAppealReview extends EntityController
         /** @var ReviewEntity|null $review */
         $review = $app->repo(ReviewEntity::class)->find((int) $matches[0]);
 
-        if (!$review) {
+        if (!$review || $review->appealEvaluation) {
             $app->pass();
         }
 

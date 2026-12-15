@@ -10,7 +10,9 @@ use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\Entities\Registration;
 use MapasCulturais\Entities\RegistrationEvaluation;
 use MapasCulturais\Entities\RegistrationStep;
+use MapasCulturais\Exceptions\PermissionDenied;
 use MapasCulturais\i;
+use OpportunityAppealPhase\AppealReview\AppealEvaluationCorrection;
 use OpportunityAppealPhase\AppealReview\Notifier;
 use OpportunityAppealPhase\AppealReview\ResultFormatter;
 use OpportunityAppealPhase\Entities\RegistrationAppealReview;
@@ -237,7 +239,9 @@ class Module extends \MapasCulturais\Module {
         // PR5 (issue #15): notifica corretor designado quando a designação é criada
         $app->hook('entity(OpportunityAppealPhase.Entities.RegistrationAppealReview).insert:after', function () {
             /** @var RegistrationAppealReview $this */
-            Notifier::notifyDesignation($this);
+            if (!$this->appealEvaluation) {
+                Notifier::notifyDesignation($this);
+            }
         });
 
         /*
@@ -509,6 +513,7 @@ class Module extends \MapasCulturais\Module {
             $opportunity = $this->opportunity;
 
             if($opportunity->status == Opportunity::STATUS_APPEAL_PHASE) {
+                (new AppealEvaluationCorrection())->resolve($this);
                 $self->sendMailNewStatus($opportunity, $this);
                 $self->sendNotificationNewStatus($opportunity, $this);
                 if ($opportunity->parent && \OpportunityPhases\Module::appealPhaseAffectsSync($opportunity->parent)) {
@@ -523,6 +528,31 @@ class Module extends \MapasCulturais\Module {
                 $texts['não avaliado'] = i::__('Aguardando resposta');
             }
             
+        });
+
+        $app->hook('POST(registration.saveAppealEvaluation)', function () use ($app) {
+            $this->requireAuthentication();
+            $appeal = $this->requestedEntity;
+            if (!$appeal) {
+                $app->pass();
+            }
+
+            $opinion = $this->postData['data'] ?? null;
+            $corrections = $this->postData['scoreCorrections'] ?? [];
+            $mode = $this->postData['mode'] ?? null;
+            if (!is_array($opinion) || !is_array($corrections) || !is_string($mode)) {
+                $this->errorJson(i::__('Dados da avaliação de recurso inválidos.'), 400);
+            }
+
+            try {
+                $evaluation = (new AppealEvaluationCorrection())->save($appeal, $opinion, $corrections, $mode);
+            } catch (\InvalidArgumentException $error) {
+                $this->errorJson($error->getMessage(), 400);
+            } catch (PermissionDenied $error) {
+                $this->errorJson(i::__('Sem permissão para corrigir notas neste recurso.'), 403);
+            }
+
+            $this->json($evaluation);
         });
 
         /* PR4 — aplica correção de nota no slot designado (APPEAL_SCORE_CORRECTION) */
@@ -602,6 +632,12 @@ class Module extends \MapasCulturais\Module {
         $this->registerOpportunityMetadata('appealPhaseAffectsSync', [
             'label' => i::__('Sincronizar inscrições para fase seguinte'),
             'type'  => 'boolean',
+            'default' => false,
+        ]);
+
+        $this->registerOpportunityMetadata('allowAppealScoreCorrection', [
+            'label' => i::__('Permitir correção de nota durante a análise do recurso'),
+            'type' => 'boolean',
             'default' => false,
         ]);
 
@@ -822,6 +858,7 @@ class Module extends \MapasCulturais\Module {
 
         $reviews = App::i()->repo(RegistrationAppealReview::class)->findBy([
             'correctorUser' => $user,
+            'appealEvaluation' => null,
             'status' => $statuses,
         ]);
 
@@ -852,6 +889,7 @@ class Module extends \MapasCulturais\Module {
         $count = App::i()->repo(RegistrationAppealReview::class)->count([
             'registration' => $registration,
             'correctorUser' => $user,
+            'appealEvaluation' => null,
             'status' => $statuses,
         ]);
 

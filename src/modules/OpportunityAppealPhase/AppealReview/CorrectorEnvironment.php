@@ -133,7 +133,7 @@ class CorrectorEnvironment
 
         /** @var RegistrationAppealReview[] $reviews */
         $reviews = $app->repo(RegistrationAppealReview::class)->findBy(
-            ['correctorUser' => $user->id],
+            ['correctorUser' => $user->id, 'appealEvaluation' => null],
             ['endsAt' => 'ASC', 'id' => 'ASC']
         );
 
@@ -204,7 +204,7 @@ class CorrectorEnvironment
     {
         $user = $user ?? App::i()->user;
 
-        if ($user->is('guest')) {
+        if ($user->is('guest') || $review->appealEvaluation) {
             return false;
         }
 

@@ -151,6 +151,33 @@ class Service
         return $review;
     }
 
+    public function applyAppealProposal(RegistrationAppealReview $review): void
+    {
+        $appeal_evaluation = $review->appealEvaluation;
+        if (!$appeal_evaluation || !$review->isActive()) {
+            return;
+        }
+
+        $slot = $review->originalEvaluation;
+        $review->originalValue = $slot->getEvaluationData();
+        $review->originalScore = is_numeric($slot->result) ? (float) $slot->result : null;
+        $merged = array_replace((array) $review->originalValue, (array) $review->correctedValue);
+        $message = sprintf(
+            i::__('Correção pelo recurso #%s, enviada pelo usuário #%s na avaliação do recurso #%s.'),
+            $appeal_evaluation->registration->id,
+            $review->correctorUser->id,
+            $appeal_evaluation->id
+        );
+
+        $this->applyOfficialCorrection($slot, $review, $merged, $message);
+
+        $review->correctedValue = (object) $merged;
+        $review->correctedScore = is_numeric($slot->result) ? (float) $slot->result : null;
+        $review->status = RegistrationAppealReview::STATUS_SENT;
+        $review->sentTimestamp = new DateTime();
+        $review->save(true);
+    }
+
     /**
      * Aplica a correção oficial: slot in-place + reconsolidação e, quando a
      * designação tem autoApply (R06/#134 — CA-21), aplica o resultado
