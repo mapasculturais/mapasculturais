@@ -15032,6 +15032,10 @@ msgstr "proyectos"
 msgid "Editais e oportunidades"
 msgstr "Llamados y oportunidades"
 
+#: mapa/mapasculturais/src/modules/Panel/components/panel--nav/init.php:24
+msgid "Gerenciamento de entidades"
+msgstr "Gestión de entidades"
+
 #: mapa/mapasculturais/src/modules/Components/components/main-footer/template.php:79
 #: mapa/mapasculturais/src/modules/Entities/views/event/edit.php:36
 #: mapa/mapasculturais/src/modules/Entities/views/event/single.php:32

@@ -36,16 +36,16 @@ foreach ($data as $key => $value) {
         $values[1] = $count;
         $colors[1] = $color[0];
 
-        if ($value == 0 || $value == "0") {
-            $percent = 0;
-        } else {
-            $percent = number_format(($count / $total) * 100, 2, '.', '');
-        }
-
-        $legends[1] = i::__('Enviadas') . '<br>' . $count . ' (' . $percent . '%)';
-
     }
 
+}
+
+// O percentual das enviadas é calculado uma única vez, com o total acumulado de todos os status
+// diferentes de rascunho (antes dependia do valor do último status da lista).
+if (isset($values[1])) {
+    $percent = ($count == 0 || $total == 0) ? 0 : number_format(($count / $total) * 100, 2, '.', '');
+
+    $legends[1] = i::__('Enviadas') . '<br>' . $count . ' (' . $percent . '%)';
 }
 
 if ($self->checkIfChartHasData($values)) {

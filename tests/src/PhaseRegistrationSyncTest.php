@@ -677,6 +677,77 @@ class PhaseRegistrationSyncTest extends TestCase
     }
 
     /**
+     * Garante que reenviar o recurso no meio da corrente (origem → recurso → publicação) não o faça apontar para si mesmo.
+     */
+    public function testResendingAppealInMiddleOfChainLeavesAppealWithoutNextPhase(): void
+    {
+        $context = $this->buildSyncedContextWithAppealDraft('333');
+        $this->removeRegistration($context->anexosRegistration);
+        $this->linkPhasePointers($context->meritRegistration, $context->appeal);
+        $this->linkPhasePointers($context->appeal, $context->publicacaoRegistration);
+
+        $this->sendAppealRegistration($context->appeal);
+
+        $this->assertAppealWithoutNextPhase($context->appeal);
+        $this->assertEquals($context->appeal->id, $context->meritRegistration->refreshed()->nextPhaseRegistrationId);
+        $this->assertNull($this->findRegistration($context->publicacao, '333'));
+    }
+
+    /**
+     * Garante que reenviar o recurso pendurado ao lado da corrente, com fase intermediária a remover antes, não o faça apontar para si mesmo.
+     */
+    public function testResendingAppealBesideChainLeavesAppealWithoutNextPhase(): void
+    {
+        $context = $this->buildSyncedContextWithAppealDraft('333');
+        $this->linkPhasePointers($context->appeal, $context->publicacaoRegistration);
+
+        $this->sendAppealRegistration($context->appeal);
+
+        $this->assertAppealWithoutNextPhase($context->appeal);
+        $this->assertEquals($context->appeal->id, $context->meritRegistration->refreshed()->nextPhaseRegistrationId);
+        $this->assertNull($this->findRegistration($context->anexos, '333'));
+        $this->assertNull($this->findRegistration($context->publicacao, '333'));
+    }
+
+    /**
+     * Garante que o recurso que aponta para a publicação removida, sem a publicação apontar de volta para ele, perca o ponteiro.
+     */
+    public function testResendingAppealClearsOneSidedPointerToRemovedRegistration(): void
+    {
+        $context = $this->buildSyncedContextWithAppealDraft('333');
+        $this->setNextPhasePointer($context->appeal, $context->publicacaoRegistration->id);
+
+        $this->sendAppealRegistration($context->appeal);
+
+        $this->assertAppealWithoutNextPhase($context->appeal);
+        $this->assertNull($this->findRegistration($context->publicacao, '333'));
+    }
+
+    /**
+     * Garante que a permissão de ver responda, sem recursão, quando a inscrição aponta para si mesma como próxima fase.
+     */
+    public function testViewPermissionToleratesRegistrationPointingToItself(): void
+    {
+        $context = $this->buildSyncedContextWithAppealDraft('333');
+        $this->setNextPhasePointer($context->meritRegistration, $context->meritRegistration->id);
+        $registration = $context->meritRegistration->refreshed();
+        $this->logout();
+
+        $this->assertFalse($registration->canUser('view'));
+    }
+
+    /**
+     * Garante que os usuários extras do cache de permissão sejam calculados, sem recursão, quando a inscrição aponta para si mesma.
+     */
+    public function testExtraPermissionCacheUsersToleratesRegistrationPointingToItself(): void
+    {
+        $context = $this->buildSyncedContextWithAppealDraft('333');
+        $this->setNextPhasePointer($context->appeal, $context->appeal->id);
+
+        $this->assertIsArray($context->appeal->refreshed()->getExtraPermissionCacheUsers());
+    }
+
+    /**
      * Garante alinhamento dos ponteiros em sync entre fases comuns de coleta de dados (sem recurso).
      */
     function testDataCollectionPhaseRegistrationPointersAlignedAfterSync(): void
@@ -1405,6 +1476,73 @@ class PhaseRegistrationSyncTest extends TestCase
             $next,
             "{$context}inscrição {$registration->id} não deve apontar next para id inexistente ({$registration->nextPhaseRegistrationId})"
         );
+    }
+
+    /**
+     * Monta mérito → anexos → publicação alinhados para o número informado, com a inscrição de recurso em rascunho.
+     */
+    private function buildSyncedContextWithAppealDraft(string $number): object
+    {
+        $context = $this->buildPnabLikeOpportunity();
+        $this->setAppealPhaseAffectsSync($context->coletaMerito, true);
+        $this->createRegistrationsByStatus($context->coletaMerito);
+        $context = $this->refreshContext($context);
+
+        $context->anexos->syncRegistrations([]);
+        $this->processJobs();
+        $context->publicacao->syncRegistrations([]);
+        $this->processJobs();
+        $this->assertMainPhaseChainAligned($context->coletaMerito, $number, 'Antes do recurso: ');
+
+        $context->meritRegistration = $this->findRegistration($context->coletaMerito, $number);
+        $context->anexosRegistration = $this->findRegistration($context->anexos, $number);
+        $context->publicacaoRegistration = $this->findRegistration($context->publicacao, $number);
+        $context->appeal = $this->createAppealRegistration($context->meritRegistration);
+
+        return $context;
+    }
+
+    private function linkPhasePointers(Registration $previous, Registration $next): void
+    {
+        $this->setNextPhasePointer($previous, $next->id);
+        $this->savePhasePointers($next, fn (Registration $registration) => $registration->previousPhaseRegistrationId = $previous->id);
+    }
+
+    private function setNextPhasePointer(Registration $registration, int $next_id): void
+    {
+        $this->savePhasePointers($registration, fn (Registration $registration) => $registration->nextPhaseRegistrationId = $next_id);
+    }
+
+    private function savePhasePointers(Registration $registration, callable $change): void
+    {
+        $this->app->disableAccessControl();
+        try {
+            $registration = $registration->refreshed();
+            $change($registration);
+            $registration->__skipQueuingPCacheRecreation = true;
+            $registration->skipSync = true;
+            $registration->save(true);
+        } finally {
+            $this->app->enableAccessControl();
+        }
+    }
+
+    private function removeRegistration(Registration $registration): void
+    {
+        $this->app->disableAccessControl();
+        try {
+            $registration = $registration->refreshed();
+            $registration->skipSync = true;
+            $registration->__skipQueuingPCacheRecreation = true;
+            $registration->delete(true);
+        } finally {
+            $this->app->enableAccessControl();
+        }
+    }
+
+    private function assertAppealWithoutNextPhase(Registration $appeal): void
+    {
+        $this->assertNull($appeal->refreshed()->nextPhaseRegistrationId, 'recurso deve ficar sem próxima fase');
     }
 
     private function breakPhasePointer(Registration $registration, string $field): void

@@ -2204,16 +2204,13 @@ class Registration extends \MapasCulturais\Entity
             $opportunity->getUsersWithControl()
         );
         
-        if($this->nextPhaseRegistrationId){
-            $next_phase_registration = App::i()->repo('Registration')->find($this->nextPhaseRegistrationId);
-            if($next_phase_registration){
-                $_users = $next_phase_registration->getExtraPermissionCacheUsers();
-                if($_users){
-                    $users = array_merge($users, $_users);
-                }
+        if($next_phase_registration = $this->nextPhase){
+            $_users = $next_phase_registration->getExtraPermissionCacheUsers();
+            if($_users){
+                $users = array_merge($users, $_users);
             }
         }
-        
+
         return array_unique($users);
     }
 
