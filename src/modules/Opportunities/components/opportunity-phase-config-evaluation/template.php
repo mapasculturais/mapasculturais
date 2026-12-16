@@ -46,7 +46,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
         </opportunity-phase-dates-block>
 
         <!-- mc-accordion wraps the title slot in an h3 (mc-title): keep the title text in a span -->
-        <section class="col-12 evaluation-step__section opportunity-phase-section">
+        <section class="col-12 opportunity-phase-section">
             <?php $this->applyComponentHook("evaluation-step-header", 'before') ?>
             <mc-accordion :withText="true">
                 <template #title>
@@ -85,7 +85,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
         <?php $this->applyComponentHook("seal-validators-config", 'before') ?>
         <template v-if="phase.type.id != 'technical'">
             <?php $this->applyComponentHook("seal-validators-config", 'begin') ?>
-            <section class="col-12 evaluation-step__section opportunity-phase-section">
+            <section class="col-12 opportunity-phase-section">
                 <mc-accordion :withText="true">
                     <template #title>
                         <?php $this->applyComponentHook("seal-validators-config", 'header') ?>
