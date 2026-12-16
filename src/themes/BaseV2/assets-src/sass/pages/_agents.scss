@@ -229,7 +229,7 @@
     }
 
     // Tabs principais — fundo branco full-bleed (contínuo com o header);
-    // padding calc alinha os botões à coluna 1360 (mesmo eixo do avatar)
+    // padding max(48, 50% - 632) alinha à coluna 1360; não usar (100%-1360)/2+48 (uglifycss quebra no app-v2)
     .single-1__main-tabs {
         width: 100%;
         max-width: none;
@@ -252,8 +252,8 @@
             max-width: none;
             width: 100%;
             box-sizing: border-box;
-            padding-left: max(#{size(48)}, calc((100% - #{size(1360)}) / 2 + #{size(48)}));
-            padding-right: max(#{size(48)}, calc((100% - #{size(1360)}) / 2 + #{size(48)}));
+            padding-left: max(#{size(48)}, calc(50% - #{size(632)}));
+            padding-right: max(#{size(48)}, calc(50% - #{size(632)}));
             padding-top: 0;
             padding-bottom: 0;
             -webkit-overflow-scrolling: touch;
@@ -301,8 +301,8 @@
             max-width: none;
             width: 100%;
             box-sizing: border-box;
-            padding-left: max(#{size(48)}, calc((100% - #{size(1360)}) / 2 + #{size(48)}));
-            padding-right: max(#{size(48)}, calc((100% - #{size(1360)}) / 2 + #{size(48)}));
+            padding-left: max(#{size(48)}, calc(50% - #{size(632)}));
+            padding-right: max(#{size(48)}, calc(50% - #{size(632)}));
             padding-top: 0;
             padding-bottom: 0;
             -webkit-overflow-scrolling: touch;

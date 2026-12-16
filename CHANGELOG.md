@@ -5,6 +5,11 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Correções
+- **Menu das fichas de agente, espaço, evento e projeto**: em alguns ambientes publicados, as abas de topo (Perfil, Portfólio, Público e similares) apareciam coladas na margem esquerda da tela, em vez de alinhadas ao conteúdo abaixo. Agora o layout fica igual ao esperado, com o menu na mesma coluna do texto da ficha.
+
 ## [7.9.1] - 2026-12-16
 
 ### Novas Funcionalidades
