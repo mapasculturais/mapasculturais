@@ -1,6 +1,6 @@
 # Deviations — R10: Configuração de fases — datas e recurso
 
-> Registro de desvios da rodada. Cada entrada: tripla factual (planejado → implementado → motivo nas palavras de quem decidiu) + link do documento de referência atualizado. Criado em 2026-12-10; fechado na reconciliação.
+> Registro de desvios da rodada. Cada entrada: tripla factual (planejado → implementado → motivo nas palavras de quem decidiu) + link do documento de referência atualizado. Criado em 2026-12-10; fechado na reconciliação em 2026-12-16.
 
 ## 1. Valor usado ao limpar a referência da fase de recurso (tarefa #176)
 

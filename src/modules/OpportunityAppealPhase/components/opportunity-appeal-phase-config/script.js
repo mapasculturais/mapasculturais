@@ -24,10 +24,9 @@ app.component('opportunity-appeal-phase-config' , {
 
     data() {
         return {
-            processing: false,
             phaseData: {},
             entity: null,
-            moreResponse: false,   
+            moreResponse: false,
         }
     },
 
@@ -47,21 +46,6 @@ app.component('opportunity-appeal-phase-config' , {
             }
         },
 
-        fromDateMin() {
-            return this.phase.publishTimestamp || this.phase.registrationFrom || this.phase.evaluationMethodConfiguration?.evaluationFrom;
-        },
-
-        fromDateMax() {
-            return null;
-        },
-
-        toDateMin() {
-            return this.phase.appealPhase?.registrationFrom || this.phase.appealPhase?.evaluationMethodConfiguration?.evaluationFrom;
-        },
-
-        toDateMax() {
-            return null;
-        },
     },
 
     methods: {
@@ -84,7 +68,6 @@ app.component('opportunity-appeal-phase-config' , {
         },
 
         async createAppealPhase() {
-            this.processing = true;
             const messages = useMessages();
         
             const target = this.phase.__objectType === 'evaluationmethodconfiguration' 
@@ -99,13 +82,11 @@ app.component('opportunity-appeal-phase-config' , {
 
                     this.entity = Entity.fromJson(data);
                     this.setAppealPhaseRef(this.entity);
-                    this.processing = false;
-        
+
                     messages.success(this.text('Fase de recurso criada com sucesso'));
                 })
                 .catch((error) => {
                     messages.error(error.data);
-                    this.processing = false;
                 });
         },
 
@@ -157,7 +138,6 @@ app.component('opportunity-appeal-phase-config' , {
 
         async deleteAppealPhase() {
             const messages = useMessages();
-            this.processing = true;
             const entity = this.entity;
 
             try {
@@ -172,8 +152,6 @@ app.component('opportunity-appeal-phase-config' , {
                 this.entity = entity;
                 messages.error(error);
             }
-
-            this.processing = false;         
         }
 
     }
