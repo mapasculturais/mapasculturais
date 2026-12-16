@@ -65,4 +65,17 @@ class AppealCorrectionUiStaticTest extends TestCase
         $this->assertStringContainsString('delete this.formData.data.status', $script);
         $this->assertStringContainsString('evaluationData: this.correctionPayload()', $script);
     }
+
+    public function testScoreCorrectionIsAvailableInTheExistingAppealForm(): void
+    {
+        $configuration = file_get_contents($this->componentPath('opportunity-appeal-phase-config', 'template.php'));
+        $form = file_get_contents($this->root . '/src/modules/EvaluationMethodContinuous/components/continuous-evaluation-form/template.php');
+        $actions = file_get_contents($this->root . '/src/modules/Opportunities/components/evaluation-actions/script.js');
+
+        $this->assertStringContainsString('prop="allowAppealScoreCorrection"', $configuration);
+        $this->assertStringContainsString('formData.data.status', $form);
+        $this->assertStringContainsString('formData.data.obs', $form);
+        $this->assertStringContainsString('<appeal-score-correction', $form);
+        $this->assertStringContainsString("'saveAppealEvaluation'", $actions);
+    }
 }

@@ -18,6 +18,7 @@ use MapasCulturais\Entities\User;
  *
  * @property int $id
  * @property RegistrationEvaluation $originalEvaluation
+ * @property ?RegistrationEvaluation $appealEvaluation
  * @property Registration $registration
  * @property Opportunity $appealPhase
  * @property User $slotOwnerUser
@@ -47,6 +48,7 @@ class RegistrationAppealReview extends Entity
     const STATUS_DRAFT = 1;
     const STATUS_SENT = 2;
     const STATUS_REOPENED = 3;
+    const STATUS_APPEAL_DRAFT = 4;
 
     const CORRECTION_TYPE_OFFICIAL = 'official';
     const CORRECTION_TYPE_RECORD = 'record';
@@ -70,6 +72,12 @@ class RegistrationAppealReview extends Entity
      * })
      */
     protected $originalEvaluation;
+
+    /**
+     * @ORM\ManyToOne(targetEntity="MapasCulturais\Entities\RegistrationEvaluation")
+     * @ORM\JoinColumn(name="appeal_evaluation_id", referencedColumnName="id", nullable=true, onDelete="CASCADE")
+     */
+    protected ?RegistrationEvaluation $appealEvaluation = null;
 
     /**
      * @var Registration
@@ -298,6 +306,7 @@ class RegistrationAppealReview extends Entity
         /** @var self[] $reviews */
         $reviews = $app->repo(self::class)->findBy([
             'originalEvaluation' => $slot,
+            'appealEvaluation' => null,
             'correctorUser' => $user,
             'status' => self::getActiveStatuses(),
         ]);

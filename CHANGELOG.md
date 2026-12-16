@@ -5,6 +5,12 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Melhorias
+
+- O gestor pode habilitar a **correção de nota durante a análise do recurso** em fases de recurso de avaliações técnicas. A opção vem desativada por padrão. Na mesma ficha em que preenche o status e o parecer, o parecerista pode ajustar critérios já pontuados de uma ou mais avaliações originais e acompanhar o total de cada uma. A nota da inscrição é reconsolidada quando o deferimento total ou parcial é efetivado, preservando o resultado preliminar publicado.
+
 ## [7.9.1] - 2026-12-16
 
 ### Novas Funcionalidades

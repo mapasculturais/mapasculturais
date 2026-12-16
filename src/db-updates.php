@@ -3748,6 +3748,11 @@ $$
         }
     },
 
+    'link score corrections to appeal evaluations' => function () {
+        __exec('ALTER TABLE registration_appeal_review ADD COLUMN IF NOT EXISTS appeal_evaluation_id INT REFERENCES registration_evaluation (id) ON DELETE CASCADE');
+        __exec('CREATE INDEX IF NOT EXISTS idx_registration_appeal_review_appeal_evaluation_id ON registration_appeal_review (appeal_evaluation_id) WHERE appeal_evaluation_id IS NOT NULL');
+    },
+
     // Classificação final com cotas espelhada nas fases seguintes à avaliação técnica.
     // quota_rank: posição gravada; quota_ranking_data: motivo da posição;
     // quota_ranking_state: controle de recálculo (uma linha por fase técnica).

@@ -10,6 +10,7 @@ use MapasCulturais\Entities\Registration;
 use MapasCulturais\Entities\RegistrationEvaluation;
 use MapasCulturais\Entities\User;
 use MapasCulturais\Exceptions\PermissionDenied;
+use OpportunityAppealPhase\AppealReview\AppealEvaluationCorrection;
 use OpportunityAppealPhase\AppealReview\Service;
 use OpportunityAppealPhase\Entities\RegistrationAppealReview;
 use Tests\Abstract\TestCase;
@@ -64,7 +65,9 @@ class AppealApplyCorrectionTest extends TestCase
         bool $auto_apply = false,
         ?array $released_criteria = null,
         bool $designate_slot_b = false,
-        bool $extra_qualification_criterion = false
+        bool $extra_qualification_criterion = false,
+        bool $designate_slot_a = true,
+        bool $fixed_scores = false
     ): array {
         $this->enableFlag();
 
@@ -100,6 +103,16 @@ class AppealApplyCorrectionTest extends TestCase
                     ->addCriterion('c-2', 'sec-1', 'Critério 2', 0, 10, 1)
                     ->done()
                 ->save();
+
+            if ($fixed_scores) {
+                $configuration = $evaluation_phase->getInstance();
+                [$first, $second] = array_map(fn ($criterion) => clone $criterion, $configuration->criteria);
+                $first->scoreOptions = [0, 4, 8, 10];
+                $second->scoreOptions = [0, 2, 6, 10];
+                $configuration->scoreMode = 'fixed';
+                $configuration->criteria = [$first, $second];
+                $configuration->save(true);
+            }
         }
 
         if ($method === EvaluationMethods::qualification) {
@@ -173,7 +186,7 @@ class AppealApplyCorrectionTest extends TestCase
         $appeal_phase->evaluationMethodConfiguration = $appeal_emc;
         $appeal_phase->save(true);
 
-        $review_a = $this->createReview(
+        $review_a = $designate_slot_a ? $this->createReview(
             $slot_a,
             $registration,
             $appeal_phase,
@@ -182,7 +195,7 @@ class AppealApplyCorrectionTest extends TestCase
             $correction_type,
             $released_criteria,
             $auto_apply
-        );
+        ) : null;
 
         $review_b = null;
         if ($designate_slot_b) {
@@ -526,6 +539,288 @@ class AppealApplyCorrectionTest extends TestCase
         $slot_a = App::i()->repo('RegistrationEvaluation')->find($scenario['slotA']->id);
         $this->assertEquals(10.0, (float) $slot_a->evaluationData->{'c-1'});
         $this->assertEquals(RegistrationAppealReview::STATUS_SENT, $review->status);
+    }
+
+    private function createAppealWithEvaluator(bool $auto_apply = true, bool $enabled = true, bool $with_second_evaluator = false, bool $fixed_scores = false): array
+    {
+        $scenario = $this->createCorrectionScenario(designate_slot_a: false, fixed_scores: $fixed_scores);
+        $phase = $scenario['appealPhase'];
+        $evaluator = $this->userDirector->createUser();
+        $second_evaluator = $with_second_evaluator ? $this->userDirector->createUser() : null;
+        $this->login($scenario['admin']);
+
+        $this->app->disableAccessControl();
+        try {
+            if ($enabled) {
+                $phase->allowAppealScoreCorrection = true;
+                $phase->save(true);
+            }
+            $config = $phase->evaluationMethodConfiguration;
+            $config->evaluationFrom = new DateTime('-1 day');
+            $config->evaluationTo = new DateTime('+1 day');
+            $config->autoApplicationAllowed = $auto_apply;
+            $config->save(true);
+            $valuers = [];
+            foreach (array_filter([$evaluator, $second_evaluator]) as $valuer) {
+                $config->createAgentRelation($valuer->profile, 'Comissão de recursos', has_control: true);
+                $valuers[$valuer->id] = 'Comissão de recursos';
+            }
+
+            $connection = $this->app->em->getConnection();
+            $id = $connection->fetchOne("SELECT nextval('registration_id_seq')");
+            $original = $scenario['registration'];
+            $connection->insert('registration', [
+                'id' => $id,
+                'opportunity_id' => $phase->id,
+                'agent_id' => $original->owner->id,
+                'number' => $original->number,
+                'status' => Registration::STATUS_SENT,
+                'create_timestamp' => (new DateTime())->format('Y-m-d H:i:s'),
+                'agents_data' => '{}',
+                'valuers' => json_encode($valuers),
+                'consolidated_result' => '',
+            ]);
+            $scenario['appeal'] = $this->app->repo('Registration')->find($id);
+        } finally {
+            $this->app->enableAccessControl();
+        }
+
+        $this->processPCache();
+        $scenario['evaluator'] = $evaluator;
+        $scenario['secondEvaluator'] = $second_evaluator;
+        $this->login($evaluator);
+        return $scenario;
+    }
+
+    private function sendAppealWithScores(Registration $appeal, array $corrections, int $status = Registration::STATUS_APPROVED, string $mode = 'send'): array
+    {
+        return $this->dispatchHttp($this->requestFactory->POST('registration', 'saveAppealEvaluation', [$appeal->id], [
+            'data' => ['status' => $status, 'obs' => 'Revisão dos critérios'],
+            'scoreCorrections' => $corrections,
+            'mode' => $mode,
+        ]));
+    }
+
+    public function testEvaluatorSendsAppealAndCorrectsMultipleOriginalEvaluations(): void
+    {
+        $scenario = $this->createAppealWithEvaluator();
+        $original = $scenario['registration'];
+        $original->preliminaryResultSnapshot = (string) $scenario['originalConsolidated'];
+        $this->app->disableAccessControl();
+        $original->save(true);
+        $this->app->enableAccessControl();
+
+        $response = $this->sendAppealWithScores($scenario['appeal'], [
+            $scenario['slotA']->id => ['c-1' => 9],
+            $scenario['slotB']->id => ['c-2' => 10],
+        ]);
+
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+        $this->assertEquals(RegistrationEvaluation::STATUS_SENT, $response['json']['status']);
+        $this->assertEquals(Registration::STATUS_APPROVED, $scenario['appeal']->refreshed()->status);
+        $this->assertEquals(9, $scenario['slotA']->refreshed()->evaluationData->{'c-1'});
+        $this->assertEquals(10, $scenario['slotB']->refreshed()->evaluationData->{'c-2'});
+        $expected = ((float) $scenario['slotA']->result + (float) $scenario['slotB']->result) / 2;
+        $this->assertEquals($expected, $original->refreshed()->consolidatedResult);
+        $this->assertSame((string) $scenario['originalConsolidated'], $original->preliminaryResultSnapshot);
+        $this->assertEquals($scenario['slotOwnerB']->id, $scenario['slotB']->user->id);
+    }
+
+    public function testCorrectionWaitsForEffectiveAppealDecision(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(auto_apply: false);
+        $slot = $scenario['slotA'];
+        $original_score = $slot->evaluationData->{'c-1'};
+
+        $response = $this->sendAppealWithScores($scenario['appeal'], [$slot->id => ['c-1' => 9]]);
+
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+        $this->assertEquals(Registration::STATUS_SENT, $scenario['appeal']->refreshed()->status);
+        $this->assertEquals($original_score, $slot->refreshed()->evaluationData->{'c-1'});
+
+        $this->login($scenario['admin']);
+        $scenario['appeal']->setStatusToApproved();
+
+        $this->assertEquals(9, $slot->refreshed()->evaluationData->{'c-1'});
+    }
+
+    public function testPartialApprovalAppliesOnlyTheSelectedCriteria(): void
+    {
+        $scenario = $this->createAppealWithEvaluator();
+        $phase = $scenario['appealPhase'];
+        $slot = $scenario['slotA'];
+        $untouched_grade = $slot->evaluationData->{'c-2'};
+
+        $this->login($scenario['admin']);
+        $phase->statusLabels = $phase->statusLabels + [Registration::STATUS_PARTIALLY_APPROVED => 'Deferido parcialmente'];
+        $phase->save(true);
+        $this->login($scenario['evaluator']);
+
+        $response = $this->sendAppealWithScores($scenario['appeal'], [$slot->id => ['c-1' => 9]], Registration::STATUS_PARTIALLY_APPROVED);
+
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+        $this->assertEquals(Registration::STATUS_PARTIALLY_APPROVED, $scenario['appeal']->refreshed()->status);
+        $this->assertEquals(9, $slot->refreshed()->evaluationData->{'c-1'});
+        $this->assertEquals($untouched_grade, $slot->evaluationData->{'c-2'});
+    }
+
+    public function testManagerCanDesignateACorrectionWhileScoreProposalIsUnsent(): void
+    {
+        $scenario = $this->createAppealWithEvaluator();
+        $slot = $scenario['slotA'];
+        $draft = $this->sendAppealWithScores($scenario['appeal'], [$slot->id => ['c-1' => 9]], mode: 'draft');
+        $this->assertSame(200, $draft['status'], json_encode($draft['json']));
+
+        $this->login($scenario['admin']);
+        $response = $this->dispatchHttp($this->requestFactory->POST('registrationappealreview', 'index', [], [
+            'originalEvaluation' => $slot->id,
+            'correctorUser' => $slot->user->id,
+        ]));
+
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+    }
+
+    public function testManagerCanDecideAppealBeforeAllEvaluatorsSend(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(auto_apply: false, with_second_evaluator: true);
+        $appeal = $scenario['appeal'];
+        $slot = $scenario['slotA'];
+        $response = $this->sendAppealWithScores($appeal, [$slot->id => ['c-1' => 9]]);
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+
+        $this->login($scenario['admin']);
+        $appeal->setStatusToApproved();
+
+        $this->assertEquals(9, $slot->refreshed()->evaluationData->{'c-1'});
+    }
+
+    public function testCompletedAppealOpinionsCanBeSentIndividually(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(with_second_evaluator: true);
+        $appeal = $scenario['appeal'];
+        $slot = $scenario['slotA'];
+        $corrections = [$slot->id => ['c-1' => 9]];
+        $original_score = $slot->evaluationData->{'c-1'};
+
+        $first = $this->sendAppealWithScores($appeal, $corrections, mode: 'evaluated');
+        $this->assertSame(200, $first['status'], json_encode($first['json']));
+        $this->login($scenario['secondEvaluator']);
+        $second = $this->sendAppealWithScores($appeal, [], mode: 'evaluated');
+        $this->assertSame(200, $second['status'], json_encode($second['json']));
+
+        $this->login($scenario['evaluator']);
+        $first = $this->dispatchHttp($this->requestFactory->POST('registration', 'sendEvaluation', [$appeal->id]));
+        $this->assertSame(200, $first['status'], json_encode($first['json']));
+        $this->assertEquals($original_score, $slot->refreshed()->evaluationData->{'c-1'});
+
+        $this->login($scenario['secondEvaluator']);
+        $second = $this->dispatchHttp($this->requestFactory->POST('registration', 'sendEvaluation', [$appeal->id]));
+        $this->assertSame(200, $second['status'], json_encode($second['json']));
+        $this->assertEquals(9, $slot->refreshed()->evaluationData->{'c-1'});
+    }
+
+    public function testScoreProposalIsDiscardedWhenAppealIsDeniedByTheCommittee(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(with_second_evaluator: true);
+        $appeal = $scenario['appeal'];
+        $slot = $scenario['slotA'];
+        $original_score = $slot->evaluationData->{'c-1'};
+
+        $proposal = $this->sendAppealWithScores($appeal, [$slot->id => ['c-1' => 9]]);
+        $this->assertSame(200, $proposal['status'], json_encode($proposal['json']));
+        $this->assertEquals($original_score, $slot->refreshed()->evaluationData->{'c-1'});
+
+        $this->login($scenario['secondEvaluator']);
+        $decision = $this->sendAppealWithScores($appeal, [], Registration::STATUS_NOTAPPROVED);
+
+        $this->assertSame(200, $decision['status'], json_encode($decision['json']));
+        $this->assertEquals(Registration::STATUS_NOTAPPROVED, $appeal->refreshed()->status);
+        $this->assertEquals($original_score, $slot->refreshed()->evaluationData->{'c-1'});
+        $this->assertSame(0, $this->app->repo(RegistrationAppealReview::class)->count(['originalEvaluation' => $slot]));
+    }
+
+    public function testRepeatedAppealSendDoesNotApplyTheCorrectionTwice(): void
+    {
+        $scenario = $this->createAppealWithEvaluator();
+        $appeal = $scenario['appeal'];
+        $slot = $scenario['slotA'];
+        $corrections = [$slot->id => ['c-1' => 9]];
+
+        $first = $this->sendAppealWithScores($appeal, $corrections);
+        $retry = $this->sendAppealWithScores($appeal, $corrections);
+
+        $this->assertSame(200, $first['status'], json_encode($first['json']));
+        $this->assertSame(200, $retry['status'], json_encode($retry['json']));
+        $this->assertSame($first['json']['id'], $retry['json']['id']);
+        $review = $this->app->repo(RegistrationAppealReview::class)->findOneBy(['originalEvaluation' => $slot]);
+        $this->assertEquals(RegistrationAppealReview::STATUS_SENT, $review->status);
+        $this->assertEquals($scenario['evaluator']->id, $review->correctorUser->id);
+        $this->assertEquals(9, $review->correctedValue->{'c-1'});
+        $this->assertSame(1, $this->app->repo(RegistrationAppealReview::class)->count(['originalEvaluation' => $slot]));
+    }
+
+    public function testEvaluatorOfAnotherPhaseCannotCorrectTheAppeal(): void
+    {
+        $scenario = $this->createAppealWithEvaluator();
+        $this->login($scenario['slotOwnerB']);
+
+        $response = $this->sendAppealWithScores($scenario['appeal'], [$scenario['slotA']->id => ['c-1' => 9]]);
+
+        $this->assertSame(403, $response['status']);
+        $this->assertNull($scenario['appeal']->getUserEvaluation($scenario['slotOwnerB']));
+    }
+
+    public function testDisabledScoreCorrectionRejectsChanges(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(enabled: false);
+        $slot = $scenario['slotA'];
+        $original_score = $slot->evaluationData->{'c-1'};
+
+        $response = $this->sendAppealWithScores($scenario['appeal'], [$slot->id => ['c-1' => 9]]);
+
+        $this->assertSame(403, $response['status']);
+        $this->assertEquals($original_score, $slot->refreshed()->evaluationData->{'c-1'});
+        $this->assertNull($scenario['appeal']->getUserEvaluation($scenario['evaluator']));
+    }
+
+    public function testInvalidCriterionRejectsAllChangesInTheAppeal(): void
+    {
+        $scenario = $this->createAppealWithEvaluator();
+        $slot = $scenario['slotA'];
+        $original_score = $slot->evaluationData->{'c-1'};
+
+        $response = $this->sendAppealWithScores($scenario['appeal'], [
+            $slot->id => ['c-1' => 9],
+            $scenario['slotB']->id => ['c-2' => 11],
+        ]);
+
+        $this->assertSame(400, $response['status']);
+        $this->assertEquals($original_score, $slot->refreshed()->evaluationData->{'c-1'});
+        $this->assertNull($scenario['appeal']->getUserEvaluation($scenario['evaluator']));
+    }
+
+    public function testAppealDraftRejectsScoreOutsideTheFixedOptions(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(fixed_scores: true);
+        $slot = $scenario['slotA'];
+        $response = $this->sendAppealWithScores($scenario['appeal'], [$slot->id => ['c-1' => 5]], mode: 'draft');
+
+        $this->assertSame(400, $response['status'], json_encode($response['json']));
+        $this->assertNull($scenario['appeal']->getUserEvaluation($scenario['evaluator']));
+    }
+
+    public function testAppealFormOffersFixedOptionsAndAcceptsZero(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(fixed_scores: true);
+        $appeal = $scenario['appeal'];
+        $slot = $scenario['slotA'];
+        $form = (new AppealEvaluationCorrection())->form($appeal);
+
+        $this->assertEquals([0, 4, 8, 10], $form['criteria'][0]['scoreOptions'] ?? null);
+
+        $response = $this->sendAppealWithScores($appeal, [$slot->id => ['c-1' => 0]]);
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+        $this->assertEquals(0, $slot->refreshed()->evaluationData->{'c-1'});
     }
 
     function testPcacheQueuedOnlyForAffectedRegistration(): void

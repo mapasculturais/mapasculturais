@@ -567,12 +567,14 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
         );
 
         $all_status_sent = true;
+        $wait_for_appeal_opinions = $this->slug === 'continuous' && $status_force === null
+            && $opportunity->isAppealPhase && $opportunity->allowAppealScoreCorrection;
         foreach ($evaluations as $evaluation) {
             if ($evaluation['valuer_committee'] === '@tiebreaker') {
                 continue;
             }
 
-            if ($this->slug == 'continuous') {
+            if ($this->slug == 'continuous' && !$wait_for_appeal_opinions) {
                 if (!$evaluation['evaluation_id']) {
                     $all_status_sent = false;
                     break;
@@ -587,6 +589,9 @@ abstract class EvaluationMethod extends Module implements \JsonSerializable{
 
         if ($all_status_sent) {
             $value = $this->getConsolidatedAutoApplicationResult($registration, $status_force);
+            if ($wait_for_appeal_opinions && !is_numeric($value)) {
+                return false;
+            }
 
             $app->disableAccessControl();
             $registration->setStatus($value);
