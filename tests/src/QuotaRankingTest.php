@@ -982,6 +982,9 @@ class QuotaRankingTest extends TestCase
         $this->settleConsolidation($registrations);
 
         $registration = App::i()->repo('Registration')->find($registrations[0]->id);
+        App::i()->em->refresh($registration);
+        QuotaRankingHooks::rememberChangedMetadata($registration);
+
         $registration->setStatusToNotApproved(true);
         $registration->setStatusToWaitlist(true);
 

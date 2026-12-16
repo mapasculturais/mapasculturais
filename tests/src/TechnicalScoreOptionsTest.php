@@ -6,9 +6,16 @@ use EvaluationMethodTechnical\ScoreOptions;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
-$score_options_file = __DIR__ . '/../../src/modules/EvaluationMethodTechnical/ScoreOptions.php';
-if (is_file($score_options_file)) {
-    require_once $score_options_file;
+$score_options_relative = 'modules/EvaluationMethodTechnical/ScoreOptions.php';
+foreach ([
+    dirname(__DIR__, 2) . '/src/' . $score_options_relative,
+    dirname(__DIR__) . '/src/' . $score_options_relative,
+    '/var/www/src/' . $score_options_relative,
+] as $score_options_file) {
+    if (is_file($score_options_file)) {
+        require_once $score_options_file;
+        break;
+    }
 }
 
 class TechnicalScoreOptionsTest extends TestCase

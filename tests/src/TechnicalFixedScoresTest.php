@@ -8,17 +8,34 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
 if (!defined('LANGUAGES_PATH')) {
-    define('LANGUAGES_PATH', __DIR__ . '/../../src/translations/');
+    foreach ([
+        dirname(__DIR__, 2) . '/src/translations/',
+        dirname(__DIR__) . '/src/translations/',
+        '/var/www/src/translations/',
+    ] as $languages_path) {
+        if (is_dir($languages_path)) {
+            define('LANGUAGES_PATH', $languages_path);
+            break;
+        }
+    }
 }
 
 // Permite executar os testes de domínio sem inicializar banco ou aplicação.
-spl_autoload_register(function(string $class) {
-    $root = __DIR__ . '/../../src/';
-    foreach (['MapasCulturais\\' => 'core/', 'EvaluationMethodTechnical\\' => 'modules/EvaluationMethodTechnical/'] as $prefix => $path) {
-        if (str_starts_with($class, $prefix)) {
+spl_autoload_register(function (string $class) {
+    $roots = [
+        dirname(__DIR__, 2) . '/src/',
+        dirname(__DIR__) . '/src/',
+        '/var/www/src/',
+    ];
+    foreach ($roots as $root) {
+        foreach (['MapasCulturais\\' => 'core/', 'EvaluationMethodTechnical\\' => 'modules/EvaluationMethodTechnical/'] as $prefix => $path) {
+            if (!str_starts_with($class, $prefix)) {
+                continue;
+            }
             $file = $root . $path . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
             if (is_file($file)) {
                 require_once $file;
+                return;
             }
         }
     }
