@@ -1,6 +1,6 @@
 # Scope — R10: Configuração de fases — datas e recurso
 
-> Editável dentro da rodada; imutável após o fechamento. Épico #167 (variante Condensed). Briefing: `mini-briefing.md` (aprovado em 2026-12-10; adendo de 2026-12-10 após a avaliação de viabilidade, #169).
+> Editável dentro da rodada; imutável após o fechamento. **Selado na reconciliação (2026-12-16).** Épico #167 (variante Condensed). Briefing: `mini-briefing.md` (aprovado em 2026-12-10; adendo de 2026-12-10 após a avaliação de viabilidade, #169).
 
 ## Requisitos introducidos
 
