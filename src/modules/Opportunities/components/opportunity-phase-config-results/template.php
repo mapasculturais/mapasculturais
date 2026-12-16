@@ -26,7 +26,7 @@ $this->import('
         </opportunity-phase-dates-block>
 
         <!-- mc-accordion wraps the title slot in an h3 (mc-title): keep the title text in a span -->
-        <div class="col-12 opportunity-phase-config-results__status">
+        <div class="col-12 opportunity-phase-config-results__status opportunity-phase-section">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold"><?= i::__("Configuração de status") ?></span>
@@ -37,7 +37,7 @@ $this->import('
             </mc-accordion>
         </div>
 
-        <div class="col-12 opportunity-phase-config-results__publish">
+        <div class="col-12 opportunity-phase-config-results__publish opportunity-phase-section">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold"><?= i::__("Publicação de Resultados") ?></span>

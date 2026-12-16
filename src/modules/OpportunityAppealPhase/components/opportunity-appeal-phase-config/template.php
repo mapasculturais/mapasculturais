@@ -46,8 +46,6 @@ $this->import('
                     </div>
                 </div>
             </template>
-            <template #icon>
-            </template>
             <template #content v-if="tab === 'config'">
                 <div class="opportunity-appeal-phase-config__content-title">
                     <h3 class="bold"><?= i::__('Configuração da fase') ?></h3>
@@ -86,8 +84,6 @@ $this->import('
                         <h4 class="date__content">{{ entity.evaluationMethodConfiguration?.evaluationTo?.date('numeric year') }}  {{ entity.evaluationMethodConfiguration?.evaluationTo?.time('numeric') }}</h4>
                     </div>
                 </div>
-            </template>
-            <template #icon>
             </template>
 
             <template #content v-if="tab === 'config'">

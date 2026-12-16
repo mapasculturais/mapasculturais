@@ -53,7 +53,7 @@ $this->import('
             </div>
         </opportunity-phase-dates-block>
         <!-- mc-accordion wraps the title slot in an h3 (mc-title): keep the title text in a span -->
-        <div class="opportunity-data-collection__limits col-12" v-if="phase.isFirstPhase">
+        <div class="opportunity-data-collection__limits opportunity-phase-section col-12" v-if="phase.isFirstPhase">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold"><?= i::__('Limites') ?></span>
@@ -86,7 +86,7 @@ $this->import('
             </mc-accordion>
         </div>
 
-        <div class="col-12 opportunity-data-collection__category">
+        <div class="col-12 opportunity-data-collection__category opportunity-phase-section">
             <mc-accordion v-if="phase.isFirstPhase" :withText="true">
                 <template #title>
                     <span class="bold">
@@ -100,7 +100,7 @@ $this->import('
             </mc-accordion>
         </div>
 
-        <div class="col-12 opportunity-data-collection__proponent-types" v-if="phase.isFirstPhase">
+        <div class="col-12 opportunity-data-collection__proponent-types opportunity-phase-section" v-if="phase.isFirstPhase">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold"><?= i::__("Tipos do proponente") ?></span>
@@ -113,7 +113,7 @@ $this->import('
 
         <?php $this->applyTemplateHook('opportunity-data-collection-config','after')?>
 
-        <div class="col-12 opportunity-data-collection__ranges" v-if="phase.isFirstPhase">
+        <div class="col-12 opportunity-data-collection__ranges opportunity-phase-section" v-if="phase.isFirstPhase">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold">
@@ -144,7 +144,7 @@ $this->import('
 
         <template v-if="nextPhase?.__objectType != 'evaluationmethodconfiguration'">
             <div class="opportunity-data-collection__horizontal-line col-12 "></div>
-            <div class="col-12 opportunity-data-collection__status">
+            <div class="col-12 opportunity-data-collection__status opportunity-phase-section">
                 <mc-accordion :withText="true">
                     <template #title>
                         <span class="bold"><?= i::__("Configuração de status") ?></span>
@@ -158,7 +158,7 @@ $this->import('
 
         <template v-if="nextPhase?.__objectType != 'evaluationmethodconfiguration' && phase.publishedRegistrations">
             <div class="opportunity-data-collection__horizontal-line col-12 "></div>
-            <div class="col-12 opportunity-data-collection__publish">
+            <div class="col-12 opportunity-data-collection__publish opportunity-phase-section">
                 <mc-accordion :withText="true">
                     <template #title>
                         <span class="bold"><?= i::__("Publicação de Resultados") ?></span>

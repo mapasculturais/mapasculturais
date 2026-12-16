@@ -46,7 +46,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
         </opportunity-phase-dates-block>
 
         <!-- mc-accordion wraps the title slot in an h3 (mc-title): keep the title text in a span -->
-        <section class="col-12 evaluation-step__section">
+        <section class="col-12 evaluation-step__section opportunity-phase-section">
             <?php $this->applyComponentHook("evaluation-step-header", 'before') ?>
             <mc-accordion :withText="true">
                 <template #title>
@@ -63,7 +63,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
             <?php $this->applyComponentHook("evaluation-step-header", 'after') ?>
         </section>
 
-        <div class="col-12 opportunity-phase-config-evaluation__method-config">
+        <div class="col-12 opportunity-phase-config-evaluation__method-config opportunity-phase-section">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold">{{ phase.type.name }}</span>
@@ -85,7 +85,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
         <?php $this->applyComponentHook("seal-validators-config", 'before') ?>
         <template v-if="phase.type.id != 'technical'">
             <?php $this->applyComponentHook("seal-validators-config", 'begin') ?>
-            <section class="col-12 evaluation-step__section">
+            <section class="col-12 evaluation-step__section opportunity-phase-section">
                 <mc-accordion :withText="true">
                     <template #title>
                         <?php $this->applyComponentHook("seal-validators-config", 'header') ?>
@@ -102,7 +102,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
         </template>
         <?php $this->applyComponentHook("seal-validators-config", 'after') ?>
 
-        <section class="evaluation-section col-12 opportunity-phase-config-evaluation__fields-visible">
+        <section class="evaluation-section col-12 opportunity-phase-config-evaluation__fields-visible opportunity-phase-section">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold"><?= i::__('Configurar campos visíveis para os avaliadores') ?></span>
@@ -137,7 +137,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
             </mc-accordion>
         </section>
         
-        <div class="col-12 opportunity-phase-config-evaluation__status">
+        <div class="col-12 opportunity-phase-config-evaluation__status opportunity-phase-section">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold"><?= i::__("Configuração de status") ?></span>
@@ -148,7 +148,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
             </mc-accordion>
         </div>
 
-        <div class="col-12 opportunity-phase-config-evaluation__publish">
+        <div class="col-12 opportunity-phase-config-evaluation__publish opportunity-phase-section">
             <mc-accordion :withText="true">
                 <template #title>
                     <span class="bold"><?= i::__("Publicação de Resultados") ?></span>
@@ -161,7 +161,7 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
         </div>
 
         <template v-if="phase.evaluateSelfApplication">
-            <div class="col-12 opportunity-phase-config-evaluation__self-application">
+            <div class="col-12 opportunity-phase-config-evaluation__self-application opportunity-phase-section">
                 <mc-accordion :withText="true">
                     <template #title>
                         <span class="bold"><?= i::__('Autoaplicação de resultados') ?></span>
