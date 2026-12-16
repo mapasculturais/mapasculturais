@@ -1,0 +1,70 @@
+/* Issue #172 — the sections below are wrapped in mc-accordion and their titles
+   moved up to the accordion title. The shared components cannot change, so the
+   original headers are hidden only inside this phase template (scoped classes). */
+
+.opportunity-data-collection__category-section .opportunity-category__header,
+.opportunity-data-collection__proponent-types .opportunity-proponent-types > h4,
+.opportunity-data-collection__ranges .opportunity-ranges-config__header > h4,
+.opportunity-data-collection__status .opportunity-phase-config-status > h3 {
+    display: none;
+}
+/* Issue #172 — the section accordions (wrappers with .opportunity-phase-section) use
+   the same look as the neighboring "Expandir/Diminuir" accordions of this page
+   (opportunity-phase-dates-block, seals-certifier, execution-term-config): the
+   mc-accordion base caps the title at 14px and the header/content at 870px with a
+   30px icon column, which does not fit the "Expandir/Diminuir" label. The title
+   takes the standard section size (same as "Datas da fase"). The base file is
+   not changed — other consumers depend on it. */
+.opportunity-phase-section > .mc-accordion {
+    background-color: transparent;
+}
+
+.opportunity-phase-section > .mc-accordion .mc-accordion__title {
+    font-size: var(--mc-font-size-md);
+}
+
+.opportunity-phase-section > .mc-accordion .mc-accordion__header {
+    background-color: transparent;
+    border-bottom: var(--mc-border-hairline) var(--mc-gray-300);
+    grid-template-columns: 1fr 7.75rem;
+    max-width: 100%;
+    padding: 0.5rem 0 1rem;
+}
+
+.opportunity-phase-section > .mc-accordion .mc-accordion__content {
+    background-color: transparent;
+    max-width: 100%;
+    padding: 1rem 0;
+}
+
+.opportunity-phase-section > .mc-accordion .mc-accordion__icon {
+    align-items: center;
+    color: var(--mc-primary-500);
+    display: flex;
+    gap: 0.25rem;
+    justify-content: flex-end;
+}
+
+.opportunity-phase-section > .mc-accordion .mc-accordion__icon label {
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.1875rem;
+}
+
+@media (max-width: 488px) {
+    .opportunity-phase-section > .mc-accordion .mc-accordion__header {
+        grid-template-columns: 1fr;
+    }
+
+    .opportunity-phase-section > .mc-accordion .mc-accordion__icon {
+        justify-content: center;
+    }
+}
+
+/* Titles that carry a help icon (faq-info renders a block-level popover root):
+   keep icon and text on the same line. */
+.opportunity-phase-section > .mc-accordion .opportunity-phase-section__title {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.25rem;
+}
