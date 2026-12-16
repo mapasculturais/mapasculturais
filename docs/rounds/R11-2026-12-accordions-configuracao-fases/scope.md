@@ -9,7 +9,7 @@
 
 ## Requisitos alterados
 
-- **RF-A37** — **antes:** só o bloco de datas, selos, termo de execução, textos explicativos e os blocos do recurso tinham Expandir/Diminuir; as demais seções internas ficavam sempre abertas. **agora:** todas as seções internas de uma fase aberta têm Expandir/Diminuir, recolhidas por padrão.
+- **RF-A37** — **antes:** só o bloco de datas, selos, termo de execução, textos explicativos e os blocos do recurso tinham Expandir/Diminuir; as demais seções internas ficavam sempre abertas. **agora:** todas as seções internas de uma fase aberta têm Expandir/Diminuir, recolhidas por padrão, com títulos no tamanho padronizado das seções; a etapa de recurso, quando ativa, é uma seção recolhível ("Etapa de recurso") com os dois blocos dentro — esclarecido pela pessoa autora no teste final (desvio 1).
 
 ## Descontinuados
 
