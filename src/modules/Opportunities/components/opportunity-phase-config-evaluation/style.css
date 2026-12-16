@@ -1,0 +1,8 @@
+/* Issue #172 — the sections below are wrapped in mc-accordion and their titles
+   moved up to the accordion title. The shared components cannot change, so the
+   original headers are hidden only inside this phase template (scoped classes). */
+
+.opportunity-phase-config-evaluation__status .opportunity-phase-config-status > h3,
+.opportunity-phase-config-evaluation__fields-visible .fields-visible-evaluators__header .title {
+    display: none;
+}

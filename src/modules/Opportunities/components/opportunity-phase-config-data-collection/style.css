@@ -1,0 +1,10 @@
+/* Issue #172 — the sections below are wrapped in mc-accordion and their titles
+   moved up to the accordion title. The shared components cannot change, so the
+   original headers are hidden only inside this phase template (scoped classes). */
+
+.opportunity-data-collection__category .opportunity-category__header,
+.opportunity-data-collection__proponent-types .opportunity-proponent-types > h4,
+.opportunity-data-collection__ranges .opportunity-ranges-config__header > h4,
+.opportunity-data-collection__status .opportunity-phase-config-status > h3 {
+    display: none;
+}
