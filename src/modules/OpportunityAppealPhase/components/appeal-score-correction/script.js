@@ -31,7 +31,8 @@ app.component('appeal-score-correction', {
             let total = 0;
             for (const criterion of this.configuration.criteria) {
                 const grade = this.grade(evaluation, criterion);
-                if (grade === '' || grade == null || Number(grade) < criterion.min || Number(grade) > criterion.max) {
+                if (grade === '' || grade == null || Number(grade) < criterion.min || Number(grade) > criterion.max ||
+                    (criterion.scoreOptions && !criterion.scoreOptions.includes(Number(grade)))) {
                     return '–';
                 }
                 total += Number(grade) * criterion.weight;

@@ -6,6 +6,7 @@ use DateTime;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use InvalidArgumentException;
 use MapasCulturais\App;
+use MapasCulturais\Entities\EvaluationMethodConfiguration;
 use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\Entities\Registration;
 use MapasCulturais\Entities\RegistrationEvaluation;
@@ -111,7 +112,7 @@ class AppealEvaluationCorrection
                     throw new InvalidArgumentException(i::__('Selecione avaliações enviadas da inscrição de origem.'));
                 }
                 $current_grades = (array) $slots[$id]->getEvaluationData();
-                $this->validateGrades($changes, $criteria, $current_grades);
+                $this->validateGrades($original->evaluationMethodConfiguration, $changes, $criteria, $current_grades);
                 $changes = array_filter($changes, function ($grade, $criterion) use ($current_grades) {
                     return (float) $grade !== (float) $current_grades[$criterion];
                 }, ARRAY_FILTER_USE_BOTH);
@@ -229,7 +230,7 @@ class AppealEvaluationCorrection
                     if ($slot->status !== RegistrationEvaluation::STATUS_SENT) {
                         throw new InvalidArgumentException(i::__('A avaliação original precisa estar enviada para aplicar a correção.'));
                     }
-                    $this->validateGrades((array) $review->correctedValue, $criteria, (array) $slot->getEvaluationData());
+                    $this->validateGrades($original->evaluationMethodConfiguration, (array) $review->correctedValue, $criteria, (array) $slot->getEvaluationData());
                     $service->applyAppealProposal($review);
                 } else {
                     $review->delete(true);
@@ -276,20 +277,22 @@ class AppealEvaluationCorrection
 
     private function criteria(Registration $original): array
     {
+        $configuration = $original->evaluationMethodConfiguration;
         $criteria = [];
-        foreach ($original->evaluationMethodConfiguration->criteria ?: [] as $criterion) {
+        foreach ($configuration->criteria ?: [] as $criterion) {
             $criteria[$criterion->id] = [
                 'id' => $criterion->id,
                 'title' => $criterion->title,
                 'min' => (float) $criterion->min,
                 'max' => (float) $criterion->max,
                 'weight' => (float) $criterion->weight,
+                'scoreOptions' => $configuration->scoreMode === 'fixed' ? ($criterion->scoreOptions ?? []) : null,
             ];
         }
         return $criteria;
     }
 
-    private function validateGrades(array $grades, array $criteria, array $current_grades): void
+    private function validateGrades(EvaluationMethodConfiguration $configuration, array $grades, array $criteria, array $current_grades): void
     {
         foreach ($grades as $id => $grade) {
             $criterion = $criteria[$id] ?? null;
@@ -297,6 +300,11 @@ class AppealEvaluationCorrection
                 !is_finite((float) $grade) || $grade < $criterion['min'] || $grade > $criterion['max']) {
                 throw new InvalidArgumentException(i::__('Informe notas dentro dos limites dos critérios da avaliação.'));
             }
+        }
+
+        $errors = $configuration->evaluationMethod->getFixedScoreValidationErrors($configuration, $grades, require_all: false);
+        if ($errors) {
+            throw new InvalidArgumentException(implode(' ', $errors));
         }
     }
 

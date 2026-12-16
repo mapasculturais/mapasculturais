@@ -10,6 +10,7 @@ use MapasCulturais\Entities\Registration;
 use MapasCulturais\Entities\RegistrationEvaluation;
 use MapasCulturais\Entities\User;
 use MapasCulturais\Exceptions\PermissionDenied;
+use OpportunityAppealPhase\AppealReview\AppealEvaluationCorrection;
 use OpportunityAppealPhase\AppealReview\Service;
 use OpportunityAppealPhase\Entities\RegistrationAppealReview;
 use Tests\Abstract\TestCase;
@@ -65,7 +66,8 @@ class AppealApplyCorrectionTest extends TestCase
         ?array $released_criteria = null,
         bool $designate_slot_b = false,
         bool $extra_qualification_criterion = false,
-        bool $designate_slot_a = true
+        bool $designate_slot_a = true,
+        bool $fixed_scores = false
     ): array {
         $this->enableFlag();
 
@@ -101,6 +103,16 @@ class AppealApplyCorrectionTest extends TestCase
                     ->addCriterion('c-2', 'sec-1', 'Critério 2', 0, 10, 1)
                     ->done()
                 ->save();
+
+            if ($fixed_scores) {
+                $configuration = $evaluation_phase->getInstance();
+                [$first, $second] = array_map(fn ($criterion) => clone $criterion, $configuration->criteria);
+                $first->scoreOptions = [0, 4, 8, 10];
+                $second->scoreOptions = [0, 2, 6, 10];
+                $configuration->scoreMode = 'fixed';
+                $configuration->criteria = [$first, $second];
+                $configuration->save(true);
+            }
         }
 
         if ($method === EvaluationMethods::qualification) {
@@ -529,9 +541,9 @@ class AppealApplyCorrectionTest extends TestCase
         $this->assertEquals(RegistrationAppealReview::STATUS_SENT, $review->status);
     }
 
-    private function createAppealWithEvaluator(bool $auto_apply = true, bool $enabled = true, bool $with_second_evaluator = false): array
+    private function createAppealWithEvaluator(bool $auto_apply = true, bool $enabled = true, bool $with_second_evaluator = false, bool $fixed_scores = false): array
     {
-        $scenario = $this->createCorrectionScenario(designate_slot_a: false);
+        $scenario = $this->createCorrectionScenario(designate_slot_a: false, fixed_scores: $fixed_scores);
         $phase = $scenario['appealPhase'];
         $evaluator = $this->userDirector->createUser();
         $second_evaluator = $with_second_evaluator ? $this->userDirector->createUser() : null;
@@ -785,6 +797,30 @@ class AppealApplyCorrectionTest extends TestCase
         $this->assertSame(400, $response['status']);
         $this->assertEquals($original_score, $slot->refreshed()->evaluationData->{'c-1'});
         $this->assertNull($scenario['appeal']->getUserEvaluation($scenario['evaluator']));
+    }
+
+    public function testAppealDraftRejectsScoreOutsideTheFixedOptions(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(fixed_scores: true);
+        $slot = $scenario['slotA'];
+        $response = $this->sendAppealWithScores($scenario['appeal'], [$slot->id => ['c-1' => 5]], mode: 'draft');
+
+        $this->assertSame(400, $response['status'], json_encode($response['json']));
+        $this->assertNull($scenario['appeal']->getUserEvaluation($scenario['evaluator']));
+    }
+
+    public function testAppealFormOffersFixedOptionsAndAcceptsZero(): void
+    {
+        $scenario = $this->createAppealWithEvaluator(fixed_scores: true);
+        $appeal = $scenario['appeal'];
+        $slot = $scenario['slotA'];
+        $form = (new AppealEvaluationCorrection())->form($appeal);
+
+        $this->assertEquals([0, 4, 8, 10], $form['criteria'][0]['scoreOptions'] ?? null);
+
+        $response = $this->sendAppealWithScores($appeal, [$slot->id => ['c-1' => 0]]);
+        $this->assertSame(200, $response['status'], json_encode($response['json']));
+        $this->assertEquals(0, $slot->refreshed()->evaluationData->{'c-1'});
     }
 
     function testPcacheQueuedOnlyForAffectedRegistration(): void

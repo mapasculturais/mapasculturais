@@ -48,6 +48,8 @@ class TestCase extends PHPUnitTestCase
         $app->em->clear();
         $app->em->beginTransaction();
 
+        $this->snapshotExistingFiles();
+
         $app->cache->deleteAll();
         $app->mscache->deleteAll();
         $app->rcache->deleteAll();
@@ -60,10 +62,75 @@ class TestCase extends PHPUnitTestCase
     protected function tearDown(): void
     {
         $app = App::i();
+        $this->removeFilesCreatedByTheTest();
         $app->em->rollback();
         $app->em->clear();
         $this->logout();
         parent::tearDown();
+    }
+
+    // =================== ARQUIVOS NO DISCO ===================
+
+    /**
+     * Ids dos arquivos que já existiam no banco quando o teste começou
+     * @var int[]
+     */
+    private array $filesBeforeTest = [];
+    private bool $filesSnapshotTaken = false;
+
+    private function snapshotExistingFiles(): void
+    {
+        try {
+            $this->filesBeforeTest = App::i()->em->getConnection()->fetchFirstColumn('SELECT id FROM file');
+            $this->filesSnapshotTaken = true;
+        } catch (\Throwable $e) {
+            $this->filesBeforeTest = [];
+            $this->filesSnapshotTaken = false;
+        }
+    }
+
+    /**
+     * O banco volta atrás ao fim de cada teste, mas os arquivos gravados no disco não: o caminho é
+     * <pasta>/<entidade>/<id do dono>/<nome>, e como os ids recomeçam do zero a cada teste, um arquivo
+     * deixado por um teste faz o seguinte receber o nome com sufixo "-2" (FileSystem::_add).
+     * Apaga do disco só os arquivos criados pelo próprio teste.
+     */
+    private function removeFilesCreatedByTheTest(): void
+    {
+        // sem o retrato inicial não dá para saber o que é do teste: não apaga nada
+        if (!$this->filesSnapshotTaken) {
+            return;
+        }
+
+        $this->filesSnapshotTaken = false;
+
+        $app = App::i();
+
+        try {
+            $previous = array_flip($this->filesBeforeTest);
+            $ids = $app->em->getConnection()->fetchFirstColumn('SELECT id FROM file');
+        } catch (\Throwable $e) {
+            return;
+        }
+
+        foreach ($ids as $id) {
+            if (isset($previous[$id])) {
+                continue;
+            }
+
+            try {
+                // a coluna "path" pode estar vazia (o caminho é calculado em memória ao gravar):
+                // pergunta o caminho real ao armazenamento, que usa o nome final (inclusive "-2")
+                $file = $app->em->find(\MapasCulturais\Entities\File::class, $id);
+                $full = $file ? $file->getPath() : null;
+
+                if ($full && is_file($full)) {
+                    @unlink($full);
+                }
+            } catch (\Throwable $e) {
+                // a limpeza nunca pode derrubar um teste
+            }
+        }
     }
 
     // =================== AUTENTICAÇÃO ===================

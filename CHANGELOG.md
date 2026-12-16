@@ -11,6 +11,14 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - O gestor pode habilitar a **correção de nota durante a análise do recurso** em fases de recurso de avaliações técnicas. A opção vem desativada por padrão. Na mesma ficha em que preenche o status e o parecer, o parecerista pode ajustar critérios já pontuados de uma ou mais avaliações originais e acompanhar o total de cada uma. A nota da inscrição é reconsolidada quando o deferimento total ou parcial é efetivado, preservando o resultado preliminar publicado.
 
+## [7.9.1] - 2026-12-16
+
+### Novas Funcionalidades
+- **Lista de inscrições na mesma ordem da classificação final**: quando o edital usa cotas na avaliação técnica, as listas das fases seguintes (incluindo o recurso e a publicação final), a aba pública de Resultados e a planilha exportada passam a seguir a **mesma ordem da classificação da fase técnica**. Antes, essas listas ordenavam apenas pela nota, e a ordem podia ficar diferente: quem entrou por cota com nota menor aparecia mais abaixo, mesmo estando classificado dentro das vagas.
+- **Explicação da posição de cada inscrição**: quem gerencia ou avalia a fase pode mostrar na lista colunas que explicam por que cada inscrição está naquela posição: se concorre por cota, por qual cota entrou, se ficou dentro das vagas, se ficou abaixo da nota de corte e, quando perdeu a vaga, qual inscrição ficou no lugar dela. Essas informações são sensíveis e **não aparecem para o público**, que vê apenas a lista já na ordem certa.
+- **A classificação se atualiza sozinha**: quando algo que muda a ordem acontece (uma avaliação é enviada ou alterada, um dado de cota é corrigido, as vagas ou as regras do edital mudam, uma inscrição entra ou sai da lista), o sistema refaz a classificação em segundo plano, em alguns instantes. Várias mudanças seguidas viram um único cálculo. Na lista, o gestor vê quando a classificação foi atualizada pela última vez e pode clicar em **"Recalcular agora"** para forçar a atualização. Para isso, o serviço de tarefas em segundo plano da plataforma precisa estar funcionando; se estiver parado, use o botão. Nos editais que já existem, a primeira classificação é calculada na atualização do sistema.
+- **Notas fixas na avaliação técnica**: o gestor pode definir as notas permitidas por critério, como `0,5,10`. No modo fixo, a pessoa avaliadora seleciona uma nota da lista e o sistema rejeita valores fora das opções, inclusive em rascunhos. O modo de pontuação e as opções ficam bloqueados após o início das avaliações.
+
 ### Correções
 - **Oportunidade apenas para divulgação**: no modal de criação de oportunidade, o checkbox deixa de ser exibido como obrigatório. O campo permanece opcional, desmarcado por padrão, e a oportunidade pode ser criada sem marcá-lo.
 - **Colunas de correção nas listas**: nota original, nota corrigida e diferença só aparecem nas listas de avaliações e de inscritos quando a fase já tem designação de correção. Sem designação, essas colunas ficam ocultas.
@@ -21,9 +29,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Substituição do corretor designado**: ao trocar o corretor, o escopo ou a visibilidade, o botão Salvar designações fica disponível e grava a substituição. Antes, o botão ficava bloqueado porque a linha já designada não podia ser marcada.
 - **Escopo liberado na designação**: quando a designação libera só alguns critérios, o corretor designado corrige apenas esses critérios. Quando libera só alguns campos, a correção mostra apenas os campos liberados, e os dados não liberados deixam de aparecer para o corretor na ficha da inscrição. A alteração direta da avaliação pelo corretor designado passa a ser recusada, para a correção seguir o escopo da designação.
 - **Salvamento da correção com escopo parcial**: alterar a nota de um critério liberado falhava com a mensagem "Critérios fora do escopo liberado: status". A correção técnica passa a salvar a nota dos critérios liberados.
+- **Desempate por critérios**: o desempate deixa de gerar um aviso interno quando alguma inscrição não tem o campo do critério preenchido. Em alguns ambientes, esse aviso impedia a lista de carregar.
 
 ### Melhorias não funcionais
 - Testes de regressão para colunas e planilhas de correção, visibilidade das colunas sem designação, `publicityOnly` opcional, limite de inscrições por agente, escopo do corretor designado (bloqueio de PATCH direto e filtro da ficha), modal de designação e salvamento técnico com escopo parcial.
+- Novos testes automáticos para a classificação com cotas: a ordem nas fases seguintes, a atualização sozinha e o que cada perfil pode ver. Os testes também passaram a apagar os arquivos que criam, o que evitava falhas aleatórias.
 
 ## [7.9.0] - 2026-12-09
 
@@ -73,6 +83,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Melhorias não funcionais
 - Adiciona testes automatizados para os filtros de tipo de proponente e faixa/linha e para a correção de duplicação de gráficos personalizados nos relatórios  
 - No build Docker, o `pnpm install` deixa de usar `--frozen-lockfile`, permitindo resolver o lockfile na imagem quando necessário
+
+## [7.8.27] - 2026-12-15
+### Correções
+- Corrige o erro 500 ao abrir a avaliação ou a ficha de uma inscrição cujo recurso foi devolvido a rascunho e enviado de novo: o reenvio fazia a inscrição de recurso apontar para ela mesma como próxima fase (`nextPhaseRegistrationId`), e a verificação de quem pode ver a inscrição e o recálculo das permissões seguiam essa sequência sem fim até estourar a pilha. O reenvio passa a deixar o recurso sem próxima fase, desfazendo também o vínculo com a inscrição removida, e a verificação de permissão e o recálculo passam a ignorar a inscrição que aponta para si mesma, de modo que dados já afetados deixam de derrubar a página
+- Corrige a fase de avaliação sem inscrições em editais criados a partir de modelo, movendo a configuração de avaliação da fase sem formulário para a coleta de dados
 
 ## [7.8.26] - 2026-12-04
 ### Correções

@@ -3752,4 +3752,39 @@ $$
         __exec('ALTER TABLE registration_appeal_review ADD COLUMN IF NOT EXISTS appeal_evaluation_id INT REFERENCES registration_evaluation (id) ON DELETE CASCADE');
         __exec('CREATE INDEX IF NOT EXISTS idx_registration_appeal_review_appeal_evaluation_id ON registration_appeal_review (appeal_evaluation_id) WHERE appeal_evaluation_id IS NOT NULL');
     },
+
+    // Classificação final com cotas espelhada nas fases seguintes à avaliação técnica.
+    // quota_rank: posição gravada; quota_ranking_data: motivo da posição;
+    // quota_ranking_state: controle de recálculo (uma linha por fase técnica).
+    'create quota ranking columns and state table' => function () {
+        if (!__column_exists('registration', 'quota_rank')) {
+            __exec("ALTER TABLE registration ADD COLUMN quota_rank INTEGER NULL");
+        }
+
+        if (!__column_exists('registration', 'quota_ranking_data')) {
+            __exec("ALTER TABLE registration ADD COLUMN quota_ranking_data JSON NULL");
+        }
+
+        __try("CREATE INDEX registration_opportunity_quota_rank_idx ON registration (opportunity_id, quota_rank)");
+
+        if (!__table_exists('quota_ranking_state')) {
+            __exec("CREATE TABLE quota_ranking_state (
+                phase_id INTEGER NOT NULL PRIMARY KEY,
+                dirty_at TIMESTAMP(6) WITHOUT TIME ZONE NULL,
+                computing_started_at TIMESTAMP(6) WITHOUT TIME ZONE NULL,
+                computed_at TIMESTAMP(6) WITHOUT TIME ZONE NULL
+            )");
+        }
+    },
+
+    'move para a coleta a configuração de avaliação deixada em fase sem formulário e sem inscrições' => function() use ($app) {
+        $result = \OpportunityPhases\Module::moveEvaluationConfigurationsFromEmptyPhasesToDataCollection($app);
+
+        foreach ($result['deferred'] as $opportunity_id => $error) {
+            echo "Redistribuição da oportunidade {$opportunity_id} deixada para o job: {$error}\n";
+        }
+
+        echo "Configurações de avaliação movidas para a coleta: {$result['moved']}\n";
+    },
+
 ] + $updates ;

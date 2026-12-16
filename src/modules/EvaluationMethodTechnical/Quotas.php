@@ -55,6 +55,7 @@ use Symfony\Component\Cache\Exception\InvalidArgumentException;
  * @property array $geoLocations = []
  * @property bool $considerQuotasInGeneralList = false
  * @property array $registrationFields = []
+ * @property array $rankingInfo = []
  * 
  * @package EvaluationMethodTechnical
  */
@@ -97,6 +98,14 @@ class Quotas {
      * @var array
      */
     protected array $registrationFields = [];
+
+    /**
+     * Informações extras da classificação, por id de inscrição, usadas para gravar o motivo da posição:
+     * replacedBy, belowCutoff e withinVacancies.
+     *
+     * @var array
+     */
+    protected array $rankingInfo = [];
 
     protected static array $instances = [];
         
@@ -452,6 +461,8 @@ class Quotas {
     }
 
     public function getRegistrationsOrderByScoreConsideringQuotas(): array {
+        $this->rankingInfo = [];
+
         // obtendo as inscrições ordenadas pela pontuação considerando critérios de desempate
         $registrations = $this->getRegistrationsForQuotaSorting();
         $registrations = $this->tiebreaker($registrations);
@@ -476,6 +487,7 @@ class Quotas {
         // agrupa as inscrições por faixa
         foreach($registrations as $registration) {
             if($registration->score < $this->cutoffScore) {
+                $this->rankingInfo[$registration->id]['belowCutoff'] = true;
                 continue;
             }
             
@@ -546,6 +558,13 @@ class Quotas {
                             if(!$this->isRegistrationInArray($registration, $range_result[$range]) && in_array($registration_region, $regions_with_vacancies)) {
                                 $geo_count_results[$registration_region] = ($geo_count_results[$registration_region] ?? 0) + 1;
                                 $geo_count_results[$region] = ($geo_count_results[$region] ?? 0) - 1;
+                                $replaced_by_region = $range_result[$range][$key_of_registration_to_exclude] ?? null;
+                                if ($replaced_by_region) {
+                                    $this->rankingInfo[$replaced_by_region->id]['replacedBy'] = [
+                                        'number' => $registration->number,
+                                        'reason' => 'region'
+                                    ];
+                                }
                                 $range_result[$range][$key_of_registration_to_exclude] = $registration;
                             }
                         }
@@ -670,6 +689,12 @@ class Quotas {
                 $result[] = $reg;
             }
         }
+
+        // dentro das vagas: as inscrições que ocuparam alguma vaga ao final da distribuição
+        $numbers_within_vacancies = array_flip(array_map(fn($reg) => (string) $reg->number, $result));
+        foreach($registrations as $registration) {
+            $this->rankingInfo[$registration->id]['withinVacancies'] = isset($numbers_within_vacancies[(string) $registration->number]);
+        }
         
         $result = $this->tiebreaker($result);
 
@@ -696,6 +721,10 @@ class Quotas {
         $registration->usingQuota = true;
 
         if ($replaced_registration) {
+            $this->rankingInfo[$replaced_registration->id]['replacedBy'] = [
+                'number' => $registration->number,
+                'reason' => 'quota'
+            ];
             $this->registrationFields[$registration->id]['usingQuota'] = $quota_slug . "\n" . sprintf(i::__("(substituindo %s)"), $replaced_registration->number);
         } else {
             $this->registrationFields[$registration->id]['usingQuota'] = $quota_slug;
@@ -946,8 +975,8 @@ class Quotas {
                 }
 
                 if($selected->fieldType == 'select') {
-                    $registration1Has = in_array($registration1->{$tiebreaker->criterionType}, $tiebreaker->preferences);
-                    $registration2Has = in_array($registration2->{$tiebreaker->criterionType}, $tiebreaker->preferences);
+                    $registration1Has = in_array($registration1->{$tiebreaker->criterionType} ?? null, $tiebreaker->preferences);
+                    $registration2Has = in_array($registration2->{$tiebreaker->criterionType} ?? null, $tiebreaker->preferences);
                     
                     if($registration1Has) {
                         $this->saveRegistrationTiebreaker($registration1, $tiebreaker);
