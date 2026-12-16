@@ -2,7 +2,7 @@
    moved up to the accordion title. The shared components cannot change, so the
    original headers are hidden only inside this phase template (scoped classes). */
 
-.opportunity-data-collection__category .opportunity-category__header,
+.opportunity-data-collection__category-section .opportunity-category__header,
 .opportunity-data-collection__proponent-types .opportunity-proponent-types > h4,
 .opportunity-data-collection__ranges .opportunity-ranges-config__header > h4,
 .opportunity-data-collection__status .opportunity-phase-config-status > h3 {
@@ -59,4 +59,12 @@
     .opportunity-phase-section > .mc-accordion .mc-accordion__icon {
         justify-content: center;
     }
+}
+
+/* Titles that carry a help icon (faq-info renders a block-level popover root):
+   keep icon and text on the same line. */
+.opportunity-phase-section > .mc-accordion .opportunity-phase-section__title {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.25rem;
 }

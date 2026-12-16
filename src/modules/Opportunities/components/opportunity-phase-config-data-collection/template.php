@@ -86,10 +86,10 @@ $this->import('
             </mc-accordion>
         </div>
 
-        <div class="col-12 opportunity-data-collection__category opportunity-phase-section">
+        <div class="col-12 opportunity-data-collection__category-section opportunity-phase-section">
             <mc-accordion v-if="phase.isFirstPhase" :withText="true">
                 <template #title>
-                    <span class="bold">
+                    <span class="bold opportunity-phase-section__title">
                         <?= i::__("Categorias do edital") ?>
                         <?php $this->info('editais-oportunidades -> configuracoes -> categorias-edital') ?>
                     </span>
@@ -116,7 +116,7 @@ $this->import('
         <div class="col-12 opportunity-data-collection__ranges opportunity-phase-section" v-if="phase.isFirstPhase">
             <mc-accordion :withText="true">
                 <template #title>
-                    <span class="bold">
+                    <span class="bold opportunity-phase-section__title">
                         <?= i::__('Configuração de faixas/linhas') ?>
                         <?php $this->info('editais-oportunidades -> configuracoes -> faixas-linhas') ?>
                     </span>
