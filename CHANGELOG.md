@@ -5,7 +5,7 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.9.1] - 2026-12-16
 
 ### Novas Funcionalidades
 - **Lista de inscrições na mesma ordem da classificação final**: quando o edital usa cotas na avaliação técnica, as listas das fases seguintes (incluindo o recurso e a publicação final), a aba pública de Resultados e a planilha exportada passam a seguir a **mesma ordem da classificação da fase técnica**. Antes, essas listas ordenavam apenas pela nota, e a ordem podia ficar diferente: quem entrou por cota com nota menor aparecia mais abaixo, mesmo estando classificado dentro das vagas.
