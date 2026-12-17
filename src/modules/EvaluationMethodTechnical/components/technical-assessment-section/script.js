@@ -32,7 +32,7 @@ app.component('technical-assessment-section', {
 
     computed: {
         hasEvaluationsStarted() {
-            return this.entity.hasStartedEvaluations ?? $MAPAS.config.technicalAssessmentsection.hasEvaluationsStarted;
+            return !!this.entity?.hasStartedEvaluations;
         },
         scoreMode() {
             return this.entity.scoreMode || 'typed';
@@ -41,7 +41,7 @@ app.component('technical-assessment-section', {
             return $MAPAS.config.technicalAssessmentsection.isAdmin;
         },
         canDeleteCriteriaAndSections() {
-            return $MAPAS.config.technicalAssessmentsection.canDeleteCriteriaAndSections;
+            return this.isAdmin || !this.hasEvaluationsStarted;
         },
         maxScore() {
             let totalScore = 0;

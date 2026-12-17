@@ -344,6 +344,20 @@ class Module extends \MapasCulturais\EvaluationMethod
 
         $self = $this;
 
+        $app->hook('entity(EvaluationMethodConfiguration).jsonSerialize', function (&$result) {
+            if ($this->definition?->slug === 'qualification') {
+                $result['hasStartedEvaluations'] = $this->hasStartedEvaluations();
+            }
+        });
+
+        $app->hook('entity(EvaluationMethodConfiguration).get(hasStartedEvaluations)', function (&$value) {
+            $value = $this->definition?->slug === 'qualification' && $this->hasStartedEvaluations();
+        });
+
+        $app->hook('module(OpportunityPhases).evaluationPhaseData', function (&$properties) {
+            $properties .= ',criteria,sections,hasStartedEvaluations';
+        });
+
         $app->hook('template(opportunity.registrations.registration-list-actions-entity-table):begin', function($entity){
             if($em = $entity->evaluationMethodConfiguration){
                 if($em->getEvaluationMethod()->slug == "qualification"){
