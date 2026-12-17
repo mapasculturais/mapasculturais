@@ -7,6 +7,7 @@ app.component('mc-collapsible', {
 
     props: {
         open: { type: Boolean, default: false },
+        classes: { type: [String, Array, Object], required: false },
     },
 
     data() {
