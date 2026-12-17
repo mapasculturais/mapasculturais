@@ -5,7 +5,7 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [UNRELEASED] - 2026-12-17
+## [UNRELEASED]
 
 ### Melhorias
 - **Configuração de fases: datas no topo e recurso por checkbox**: reorganiza a aba Configuração de fases (BaseV2) sem mudar regras: ao abrir uma fase, o primeiro conteúdo é o bloco **"Datas da fase"**, aberto por padrão e recolhível, com as datas da fase, a **data de publicação dos resultados** na mesma linha (com "Publicar automaticamente") e, quando o recurso está ativo, as **datas do recurso**; a criação do recurso, que era por botão no corpo da fase, passa a ser por **checkbox** nesse bloco, nas fases de avaliação e de publicação final — marcar cria, desmarcar pede confirmação e exclui; em fluxo contínuo a criação fica oculta nas duas fases (a publicação final deixava de oferecer uma criação que o servidor recusava); o corpo do recurso (formulário, comissões, opções, status e publicação) continua abaixo, sem datas duplicadas.
