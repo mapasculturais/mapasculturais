@@ -81,7 +81,6 @@ $this->import('
                             </template>
                         </entity-field>
                     </div>
-                    <?php $this->applyTemplateHook('opportunity-data-collection-config','end')?>
                 </template>
             </mc-accordion>
         </div>
