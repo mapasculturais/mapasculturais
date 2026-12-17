@@ -22,6 +22,13 @@ class Workplan extends \MapasCulturais\Controller
         }
 
         $registration = $app->repo(Registration::class)->find($this->data['id']);
+
+        if (!$registration) {
+            $app->pass();
+        }
+
+        (new WorkplanService())->checkRegistrationPermission($registration, 'view');
+
         $workplan = $app->repo(EntitiesWorkplan::class)->findOneBy(['registration' => $registration->id]);
 
         $data = [
@@ -44,21 +51,32 @@ class Workplan extends \MapasCulturais\Controller
 
         $app = App::i();
 
-        $app->disableAccessControl();
-
-        if (!$this->data['registrationId']) {
+        if (empty($this->data['registrationId'])) {
             $app->pass();
         }
 
         $registration = $app->repo(Registration::class)->find($this->data['registrationId']);
+
+        if (!$registration) {
+            $app->pass();
+        }
+
+        $workplanService = new WorkplanService();
+
+        // A permissão é verificada na inscrição antes de desligar o controle de acesso,
+        // que continua desligado só para gravar as entidades do plano (meta e entrega)
+        $workplanService->checkRegistrationPermission($registration, 'modify');
+
+        $app->disableAccessControl();
+
         $workplan = $app->repo(EntitiesWorkplan::class)->findOneBy(['registration' => $registration->id]);
         $app->em->beginTransaction();
         try {
-            $workplanService = new WorkplanService();
             $workplan = $workplanService->save($registration, $workplan, $this->data);
             $app->em->commit();
         } catch(\Exception $e) {
             $app->em->rollback();
+            $app->enableAccessControl();
             $this->json(['error' => $e->getMessage()], 400);
         }
         
@@ -83,6 +101,8 @@ class Workplan extends \MapasCulturais\Controller
         $goal = $app->repo(Goal::class)->find($this->data['id']);
 
         if ($goal) {
+            (new WorkplanService())->checkRegistrationPermission($goal->workplan->registration, 'modify');
+
             $app->em->remove($goal);
             $app->em->flush(); 
 
@@ -103,6 +123,8 @@ class Workplan extends \MapasCulturais\Controller
         $delivery = $app->repo(Delivery::class)->find($this->data['id']);
 
         if ($delivery) {
+            (new WorkplanService())->checkRegistrationPermission($delivery->goal->workplan->registration, 'modify');
+
             $app->em->remove($delivery);
             $app->em->flush(); 
 
