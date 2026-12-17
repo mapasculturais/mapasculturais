@@ -1,0 +1,68 @@
+/**
+ * opportunity-phase-dates-block (#177, R10): "Datas" accordion, open by default,
+ * at the top of the phase configuration. The component only wraps slot content.
+ * This file is enqueued automatically by the component mechanism.
+ *
+ * The scoped overrides below mirror the neighboring accordions of the same page
+ * (execution-term-config/style.css, _seals-certifier.scss): without them the
+ * mc-accordion base caps the header and content at 870px and reserves a 30px
+ * column for the icon, which does not fit the "Expandir/Diminuir" label.
+ * The base file itself is not changed — other consumers depend on it.
+ */
+
+/* Outside a grid the global [class*="col-"] { float: left } rule shrinks the root
+   to its content (see execution-term-config/style.css). Full width keeps the
+   accordion aligned with the other sections of the page. */
+.opportunity-phase-dates-block {
+    width: 100%;
+}
+
+/* The mc-accordion base caps the title at 14px (_mc-accordion.scss). The titles
+   of the other phase sections (e.g. "Comissões de avaliação") are h3, sized by
+   the theme at $font-size-md = 1.5rem (0.settings/_global.scss). Mirror that
+   size here so "Datas da fase" matches them. The theme base is not changed. */
+.opportunity-phase-dates-block .mc-accordion__title {
+    font-size: var(--mc-font-size-md);
+}
+
+.opportunity-phase-dates-block .mc-accordion {
+    background-color: transparent;
+}
+
+.opportunity-phase-dates-block .mc-accordion__header {
+    background-color: transparent;
+    border-bottom: var(--mc-border-hairline) var(--mc-gray-300);
+    grid-template-columns: 1fr 7.75rem;
+    max-width: 100%;
+    padding: 0.5rem 0 1rem;
+}
+
+.opportunity-phase-dates-block .mc-accordion__content {
+    background-color: transparent;
+    max-width: 100%;
+    padding: 1rem 0;
+}
+
+.opportunity-phase-dates-block .mc-accordion__icon {
+    align-items: center;
+    color: var(--mc-primary-500);
+    display: flex;
+    gap: 0.25rem;
+    justify-content: flex-end;
+}
+
+.opportunity-phase-dates-block .mc-accordion__icon label {
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.1875rem;
+}
+
+@media (max-width: 488px) {
+    .opportunity-phase-dates-block .mc-accordion__header {
+        grid-template-columns: 1fr;
+    }
+
+    .opportunity-phase-dates-block .mc-accordion__icon {
+        justify-content: center;
+    }
+}

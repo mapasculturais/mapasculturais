@@ -5,10 +5,15 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [UNRELEASED]
+
+### Melhorias
+- **Configuração de fases: datas no topo e recurso por checkbox**: reorganiza a aba Configuração de fases (BaseV2) sem mudar regras: ao abrir uma fase, o primeiro conteúdo é o bloco **"Datas da fase"**, aberto por padrão e recolhível, com as datas da fase, a **data de publicação dos resultados** na mesma linha (com "Publicar automaticamente") e, quando o recurso está ativo, as **datas do recurso**; a criação do recurso, que era por botão no corpo da fase, passa a ser por **checkbox** nesse bloco, nas fases de avaliação e de publicação final — marcar cria, desmarcar pede confirmação e exclui; em fluxo contínuo a criação fica oculta nas duas fases (a publicação final deixava de oferecer uma criação que o servidor recusava); o corpo do recurso (formulário, comissões, opções, status e publicação) continua abaixo, sem datas duplicadas.
+- **Seções recolhíveis na configuração de fases**: todas as seções internas de uma fase aberta ganham **Expandir/Diminuir** e passam a nascer recolhidas — comissões, configuração do método de avaliação, avaliação automática por selos, campos visíveis aos avaliadores, status, publicação de resultados, autoaplicação, limites, categorias, tipos de proponente e faixas —, com títulos no tamanho padronizado; a **etapa de recurso**, quando ativa, também é uma seção recolhível com os blocos "Recurso" e "Resposta do recurso" dentro, que passam a exibir Expandir/Diminuir.
 
 ### Correções
 - **Menu das fichas de agente, espaço, evento e projeto**: em alguns ambientes publicados, as abas de topo (Perfil, Portfólio, Público e similares) apareciam coladas na margem esquerda da tela, em vez de alinhadas ao conteúdo abaixo. Agora o layout fica igual ao esperado, com o menu na mesma coluna do texto da ficha.
+- **Datas do recurso em fluxo contínuo com data final**: os campos "Data de término" do recurso e da resposta aparecem no bloco de datas do recurso quando o edital é de fluxo contínuo com a data final habilitada, pela mesma regra da fase principal. Antes ficavam ocultos nesse caso, enquanto o resumo "Data final" da etapa de recurso afirmava que havia data final.
 
 ## [7.9.1] - 2026-12-16
 
