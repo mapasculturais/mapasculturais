@@ -101,6 +101,48 @@ class Delivery extends \MapasCulturais\Entity {
         ];
     }
 
+    /**
+     * Inscrição (da primeira fase) dona do plano de trabalho desta entrega.
+     */
+    protected function getWorkplanRegistration(): ?\MapasCulturais\Entities\Registration
+    {
+        return $this->goal?->workplan?->registration;
+    }
+
+    /**
+     * As permissões da entrega seguem as da inscrição dona do plano de trabalho
+     * (ver WorkplanService::userCan): quem vê a inscrição vê a entrega; quem pode
+     * modificar a inscrição, ou preenche a fase de monitoramento, pode alterar.
+     *
+     * Antes, a visualização seguia a regra padrão (status > 0 libera para todos,
+     * inclusive visitantes) e o dono alterava a entrega mesmo após o envio.
+     */
+    protected function userCanOnRegistration($user, string $action): bool
+    {
+        $registration = $this->getWorkplanRegistration();
+        if (!$registration) {
+            return false;
+        }
+
+        return (new \OpportunityWorkplan\Services\WorkplanService())->userCan($registration, $action, $user);
+    }
+
+    protected function canUserView($user) {
+        return $this->userCanOnRegistration($user, 'view');
+    }
+
+    protected function canUserCreate($user) {
+        return $this->userCanOnRegistration($user, 'modify');
+    }
+
+    protected function canUserModify($user) {
+        return $this->userCanOnRegistration($user, 'modify');
+    }
+
+    protected function canUserRemove($user) {
+        return $this->userCanOnRegistration($user, 'modify');
+    }
+
     public function jsonSerialize(): array
     {
         $metadatas = $this->getMetadata();
