@@ -102,67 +102,45 @@ class Delivery extends \MapasCulturais\Entity {
     }
 
     /**
-     * Verifica se o usuário pode modificar esta entrega.
-     *
-     * Além da verificação padrão de dono (EntityOwnerAgent._canUser),
-     * também permite se o usuário está preenchendo uma fase de monitoramento
-     * (prestação de informações) vinculada ao plano de trabalho desta entrega.
+     * Inscrição (da primeira fase) dona do plano de trabalho desta entrega.
      */
-    protected function canUserModify($user) {
-        // 1. Verificação padrão de dono via EntityOwnerAgent
-        if ($this->_canUser($user, 'modify')) {
-            return true;
-        }
+    protected function getWorkplanRegistration(): ?\MapasCulturais\Entities\Registration
+    {
+        return $this->goal?->workplan?->registration;
+    }
 
-        // 2. Atravessa a cadeia Delivery → Goal → Workplan → Registration
-        $goal = $this->goal;
-        if (!$goal) {
-            return false;
-        }
-
-        $workplan = $goal->workplan;
-        if (!$workplan) {
-            return false;
-        }
-
-        $registration = $workplan->registration;
+    /**
+     * As permissões da entrega seguem as da inscrição dona do plano de trabalho
+     * (ver WorkplanService::userCan): quem vê a inscrição vê a entrega; quem pode
+     * modificar a inscrição, ou preenche a fase de monitoramento, pode alterar.
+     *
+     * Antes, a visualização seguia a regra padrão (status > 0 libera para todos,
+     * inclusive visitantes) e o dono alterava a entrega mesmo após o envio.
+     */
+    protected function userCanOnRegistration($user, string $action): bool
+    {
+        $registration = $this->getWorkplanRegistration();
         if (!$registration) {
             return false;
         }
 
-        // 3. Procura fases de monitoramento onde o usuário está preenchendo.
-        //    Monitoring registrations têm o mesmo número da original mas estão
-        //    na oportunidade de reporting phase (isReportingPhase = true).
-        $app = \MapasCulturais\App::i();
+        return (new \OpportunityWorkplan\Services\WorkplanService())->userCan($registration, $action, $user);
+    }
 
-        // Oportunidade original (first phase)
-        $original_opportunity = $registration->opportunity->firstPhase
-            ?: $registration->opportunity;
+    protected function canUserView($user) {
+        return $this->userCanOnRegistration($user, 'view');
+    }
 
-        // Oportunidades filhas que são fases de prestação de informações
-        $children_opportunities = $original_opportunity->getChildren();
-        $reporting_opportunity_ids = [];
+    protected function canUserCreate($user) {
+        return $this->userCanOnRegistration($user, 'modify');
+    }
 
-        foreach ($children_opportunities as $child) {
-            if ($child->isReportingPhase) {
-                $reporting_opportunity_ids[] = $child->id;
-            }
-        }
+    protected function canUserModify($user) {
+        return $this->userCanOnRegistration($user, 'modify');
+    }
 
-        if (!empty($reporting_opportunity_ids)) {
-            $monitoring_registrations = $app->repo('Registration')->findBy([
-                'opportunity' => $reporting_opportunity_ids,
-                'number'      => $registration->number,
-            ]);
-
-            foreach ($monitoring_registrations as $monitoring) {
-                if ($monitoring->canUser('modify', $user)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+    protected function canUserRemove($user) {
+        return $this->userCanOnRegistration($user, 'modify');
     }
 
     public function jsonSerialize(): array
