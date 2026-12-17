@@ -41,6 +41,10 @@ $entity = $this->controller->requestedEntity;
             </div>
             <?php $this->applyTemplateHook('registration-list-actions', 'after', ['entity' => $entity]); ?>
         </template>
+        <div class="col-12 opportunity-registration-table__quota-ranking" v-if="quotaRankingConfig?.canManage && quotaRankingState?.active">
+            <span>{{ quotaRankingStatusText() }}</span>
+            <button type="button" class="button button--text button--sm" @click="recalculateQuotaRanking()">{{ text('recalcular classificação') }}</button>
+        </div>
         <div class="col-12"> 
             <entity-table controller="opportunity" endpoint="findRegistrations" :identifier="identifier" type="registration" :query="query" :limit="100" :sort-options="sortOptions" :order="order" :select="select" :headers="headers" phase:="phase" :columns-config-entity="phase" required="number,options" :visible="visible" :raw-processor="rawProcessor" @clear-filters="clearFilters" @remove-filter="removeFilter($event)" show-index :hide-filters="hideFilters" :hide-sort="hideSort" :hide-actions='hideActions' :hide-header="hideHeader" :disable-columns-config="disableColumnsConfig">
                 <template #title>
@@ -164,7 +168,9 @@ $entity = $this->controller->requestedEntity;
                 </template>
 
                 <template #averageCorrectedScore="{entity}">
-                    {{ formatScoreColumn(entity.averageCorrectedScore) }}
+                    <template v-if="entity.averageCorrectedScore !== null && entity.averageCorrectedScore !== undefined && entity.averageCorrectedScore !== ''">
+                        {{ formatScoreColumn(entity.averageCorrectedScore) }}
+                    </template>
                 </template>
 
                 <template #scoreDifference="{entity}">
@@ -176,7 +182,6 @@ $entity = $this->controller->requestedEntity;
                             : (entity.scoreDifference < 0 ? 'danger__color' : '')">
                         {{ formatScoreColumn(entity.scoreDifference) }}
                     </span>
-                    <span v-else>-</span>
                 </template>
 
                 <template #agent="{entity}">

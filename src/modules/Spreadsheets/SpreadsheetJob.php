@@ -166,7 +166,16 @@ abstract class SpreadsheetJob extends JobType
                         
                         $new_data[] = implode(', ', $middle_data);
                     } else {
-                        $new_data[] = isset($data[$prop]) ? $data[$prop] : null; 
+                        $value = isset($data[$prop]) ? $data[$prop] : null;
+                        // fromArray ignora 0 por comparação frouxa com null.
+                        // Zero é um valor válido nas colunas de nota da tabela.
+                        if (
+                            in_array($prop, ['averageOriginalScore', 'averageCorrectedScore', 'scoreDifference', 'originalScore', 'correctedScore'], true)
+                            && ($value === 0 || $value === 0.0 || $value === '0' || $value === '0.0')
+                        ) {
+                            $value = '0';
+                        }
+                        $new_data[] = $value;
                     }
                 }
                 foreach($new_data as $colIndex => &$value) {

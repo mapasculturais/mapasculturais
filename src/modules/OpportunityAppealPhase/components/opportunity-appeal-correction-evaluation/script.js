@@ -298,8 +298,13 @@ app.component('opportunity-appeal-correction-evaluation', {
                         ...(current && typeof current === 'object' ? current : {}),
                     };
                 }
-            } else if (this.isSimple || this.isTechnical) {
+            } else if (this.isSimple) {
                 this.formData.data.status = this.formData.data.status ?? '';
+                this.formData.data.obs = this.formData.data.obs ?? '';
+            } else if (this.isTechnical) {
+                // status pertence ao método simples; no técnico ele não é critério
+                // e, com escopo parcial, o salvamento rejeita a chave.
+                delete this.formData.data.status;
                 this.formData.data.obs = this.formData.data.obs ?? '';
             } else if (this.isQualification) {
                 for (const criterion of this.criteriaList) {
@@ -546,6 +551,16 @@ app.component('opportunity-appeal-correction-evaluation', {
             }
         },
 
+        correctionPayload() {
+            const data = { ...this.formData.data };
+
+            if (this.isTechnical) {
+                delete data.status;
+            }
+
+            return data;
+        },
+
         async extractErrorMessage(res) {
             try {
                 const data = await res.json();
@@ -576,7 +591,7 @@ app.component('opportunity-appeal-correction-evaluation', {
                 const api = new API('registrationevaluation');
                 const url = api.createUrl('applyAppealCorrection', { id: this.environment.evaluationId });
                 const res = await api.POST(url, {
-                    evaluationData: { ...this.formData.data },
+                    evaluationData: this.correctionPayload(),
                     draft: true,
                 });
 
@@ -605,7 +620,7 @@ app.component('opportunity-appeal-correction-evaluation', {
                 const api = new API('registrationevaluation');
                 const url = api.createUrl('applyAppealCorrection', { id: this.environment.evaluationId });
                 const res = await api.POST(url, {
-                    evaluationData: { ...this.formData.data },
+                    evaluationData: this.correctionPayload(),
                     draft: false,
                 });
 

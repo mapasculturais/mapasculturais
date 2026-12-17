@@ -180,14 +180,20 @@ if ($has_seal_exemption_config) {
 $score_method = ResultFormatter::methodForOpportunity($opportunity);
 $score_labels = ResultFormatter::headerLabels($score_method, 'slot');
 
-$score_slot_headers = [
-    [ 'text' => $score_labels['original'], 'value' => 'evaluation?.originalScore', 'slug' => 'originalScore'],
-    [ 'text' => $score_labels['corrected'], 'value' => 'evaluation?.correctedScore', 'slug' => 'correctedScore'],
-];
+$score_slot_headers = [];
+$has_appeal_reviews = ResultFormatter::opportunityHasAppealReviews($opportunity);
 
-// CA-18: "Diferença" somente no método técnico.
-if ($score_labels['difference'] !== null) {
-    $score_slot_headers[] = [ 'text' => $score_labels['difference'], 'value' => 'evaluation?.scoreDifference', 'slug' => 'scoreDifference'];
+// Colunas de correção só entram na lista quando a fase já tem designação.
+if ($has_appeal_reviews) {
+    $score_slot_headers = [
+        [ 'text' => $score_labels['original'], 'value' => 'evaluation?.originalScore', 'slug' => 'originalScore'],
+        [ 'text' => $score_labels['corrected'], 'value' => 'evaluation?.correctedScore', 'slug' => 'correctedScore'],
+    ];
+
+    // CA-18: "Diferença" somente no método técnico.
+    if ($score_labels['difference'] !== null) {
+        $score_slot_headers[] = [ 'text' => $score_labels['difference'], 'value' => 'evaluation?.scoreDifference', 'slug' => 'scoreDifference'];
+    }
 }
 
 $headers = [
@@ -231,5 +237,6 @@ $this->jsObject['config']['opportunityEvaluationsTable'] = [
     // R06 (#131) — CA-18: método das colunas de correção e presença da
     // coluna "Diferença" (somente técnico) — consumido pelo template.
     'appealScoreMethod' => $score_method,
-    'appealScoreShowDifference' => ResultFormatter::showDifference($score_method),
+    'appealScoreShowDifference' => $has_appeal_reviews && ResultFormatter::showDifference($score_method),
+    'appealScoreColumnsVisible' => $has_appeal_reviews,
 ];

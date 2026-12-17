@@ -238,6 +238,26 @@ class Registration extends \MapasCulturais\Entity
     protected $eligible;
 
     /**
+     * Posição da inscrição na classificação final com cotas, gravada em segundo plano
+     * pelo EvaluationMethodTechnical\QuotaRanking e copiada para as fases seguintes à técnica.
+     *
+     * @var integer
+     *
+     * @ORM\Column(name="quota_rank", type="integer", nullable=true)
+     */
+    protected $quotaRank;
+
+    /**
+     * Motivo da posição na classificação (cotas, desempate, região, faixa, substituições).
+     * Dado sensível: só é devolvido pela API para quem controla ou avalia a fase.
+     *
+     * @var array
+     *
+     * @ORM\Column(name="quota_ranking_data", type="json", nullable=true)
+     */
+    protected $quotaRankingData;
+
+    /**
      * @var dateTime
      *
      * @ORM\Column(name="editable_until", type="datetime", nullable=true)
@@ -2184,16 +2204,13 @@ class Registration extends \MapasCulturais\Entity
             $opportunity->getUsersWithControl()
         );
         
-        if($this->nextPhaseRegistrationId){
-            $next_phase_registration = App::i()->repo('Registration')->find($this->nextPhaseRegistrationId);
-            if($next_phase_registration){
-                $_users = $next_phase_registration->getExtraPermissionCacheUsers();
-                if($_users){
-                    $users = array_merge($users, $_users);
-                }
+        if($next_phase_registration = $this->nextPhase){
+            $_users = $next_phase_registration->getExtraPermissionCacheUsers();
+            if($_users){
+                $users = array_merge($users, $_users);
             }
         }
-        
+
         return array_unique($users);
     }
 

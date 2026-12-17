@@ -16,14 +16,17 @@ use Tests\Abstract\TestCase;
 use Tests\Builders\PhasePeriods\ConcurrentEndingAfter;
 use Tests\Builders\PhasePeriods\Open;
 use Tests\Enums\EvaluationMethods;
+use Psr\Http\Message\ServerRequestInterface;
 use Tests\Traits\OpportunityBuilder;
 use Tests\Traits\RegistrationDirector;
+use Tests\Traits\RequestFactory;
 use Tests\Traits\UserDirector;
 
 class AppealApplyCorrectionTest extends TestCase
 {
     use OpportunityBuilder,
         RegistrationDirector,
+        RequestFactory,
         UserDirector;
 
     private function enableFlag(): void
@@ -434,6 +437,72 @@ class AppealApplyCorrectionTest extends TestCase
         $service = new Service();
         $this->expectException(PermissionDenied::class);
         $service->applyCorrection($scenario['reviewA'], ['c-1' => 9]);
+    }
+
+    /**
+     * Regressão: initFormDataByMethod() no front herdava `status: ''` do método
+     * simples; com escopo parcial o backend recusava o rascunho técnico.
+     */
+    function testSaveDraftIgnoresStrayStatusOnTechnicalPartialScope(): void
+    {
+        $scenario = $this->createCorrectionScenario();
+        $this->login($scenario['corrector']);
+
+        $service = new Service();
+        $review = $service->saveDraft($scenario['reviewA'], [
+            'c-1' => 10,
+            'status' => '',
+            'obs' => 'rascunho',
+        ]);
+
+        $this->assertEquals(RegistrationAppealReview::STATUS_DRAFT, (int) $review->status);
+        $this->assertEquals(10.0, (float) $review->correctedValue->{'c-1'});
+    }
+
+    function testApplyAppealCorrectionDraftIgnoresEmptyStatusInHttpPayload(): void
+    {
+        $scenario = $this->createCorrectionScenario();
+        $this->login($scenario['corrector']);
+
+        $response = $this->dispatchCorrectionRequest(
+            $scenario['slotA'],
+            ['c-1' => 9, 'status' => '', 'obs' => 'via api'],
+            draft: true
+        );
+
+        $this->assertEquals(200, $response['status'], 'Rascunho técnico com status vazio: ' . json_encode($response['json']));
+
+        $review = App::i()->repo(RegistrationAppealReview::class)->find($scenario['reviewA']->id);
+        $this->assertEquals(RegistrationAppealReview::STATUS_DRAFT, (int) $review->status);
+        $this->assertEquals(9.0, (float) $review->correctedValue->{'c-1'});
+    }
+
+    /**
+     * @return array{status: int, json: mixed}
+     */
+    private function dispatchCorrectionRequest(RegistrationEvaluation $slot, array $evaluation_data, bool $draft): array
+    {
+        return $this->dispatchHttp(
+            $this->requestFactory->POST('registrationevaluation', 'applyAppealCorrection', [$slot->id], [
+                'evaluationData' => $evaluation_data,
+                'draft' => $draft,
+            ])
+        );
+    }
+
+    /**
+     * @return array{status: int, json: mixed}
+     */
+    private function dispatchHttp(ServerRequestInterface $request): array
+    {
+        $app = App::i();
+        $app->reset();
+        $app->run($request, false);
+
+        return [
+            'status' => $app->response->getStatusCode(),
+            'json' => json_decode((string) $app->response->getBody(), true),
+        ];
     }
 
     function testSaveDraftDoesNotTouchOfficialScore(): void

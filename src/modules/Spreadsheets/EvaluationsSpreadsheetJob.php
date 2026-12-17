@@ -109,6 +109,13 @@ abstract class EvaluationsSpreadsheetJob extends SpreadsheetJob
                     continue;
                 }
 
+                // Colunas de correção entram pelo subcabeçalho do método, com
+                // os mesmos rótulos e a mesma presença da lista de avaliações.
+                if (in_array($property, ['originalScore', 'correctedScore', 'scoreDifference'], true)) {
+                    $total_properties--;
+                    continue;
+                }
+
                 $sub_header[$property] = $registration_class_name::getPropertyLabel($property) ?: $property;
             }
         }
@@ -452,12 +459,20 @@ abstract class EvaluationsSpreadsheetJob extends SpreadsheetJob
             return [];
         }
 
-        $labels = ResultFormatter::headerLabels(ResultFormatter::methodForOpportunity($job->owner), 'slot');
+        $method = ResultFormatter::methodForOpportunity($job->owner);
+        $labels = ResultFormatter::headerLabels($method, 'slot');
 
-        return [
+        $header = [
             'originalScore' => $labels['original'],
             'correctedScore' => $labels['corrected'],
         ];
+
+        // CA-18: "Diferença" somente no método técnico, como na lista.
+        if ($labels['difference'] !== null) {
+            $header['scoreDifference'] = $labels['difference'];
+        }
+
+        return $header;
     }
 
     /**
@@ -476,6 +491,7 @@ abstract class EvaluationsSpreadsheetJob extends SpreadsheetJob
         return [
             'originalScore' => $evaluation['originalScore'] ?? null,
             'correctedScore' => $evaluation['correctedScore'] ?? null,
+            'scoreDifference' => $evaluation['scoreDifference'] ?? null,
         ];
     }
 

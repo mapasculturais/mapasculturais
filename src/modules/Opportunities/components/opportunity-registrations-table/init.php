@@ -124,25 +124,29 @@ $default_headers = [
 // notas — na fase de recurso, o método da fase PRINCIPAL (ResultFormatter).
 $score_method = ResultFormatter::methodForOpportunity($phase);
 $score_labels = ResultFormatter::headerLabels($score_method, 'registration');
+$has_appeal_reviews = ResultFormatter::opportunityHasAppealReviews($phase);
 
-$default_headers[] = [
-    'text' => $score_labels['original'],
-    'value' => 'averageOriginalScore',
-    'slug' => 'averageOriginalScore',
-];
-$default_headers[] = [
-    'text' => $score_labels['corrected'],
-    'value' => 'averageCorrectedScore',
-    'slug' => 'averageCorrectedScore',
-];
-
-// CA-18: "Diferença" somente no método técnico.
-if ($score_labels['difference'] !== null) {
+// Colunas de correção só entram na lista quando a fase já tem designação.
+if ($has_appeal_reviews) {
     $default_headers[] = [
-        'text' => $score_labels['difference'],
-        'value' => 'scoreDifference',
-        'slug' => 'scoreDifference',
+        'text' => $score_labels['original'],
+        'value' => 'averageOriginalScore',
+        'slug' => 'averageOriginalScore',
     ];
+    $default_headers[] = [
+        'text' => $score_labels['corrected'],
+        'value' => 'averageCorrectedScore',
+        'slug' => 'averageCorrectedScore',
+    ];
+
+    // CA-18: "Diferença" somente no método técnico.
+    if ($score_labels['difference'] !== null) {
+        $default_headers[] = [
+            'text' => $score_labels['difference'],
+            'value' => 'scoreDifference',
+            'slug' => 'scoreDifference',
+        ];
+    }
 }
 
 if($phase->isReportingPhase || $phase->isFinalReportingPhase) {
@@ -353,9 +357,29 @@ $data['isAffirmativePoliciesActive'] = $phase->isAffirmativePoliciesActive();
 $data['hadTechnicalEvaluationPhase'] = $phase->hadTechnicalEvaluationPhase();
 $data['isTechnicalEvaluationPhase'] = ($phase->evaluationMethodConfiguration && $phase->evaluationMethodConfiguration->type->id == 'technical');
 
+// Classificação com cotas gravada (quotaRank) nas fases posteriores à técnica, por fase do edital.
+// A posição é pública (ordena a lista); o motivo (quotaRankingData) só vai para quem controla ou avalia a fase.
+$quota_ranking_phases = [];
+
+if (class_exists(\EvaluationMethodTechnical\QuotaRanking::class)) {
+    foreach (\EvaluationMethodTechnical\QuotaRankingHooks::technicalPhaseIds($phase) as $technical_phase_id) {
+        $technical_phase = $app->repo('Opportunity')->find($technical_phase_id);
+
+        foreach (\EvaluationMethodTechnical\QuotaRanking::followingPhases($technical_phase) as $following_phase) {
+            $quota_ranking_phases[$following_phase->id] = [
+                'canViewData' => $following_phase->canUser('@control') || $following_phase->canUser('viewEvaluations'),
+                'canManage' => $following_phase->canUser('@control'),
+            ];
+        }
+    }
+}
+
+$data['quotaRankingPhases'] = (object) $quota_ranking_phases;
+
 // R06 (#131) — CA-18: método que dá formato às colunas de correção (na fase
 // de recurso, o da fase principal) e presença da coluna "Diferença".
 $data['appealScoreMethod'] = $score_method;
-$data['appealScoreShowDifference'] = ResultFormatter::showDifference($score_method);
+$data['appealScoreShowDifference'] = $has_appeal_reviews && ResultFormatter::showDifference($score_method);
+$data['appealScoreColumnsVisible'] = $has_appeal_reviews;
 
 $this->jsObject['config']['opportunityRegistrationTable'] = $data;

@@ -50,6 +50,121 @@ class Module extends \MapasCulturais\Module {
             $result = $self->canDesignatedCorrectorAccessSlot($this, $user);
         });
 
+        // A correção passa por applyAppealCorrection, que respeita o escopo
+        // liberado. A alteração direta do slot pelo corretor designado
+        // contornaria critérios e campos que a designação não liberou.
+        $block_direct_slot_edit = function () use ($app, $self) {
+            /** @var Controllers\RegistrationEvaluation $this */
+            $slot = $this->requestedEntity;
+            if (!$slot instanceof RegistrationEvaluation || $app->user->is('guest')) {
+                return;
+            }
+
+            if ($self->designatedCorrectorMustUseCorrectionFlow($slot, $app->user)) {
+                $this->errorJson(i::__('A correção desta avaliação deve ser feita pelos critérios e campos liberados na designação.'), 403);
+            }
+        };
+        $app->hook('PATCH(registrationEvaluation.single):data', $block_direct_slot_edit);
+        $app->hook('PUT(registrationEvaluation.single):data', $block_direct_slot_edit);
+        $app->hook('PATCH(registrationevaluation.single):data', $block_direct_slot_edit);
+        $app->hook('PUT(registrationevaluation.single):data', $block_direct_slot_edit);
+
+        $app->hook('entity(Registration).jsonSerialize', function (&$result) use ($app, $self) {
+            /** @var Registration $this */
+            if (!is_array($result) || $app->user->is('guest')) {
+                return;
+            }
+
+            $released = $self->releasedFormFieldsForDesignatedCorrector($this, $app->user);
+            if ($released === null) {
+                return;
+            }
+
+            $self->filterRegistrationDataByReleasedFields($result, $released);
+        });
+
+        $app->hook('view.requestedEntity(Registration).result', function (&$result) use ($app, $self) {
+            if (!is_array($result) || $app->user->is('guest') || empty($result['id'])) {
+                return;
+            }
+
+            $registration = $app->repo('Registration')->find((int) $result['id']);
+            if (!$registration) {
+                return;
+            }
+
+            $released = $self->releasedFormFieldsForDesignatedCorrector($registration, $app->user);
+            if ($released === null) {
+                return;
+            }
+
+            $self->filterRegistrationDataByReleasedFields($result, $released);
+        });
+
+        $app->hook('ApiQuery(registration).findResult', function (&$result) use ($app, $self) {
+            if (!is_array($result) || $app->user->is('guest')) {
+                return;
+            }
+
+            foreach ($result as &$row) {
+                if (!is_array($row) && !is_object($row)) {
+                    continue;
+                }
+
+                $id = is_array($row) ? ($row['id'] ?? null) : ($row->id ?? null);
+                if (!$id) {
+                    continue;
+                }
+
+                $registration = $app->repo('Registration')->find((int) $id);
+                if (!$registration) {
+                    continue;
+                }
+
+                $released = $self->releasedFormFieldsForDesignatedCorrector($registration, $app->user);
+                if ($released === null) {
+                    continue;
+                }
+
+                if (is_array($row)) {
+                    $self->filterRegistrationDataByReleasedFields($row, $released);
+                } else {
+                    $as_array = (array) $row;
+                    $self->filterRegistrationDataByReleasedFields($as_array, $released);
+                    foreach ($as_array as $key => $value) {
+                        $row->$key = $value;
+                    }
+                    foreach (array_keys((array) $row) as $key) {
+                        if (!array_key_exists($key, $as_array)) {
+                            unset($row->$key);
+                        }
+                    }
+                }
+            }
+            unset($row);
+        });
+
+        $app->hook('entity(RegistrationEvaluation).jsonSerialize', function (&$result) use ($app, $self) {
+            /** @var RegistrationEvaluation $this */
+            if (!is_array($result) || $app->user->is('guest')) {
+                return;
+            }
+
+            $released = $self->releasedCriteriaForDesignatedCorrector($this, $app->user);
+            if ($released === null || !isset($result['evaluationData'])) {
+                return;
+            }
+
+            $data = (array) $result['evaluationData'];
+            $filtered = [];
+            foreach ($data as $key => $value) {
+                if ($key === 'obs' || $key === 'viability' || $key === 'uid' || in_array((string) $key, $released, true)) {
+                    $filtered[$key] = $value;
+                }
+            }
+            $result['evaluationData'] = $filtered;
+        });
+
         // Corretor designado precisa ver o formulário da inscrição (mesmos campos
         // que o avaliador original) para refazer a análise e corrigir a nota.
         $app->hook('entity(Registration).canUser(view)', function ($user, &$result) use ($self) {
@@ -559,6 +674,170 @@ class Module extends \MapasCulturais\Module {
      * formulário — necessário para o embed `registrationevaluationtionformview`
      * na página de correção.
      */
+    /**
+     * Corretor designado sem @control não altera o slot fora do fluxo de
+     * correção, para a designação limitar o que pode ser editado.
+     */
+    public function designatedCorrectorMustUseCorrectionFlow(RegistrationEvaluation $slot, $user): bool
+    {
+        if (!$this->isAppealScoreCorrectionEnabled() || !$user || $user->is('guest')) {
+            return false;
+        }
+
+        if ($slot->registration && $slot->registration->opportunity->canUser('@control', $user)) {
+            return false;
+        }
+
+        return RegistrationAppealReview::findActiveForEvaluationAndUser($slot, $user) !== null;
+    }
+
+    /**
+     * Campos do formulário liberados ao corretor designado.
+     * null = sem filtro (gestor, dono da inscrição, sem designação, ou todos liberados).
+     *
+     * @return string[]|null
+     */
+    public function releasedFormFieldsForDesignatedCorrector(Registration $registration, $user): ?array
+    {
+        if (!$this->isAppealScoreCorrectionEnabled() || !$user || $user->is('guest')) {
+            return null;
+        }
+
+        if ($registration->opportunity->canUser('@control', $user)) {
+            return null;
+        }
+
+        if ($registration->owner && $registration->owner->user && $registration->owner->user->equals($user)) {
+            return null;
+        }
+
+        $reviews = $this->designationsForCorrector($registration, $user);
+        if (!$reviews) {
+            return null;
+        }
+
+        $released = [];
+        foreach ($reviews as $review) {
+            $scope = $review->releasedScope;
+            if ($scope === null) {
+                return null;
+            }
+
+            $scope = (array) $scope;
+            if (!array_key_exists('formFields', $scope) || $scope['formFields'] === null) {
+                return null;
+            }
+
+            foreach ((array) $scope['formFields'] as $field_id) {
+                $released[(string) $field_id] = true;
+            }
+        }
+
+        return array_keys($released);
+    }
+
+    /**
+     * Critérios liberados ao corretor designado que não é o dono do slot.
+     * null = sem filtro.
+     *
+     * @return string[]|null
+     */
+    public function releasedCriteriaForDesignatedCorrector(RegistrationEvaluation $slot, $user): ?array
+    {
+        if (!$this->isAppealScoreCorrectionEnabled() || !$user || $user->is('guest')) {
+            return null;
+        }
+
+        if ($slot->registration && $slot->registration->opportunity->canUser('@control', $user)) {
+            return null;
+        }
+
+        if ($slot->user && $slot->user->equals($user)) {
+            return null;
+        }
+
+        $review = RegistrationAppealReview::findActiveForEvaluationAndUser($slot, $user);
+        if (!$review) {
+            return null;
+        }
+
+        $scope = $review->releasedScope;
+        if ($scope === null) {
+            return null;
+        }
+
+        $scope = (array) $scope;
+        $criteria = $scope['criteria'] ?? $scope['fields'] ?? null;
+        if ($criteria === null) {
+            return null;
+        }
+
+        return array_map('strval', (array) $criteria);
+    }
+
+    /**
+     * @param string[] $released
+     */
+    public function filterRegistrationDataByReleasedFields(array &$data, array $released): void
+    {
+        if (!in_array('agentsSummary', $released, true)) {
+            $data['agentsData'] = ['owner' => null];
+            $data['owner'] = null;
+            $data['agentRelations'] = [];
+            $data['relatedAgents'] = [];
+        }
+
+        if (!in_array('spaceSummary', $released, true)) {
+            unset($data['spaceRelation'], $data['spaces'], $data['spaceData']);
+            $data['spaceRelations'] = [];
+            $data['relatedSpaces'] = [];
+        }
+
+        foreach (array_keys($data) as $key) {
+            if (str_starts_with((string) $key, 'field_') && !in_array((string) $key, $released, true)) {
+                unset($data[$key]);
+            }
+        }
+
+        if (isset($data['files']) && (is_array($data['files']) || is_object($data['files']))) {
+            $files = (array) $data['files'];
+            foreach (array_keys($files) as $group) {
+                if (!in_array((string) $group, $released, true)) {
+                    unset($files[$group]);
+                }
+            }
+            $data['files'] = $files;
+        }
+    }
+
+    /**
+     * @return RegistrationAppealReview[]
+     */
+    private function designationsForCorrector(Registration $registration, $user): array
+    {
+        $statuses = array_merge(
+            RegistrationAppealReview::getActiveStatuses(),
+            [RegistrationAppealReview::STATUS_SENT]
+        );
+
+        $reviews = App::i()->repo(RegistrationAppealReview::class)->findBy([
+            'correctorUser' => $user,
+            'status' => $statuses,
+        ]);
+
+        $matched = [];
+        foreach ($reviews as $review) {
+            if ($review->registration && (
+                $review->registration->equals($registration)
+                || $review->registration->number === $registration->number
+            )) {
+                $matched[] = $review;
+            }
+        }
+
+        return $matched;
+    }
+
     public function canDesignatedCorrectorViewRegistration(Registration $registration, $user): bool
     {
         if (!$this->isAppealScoreCorrectionEnabled() || $user->is('guest')) {
@@ -717,10 +996,12 @@ class Module extends \MapasCulturais\Module {
      *
      * - Método técnico: médias numéricas (comportamento original, byte a byte):
      *   - averageCorrectedScore: média das notas vigentes dos slots ENVIADOS
-     *     (mesma base do getSentEvaluations — consolidação vigente);
+     *     (mesma base do getSentEvaluations — consolidação vigente). Fica
+     *     vazia enquanto a inscrição não tiver nenhuma correção aplicada;
      *   - averageOriginalScore: média recomputada trocando, em cada slot
      *     corrigido, a nota vigente pela originalScore da designação aplicada;
-     *   - scoreDifference: média corrigida − média original.
+     *   - scoreDifference: média corrigida − média original. Vazia enquanto
+     *     não houver correção aplicada.
      *
      * - Demais métodos (R06/#131 — CA-18): as duas colunas exibem o
      *   CONSOLIDADO no formato do método (ResultFormatter): a "corrigida" é o
@@ -783,6 +1064,7 @@ class Module extends \MapasCulturais\Module {
             $source_id = $score_source[$registration_id] ?? $registration_id;
             $method = $method_by_registration[$source_id] ?? null;
             $evaluations = $this->resolveOriginalSlotValues($method, $by_registration[$source_id] ?? []);
+            $has_applied_correction = $this->registrationHasAppliedCorrection($evaluations);
 
             if (!ResultFormatter::isNumericMethod($method)) {
                 $current_values = array_column($evaluations, 'current');
@@ -794,7 +1076,7 @@ class Module extends \MapasCulturais\Module {
                         : null;
                 }
                 if ($wants_corrected) {
-                    $row['averageCorrectedScore'] = $evaluations
+                    $row['averageCorrectedScore'] = ($has_applied_correction && $evaluations)
                         ? ResultFormatter::formatValue($method, ResultFormatter::consolidate($method, $current_values))
                         : null;
                 }
@@ -823,10 +1105,10 @@ class Module extends \MapasCulturais\Module {
                 $row['averageOriginalScore'] = $average_original;
             }
             if ($wants_corrected) {
-                $row['averageCorrectedScore'] = $average_corrected;
+                $row['averageCorrectedScore'] = $has_applied_correction ? $average_corrected : null;
             }
             if ($wants_difference) {
-                $row['scoreDifference'] = ($average_original !== null && $average_corrected !== null)
+                $row['scoreDifference'] = ($has_applied_correction && $average_original !== null && $average_corrected !== null)
                     ? round($average_corrected - $average_original, 4)
                     : null;
             }
@@ -998,11 +1280,34 @@ class Module extends \MapasCulturais\Module {
                     WHERE r.original_evaluation_id = ev.id AND r.sent_timestamp IS NOT NULL
                     ORDER BY r.id ASC
                     LIMIT 1
-                ) AS original_value
+                ) AS original_value,
+                EXISTS (
+                    SELECT 1
+                    FROM registration_appeal_review r
+                    WHERE r.original_evaluation_id = ev.id AND r.sent_timestamp IS NOT NULL
+                ) AS applied
             FROM registration_evaluation ev
             WHERE ev.registration_id IN ({$ids})
                 AND ev.status = 2
         ");
+    }
+
+    /**
+     * Há correção já enviada em algum slot da inscrição. Designação ainda
+     * não enviada não conta: a média corrigida só existe depois da aplicação.
+     *
+     * @param array<int, array<string, mixed>> $evaluations
+     */
+    private function registrationHasAppliedCorrection(array $evaluations): bool
+    {
+        foreach ($evaluations as $evaluation) {
+            $applied = $evaluation['applied'] ?? false;
+            if ($applied === true || $applied === 't' || $applied === 'true' || $applied === 1 || $applied === '1') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

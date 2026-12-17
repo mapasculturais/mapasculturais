@@ -349,17 +349,23 @@ class Registrations extends SpreadsheetJob
                 'export'
             );
 
-            if($property == 'averageOriginalScore') {
-                $header[$property] = $score_labels['original'];
-                continue;
-            }
+            if (in_array($property, ['averageOriginalScore', 'averageCorrectedScore', 'scoreDifference'], true)) {
+                // Mesma regra da lista: colunas de correção só saem na planilha
+                // quando a fase já tem designação.
+                if (!ResultFormatter::opportunityHasAppealReviews($job->owner)) {
+                    continue;
+                }
 
-            if($property == 'averageCorrectedScore') {
-                $header[$property] = $score_labels['corrected'];
-                continue;
-            }
+                if ($property == 'averageOriginalScore') {
+                    $header[$property] = $score_labels['original'];
+                    continue;
+                }
 
-            if($property == 'scoreDifference') {
+                if ($property == 'averageCorrectedScore') {
+                    $header[$property] = $score_labels['corrected'];
+                    continue;
+                }
+
                 if ($score_labels['difference'] !== null) {
                     $header[$property] = $score_labels['difference'];
                 }

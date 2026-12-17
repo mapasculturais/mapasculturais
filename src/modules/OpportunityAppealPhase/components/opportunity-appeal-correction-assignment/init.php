@@ -98,6 +98,10 @@ $config = [
     // não expande no @select — volta sempre escalar).
     'evaluators' => new stdClass(),
 
+    // opportunityId (fase principal) => {userId: committeeSequentialNumber}
+    // do avaliador (e dos membros da Comissão de Recursos, quando houver).
+    'evaluatorNumbers' => new stdClass(),
+
     // F6 (#49): opportunityId (fase principal) => catálogo de critérios
     // selecionáveis {method, sections: [{id, name, items: [{id, label, max}]}],
     // total} — presente somente para technical/documentary com itens. Demais
@@ -148,8 +152,22 @@ if ($opportunity instanceof Opportunity && $opportunity->status === Opportunity:
     if ($is_eligible_context) {
         $committee = [];
         $evaluators = new stdClass();
+        $evaluator_numbers = new stdClass();
 
-        foreach ($appeal_phase->evaluationMethodConfiguration->getCommittee(false) as $agent) {
+        $remember_sequential_number = function ($relation) use (&$evaluator_numbers) {
+            $user = $relation->agent->user ?? null;
+            if (!$user) {
+                return;
+            }
+
+            $number = $relation->getCommitteeSequentialNumber();
+            if ($number && !isset($evaluator_numbers->{$user->id})) {
+                $evaluator_numbers->{$user->id} = (int) $number;
+            }
+        };
+
+        foreach ($appeal_phase->evaluationMethodConfiguration->getCommittee(true) as $relation) {
+            $agent = $relation->agent ?? null;
             $user = $agent->user ?? null;
             if (!$user) {
                 continue;
@@ -159,11 +177,18 @@ if ($opportunity instanceof Opportunity && $opportunity->status === Opportunity:
                 'userId' => (int) $user->id,
                 'name' => (string) $agent->name,
             ];
+            $remember_sequential_number($relation);
         }
 
         // Avaliadores da fase principal (donos de slot): comitê do EMC
         // principal (na árvore do parent, pois o contexto é a fase de
         // recurso). Mesma fonte de nomes usada pela lista de avaliações.
+        // Inclui relações pendentes para preservar o número de quem ainda
+        // não aceitou o convite, mas já avaliou ou está na comissão.
+        foreach ($main_phase->evaluationMethodConfiguration->getAgentRelations(null, true) as $relation) {
+            $remember_sequential_number($relation);
+        }
+
         foreach ($main_phase->evaluationMethodConfiguration->getCommittee(false) as $agent) {
             $user = $agent->user ?? null;
             if (!$user) {
@@ -180,6 +205,7 @@ if ($opportunity instanceof Opportunity && $opportunity->status === Opportunity:
         $config['appealPhases']->{$main_phase_id} = $appeal_phase_id;
         $config['committees']->{$main_phase_id} = array_values($committee);
         $config['evaluators']->{$main_phase_id} = $evaluators;
+        $config['evaluatorNumbers']->{$main_phase_id} = $evaluator_numbers;
 
         /*
             F6 (#49): catálogo de critérios por método da fase principal.

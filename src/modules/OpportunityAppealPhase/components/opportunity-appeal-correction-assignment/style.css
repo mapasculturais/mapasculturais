@@ -43,14 +43,15 @@
 
 .opportunity-appeal-correction-assignment__header {
     display: grid;
-    gap: 1.5rem;
-    /* Slot | Corretor | Acompanhamento (prioridade de largura) */
-    grid-template-columns: minmax(10rem, .7fr) minmax(13rem, .9fr) minmax(26rem, 1.7fr);
+    gap: 1.25rem;
+    /* Slot | Corretor | Acompanhamento. minmax(0, …) impede o grid de
+       estourar a largura do modal quando a coluna de acompanhamento cresce. */
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 1.45fr);
     font-size: .75rem;
     font-weight: 600;
     letter-spacing: .02em;
     opacity: .7;
-    padding: 0 .75rem;
+    padding: 0 1.25rem;
     text-transform: uppercase;
 }
 
@@ -60,9 +61,15 @@
     border: 1px solid var(--mc-gray-300);
     border-radius: var(--mc-border-radius-sm);
     display: grid;
-    gap: 1.5rem;
-    grid-template-columns: minmax(10rem, .7fr) minmax(13rem, .9fr) minmax(26rem, 1.7fr);
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 1.45fr);
     padding: 1rem 1.25rem;
+}
+
+.opportunity-appeal-correction-assignment__slot > *,
+.opportunity-appeal-correction-assignment__slot-score,
+.opportunity-appeal-correction-assignment__slot-corrector {
+    min-width: 0;
 }
 
 .opportunity-appeal-correction-assignment__slot-status {
@@ -77,19 +84,31 @@
 }
 
 .opportunity-appeal-correction-assignment__slot-check {
-    align-items: flex-start;
+    align-items: start;
     cursor: pointer;
+    display: grid;
+    gap: .15rem .5rem;
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+.opportunity-appeal-correction-assignment__slot-check > span {
     display: flex;
     flex-direction: column;
-    gap: .25rem;
+    gap: .15rem;
+    min-width: 0;
 }
 
 /* F5: slot designado — dono como leitura estática viva (não controle desabilitado).
    Sem checkbox na linha, os recuos pensados para o layout com checkbox zeram. */
 .opportunity-appeal-correction-assignment__slot-owner {
-    align-items: center;
+    align-items: flex-start;
     display: flex;
     gap: .5rem;
+    min-width: 0;
+}
+
+.opportunity-appeal-correction-assignment__slot-owner .opportunity-appeal-correction-assignment__slot-valuer {
+    margin-top: 0;
 }
 
 .opportunity-appeal-correction-assignment__slot-owner .iconify {
@@ -123,12 +142,25 @@
 }
 
 .opportunity-appeal-correction-assignment__slot-check input {
-    margin-right: .25rem;
+    flex: none;
+    height: 1rem;
+    margin: .2rem 0 0;
+    width: 1rem;
 }
 
 .opportunity-appeal-correction-assignment__slot-valuer {
-    display: block;
-    margin-left: 1.5rem;
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin-left: 0;
+    margin-top: .15rem;
+    overflow-wrap: anywhere;
+}
+
+.opportunity-appeal-correction-assignment__slot-number {
+    font-weight: 700;
+    white-space: nowrap;
 }
 
 .opportunity-appeal-correction-assignment__slot-result {
@@ -151,9 +183,11 @@
     background-color: #fff;
     border: 1px solid var(--mc-low-500);
     border-radius: var(--mc-border-radius-xs);
+    box-sizing: border-box;
     cursor: pointer;
     font-family: inherit;
     font-size: .875rem;
+    max-width: 100%;
     min-height: 2.75rem;
     padding: .5rem .75rem;
     width: 100%;

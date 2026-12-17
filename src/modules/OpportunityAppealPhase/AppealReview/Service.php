@@ -333,10 +333,16 @@ class Service
         }
 
         $allowed = array_merge($scope, $this->getQualificationCompanionKeys($slot, $scope));
+        $method_id = (string) ($slot->registration->opportunity->evaluationMethodConfiguration->type->id ?? '');
 
         $out_of_scope = [];
         foreach ($incoming as $key => $value) {
             if ($key === 'obs' || $key === 'viability') {
+                continue;
+            }
+            // No técnico, status não é critério. O formulário da correção
+            // enviava status vazio e o escopo parcial recusava a nota liberada.
+            if ($key === 'status' && $method_id !== 'simple') {
                 continue;
             }
             if (!in_array((string) $key, $allowed, true)) {
@@ -354,6 +360,9 @@ class Service
         }
 
         foreach ($incoming as $key => $value) {
+            if ($key === 'status' && $method_id !== 'simple') {
+                continue;
+            }
             if ($key === 'obs' || $key === 'viability' || in_array((string) $key, $allowed, true)) {
                 $current[$key] = $value;
             }

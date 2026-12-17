@@ -35,7 +35,7 @@ $this->import('
 
             <div class="create-opportunity-modal__publicity-only">
                 <div class="create-opportunity-modal__publicity-only-options">
-                    <entity-field :entity="entity" type="checkbox" prop="publicityOnly" label="<?php i::esc_attr_e('Oportunidade apenas para divulgação')?>" :disabled="entity?.isContinuousFlow">
+                    <entity-field :entity="entity" type="checkbox" hide-required prop="publicityOnly" label="<?php i::esc_attr_e('Oportunidade apenas para divulgação')?>" :disabled="entity?.isContinuousFlow">
                         <template #info>
                             <?php $this->info('editais-oportunidades -> configuracoes -> apenas-divulgacao') ?>
                         </template>

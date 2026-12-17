@@ -378,6 +378,12 @@ abstract class Opportunity extends \MapasCulturais\Entity
         $result["registrationProponentTypes"]["options"] = $options;
         $result["registrationProponentTypes"]["optionsOrder"] = $app->config["registration.proponentTypes"];
 
+        // Coluna boolean NOT NULL com default false: o valor desmarcado (false) é válido.
+        // required derivado de nullable=false faria o formulário marcar o campo como obrigatório.
+        if (isset($result['publicityOnly'])) {
+            $result['publicityOnly']['required'] = false;
+        }
+
         return $result;
     }
 

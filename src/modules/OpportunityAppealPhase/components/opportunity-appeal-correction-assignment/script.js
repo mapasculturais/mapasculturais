@@ -180,16 +180,28 @@ app.component('opportunity-appeal-correction-assignment', {
             return this.markedSlots.some(slot => this.slotDeadlineError(slot));
         },
 
+        changedSubstitutions() {
+            return this.slots.filter(slot => slot.substitutionOpen && this.substitutionChanged(slot));
+        },
+
         canSave() {
-            return this.endpointAvailable
-                && this.correctionEligible
-                && !this.loading
-                && !this.saving
-                && this.markedSlots.length > 0
+            const newDesignationsReady = this.markedSlots.length > 0
                 && !this.hasInvalidSelection
                 && !this.hasInvalidScopeSelection
                 && !this.hasInvalidFormFieldsSelection
                 && !this.hasInvalidDeadline;
+
+            const changed = this.changedSubstitutions;
+            const substitutionsReady = changed.length > 0
+                && changed.every(slot => this.canConfirmSubstitution(slot));
+
+            return this.endpointAvailable
+                && this.correctionEligible
+                && !this.loading
+                && !this.saving
+                && (newDesignationsReady || substitutionsReady)
+                && (this.markedSlots.length === 0 || newDesignationsReady)
+                && (changed.length === 0 || substitutionsReady);
         },
 
         designatedCount() {
@@ -380,7 +392,7 @@ app.component('opportunity-appeal-correction-assignment', {
             if (owner_id != null) {
                 options.push({
                     value: owner_id,
-                    label: `${this.slotAgentName(slot)} (${this.text('slot owner tag')})`,
+                    label: `${this.slotAgentLabel(slot)} (${this.text('slot owner tag')})`,
                 });
                 seen.add(owner_id);
             }
@@ -392,7 +404,7 @@ app.component('opportunity-appeal-correction-assignment', {
 
                 options.push({
                     value: member.userId,
-                    label: `${member.name} (${this.text('committee tag')})`,
+                    label: `${this.personLabel(member.userId, member.name)} (${this.text('committee tag')})`,
                 });
                 seen.add(member.userId);
             }
@@ -884,7 +896,8 @@ app.component('opportunity-appeal-correction-assignment', {
          * painel: evaluators → Comissão de Recursos → null).
          */
         reviewCorrectorName(review) {
-            return this.evaluatorName(review?.correctorUserId);
+            const name = this.evaluatorName(review?.correctorUserId);
+            return name ? this.personLabel(review.correctorUserId, name) : null;
         },
 
         startSubstitution(slot) {
@@ -919,18 +932,52 @@ app.component('opportunity-appeal-correction-assignment', {
         },
 
         /**
-         * Substitui o corretor da designação ativa do slot:
-         * PATCH /registrationappealreview/single/{id} com {correctorUser}.
-         * O backend revalida CA-3 (corretor inelegível → 400 com mensagem).
-         * Sucesso → mensagem + fetchReviews() reflete o novo corretor sem reload.
+         * A substituição só conta como alteração quando o corretor, o escopo
+         * ou a visibilidade diferem da designação vigente.
          */
-        async confirmSubstitution(slot) {
+        substitutionChanged(slot) {
+            const review = this.activeReviewForSlot(slot);
+            if (!review) {
+                return false;
+            }
+
+            if (this.normalizeId(slot.substituteUserId) !== this.normalizeId(review.correctorUserId)) {
+                return true;
+            }
+
+            if (!!slot.substituteShowAppealOpinion !== this.reviewShowsAppealOpinion(review)) {
+                return true;
+            }
+
+            if (!!slot.substituteShowOriginalValuerName !== this.reviewShowsOriginalValuerName(review)) {
+                return true;
+            }
+
+            if (this.hasCriteriaSelector) {
+                const current = (this.scopeCriteriaIds(review) ?? this.allCriteriaIds()).map(String).sort().join(',');
+                const selected = (slot.substituteScopeCriteria || []).map(String).sort().join(',');
+                if (current !== selected) {
+                    return true;
+                }
+            }
+
+            if (this.hasFormFieldsSelector) {
+                const current = (this.scopeFormFieldIds(review) ?? this.allFormFieldIds()).map(String).sort().join(',');
+                const selected = (slot.substituteFormFields || []).map(String).sort().join(',');
+                if (current !== selected) {
+                    return true;
+                }
+            }
+
+            return false;
+        },
+
+        async applySubstitution(slot) {
             const review = this.activeReviewForSlot(slot);
             if (!review || !this.canConfirmSubstitution(slot)) {
                 return;
             }
 
-            const messages = useMessages();
             slot.substituting = true;
 
             const api = new API('registrationappealreview');
@@ -953,14 +1000,33 @@ app.component('opportunity-appeal-correction-assignment', {
                     throw await response.json().catch(() => ({}));
                 }
 
-                messages.success(this.text('corrector replaced'));
                 slot.substitutionOpen = false;
+            } finally {
+                slot.substituting = false;
+            }
+        },
+
+        /**
+         * Substitui o corretor da designação ativa do slot:
+         * PATCH /registrationappealreview/single/{id} com {correctorUser}.
+         * O backend revalida CA-3 (corretor inelegível → 400 com mensagem).
+         * Sucesso → mensagem + fetchReviews() reflete o novo corretor sem reload.
+         */
+        async confirmSubstitution(slot) {
+            const review = this.activeReviewForSlot(slot);
+            if (!review || !this.canConfirmSubstitution(slot)) {
+                return;
+            }
+
+            const messages = useMessages();
+
+            try {
+                await this.applySubstitution(slot);
+                messages.success(this.text('corrector replaced'));
                 await this.fetchReviews();
             } catch (error) {
                 console.error('opportunity-appeal-correction-assignment:confirmSubstitution', error);
                 messages.error(this.backendErrorMessage(error) || this.text('replace error'));
-            } finally {
-                slot.substituting = false;
             }
         },
 
@@ -1112,6 +1178,30 @@ app.component('opportunity-appeal-correction-assignment', {
         },
 
         /**
+         * Número sequencial do avaliador na comissão do edital
+         * (committeeSequentialNumber), injetado no init.php.
+         */
+        evaluatorSequentialNumber(userId) {
+            const id = this.normalizeId(userId);
+            if (id == null || this.opportunityId == null) {
+                return null;
+            }
+
+            const numbers = this.config.evaluatorNumbers || {};
+            const parsed = parseInt(numbers[this.opportunityId]?.[id], 10);
+            return Number.isNaN(parsed) || parsed <= 0 ? null : parsed;
+        },
+
+        personLabel(userId, name) {
+            const number = this.evaluatorSequentialNumber(userId);
+            return number ? `#${number} ${name}` : name;
+        },
+
+        slotAgentLabel(slot) {
+            return this.personLabel(this.slotUserId(slot), this.slotAgentName(slot));
+        },
+
+        /**
          * R06 (#131) — CA-18: resultado do slot no vocabulário do método.
          * Com correção aplicada (original ≠ corrigida), exibe o par
          * "original → corrigida" (número no técnico; rótulo do método —
@@ -1143,8 +1233,13 @@ app.component('opportunity-appeal-correction-assignment', {
 
             const api = new API('registrationappealreview');
             const url = api.createUrl('index');
+            const substitutions = this.changedSubstitutions.filter(slot => this.canConfirmSubstitution(slot));
 
             try {
+                for (const slot of substitutions) {
+                    await this.applySubstitution(slot);
+                }
+
                 for (const slot of this.markedSlots) {
                     const response = await api.POST(url, this.buildAssignmentPayload(slot));
 
@@ -1154,7 +1249,9 @@ app.component('opportunity-appeal-correction-assignment', {
                     }
                 }
 
-                messages.success(this.text('saved'));
+                messages.success(substitutions.length && !this.markedSlots.length
+                    ? this.text('corrector replaced')
+                    : this.text('saved'));
                 this.$emit('saved', { registrationId: this.registrationId });
 
                 await this.fetchReviews();
@@ -1162,7 +1259,7 @@ app.component('opportunity-appeal-correction-assignment', {
                 close();
             } catch (error) {
                 console.error('opportunity-appeal-correction-assignment:saveDesignations', error);
-                messages.error(this.backendErrorMessage(error) || this.text('save error'));
+                messages.error(this.backendErrorMessage(error) || (substitutions.length ? this.text('replace error') : this.text('save error')));
             } finally {
                 this.saving = false;
             }

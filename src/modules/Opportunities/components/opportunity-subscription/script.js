@@ -50,7 +50,7 @@ app.component('opportunity-subscription' , {
             processing: false,
             phases,
             totalRegistrations: $MAPAS.config.opportunitySubscription.totalRegistrations,
-            totalRegistrationsPerUser: $MAPAS.config.opportunitySubscription.totalRegistrationsPerUser,
+            registrationsPerAgent: $MAPAS.config.opportunitySubscription.registrationsPerAgent || {},
             registrationProponentTypes: this.entity.registrationProponentTypes || [],
             registrationRanges: this.entity.registrationRanges || [],
         }
@@ -101,8 +101,6 @@ app.component('opportunity-subscription' , {
                 title = this.text('inscrições indefinidas');
             } else if (this.registrationLimit) {
                 title = this.text('limite de inscrições');
-            } else if (this.registrationLimitPerOwner) {
-                title = this.text('limite de inscrições por usuário');
             } else {
                 switch (registrationStatus) {
                     case 'open':
@@ -159,8 +157,10 @@ app.component('opportunity-subscription' , {
             return false;
         },
         registrationLimitPerOwner() {
-            if (this.entity.registrationLimitPerOwner) {
-                return this.totalRegistrationsPerUser >= this.entity.registrationLimitPerOwner;
+            // o limite é por agente: só vale para o agente selecionado
+            if (this.entity.registrationLimitPerOwner && this.agent) {
+                const total = this.registrationsPerAgent[this.agent.id] || 0;
+                return total >= this.entity.registrationLimitPerOwner;
             }
             return false;
         },
@@ -239,6 +239,9 @@ app.component('opportunity-subscription' , {
 
             if (!this.agent) {
                 messages.error(this.text('selecione agente'));
+                return false;
+            } else if (this.registrationLimitPerOwner) {
+                messages.error(this.text('limite de inscrições por agente'));
                 return false;
             } else if (this.registrationProponentType == 'Coletivo' && this.proponentAgentRelation['Coletivo'] == true && !this.agentCollective) {
                 messages.error(this.text('selecione agente coletivo'));
