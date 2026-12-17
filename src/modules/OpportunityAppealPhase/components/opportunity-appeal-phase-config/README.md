@@ -21,6 +21,9 @@ intenção vinda daquele bloco.
   referência (`undefined`, para não enviar `appealPhase: null` no próximo
   salvamento da fase). Em erro, a entidade local é restaurada e a referência fica
   como está.
+- **Erros ao criar/excluir**: o usuário vê exatamente **um** aviso de erro legível — o da
+  camada genérica de requisições (`Entity.js`) quando ele trata o status; caso contrário, o texto
+  devolvido pelo servidor; na falta deste, um texto de fallback do dicionário do componente.
 - **`setAppealPhaseRef(valor)`**: único ponto de escrita da referência; usado pelos
   três métodos acima.
 
