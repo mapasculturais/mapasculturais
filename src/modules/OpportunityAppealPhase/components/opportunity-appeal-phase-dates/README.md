@@ -14,10 +14,12 @@ por `ref` (`$refs.appealConfig`).
 
 - **Com o recurso ativo (`appealPhase`):** a checkbox fica marcada e, logo abaixo,
   aparecem dois grupos de datas, cada um com um subtítulo:
-  - **"Recurso"**: `registrationFrom` (sempre) e `registrationTo` (só quando não é
-    fluxo contínuo), salvos na própria fase de recurso;
-  - **"Resposta do recurso"**: `evaluationFrom` (sempre) e `evaluationTo` (só quando
-    não é fluxo contínuo), salvos na configuração de método avaliativo do recurso.
+  - **"Recurso"**: `registrationFrom` (sempre) e `registrationTo` (fora do fluxo
+    contínuo, ou em fluxo contínuo com a data final habilitada), salvos na própria
+    fase de recurso;
+  - **"Resposta do recurso"**: `evaluationFrom` (sempre) e `evaluationTo` (fora do
+    fluxo contínuo, ou em fluxo contínuo com a data final habilitada), salvos na
+    configuração de método avaliativo do recurso.
 
   Os quatro campos usam os rótulos "Data de início" e "Data de término". Os
   campos mantêm o autosave de 3 s e os limites de data (`fromDateMin`,
@@ -26,6 +28,15 @@ por `ref` (`$refs.appealConfig`).
     falso), a checkbox fica marcada e desabilitada.
   - Se pode, desmarcar abre a confirmação de exclusão (partial
     `appeal-phase-config/delete-confirm-message`); confirmar emite `remove`.
+
+  Os dois campos "Data de término" seguem a regra `!firstPhase?.isContinuousFlow ||
+  firstPhase?.hasEndDate` — a mesma da fase principal
+  (`opportunity-phase-config-data-collection`) e do resumo "Data final" dos blocos
+  do recurso. No servidor, a fase de recurso não herda `isContinuousFlow`, então
+  `registrationTo` sempre é obrigatória e validada
+  (`Opportunity::validateRegistrationDates`); a regra acima é só de visibilidade.
+  Até a #173 os dois campos ficavam sempre ocultos em fluxo contínuo, embora o
+  resumo já mostrasse a data final.
 - **Sem recurso, fora do fluxo contínuo (`canCreate`):** a checkbox fica
   desmarcada; marcá-la emite `create`.
 - **Sem recurso em fluxo contínuo:** nada é renderizado — o servidor recusa a
@@ -54,7 +65,8 @@ nem busca outra.
 - *Entity **phase*** — a fase aberta: a configuração de método avaliativo na fase de
   avaliação, a oportunidade na publicação final;
 - *Array **phases*** — lista de fases da oportunidade; `phases[0]` (`firstPhase`)
-  define se o fluxo é contínuo;
+  define se o fluxo é contínuo e se a data final está habilitada (`hasEndDate`),
+  usados na regra de visibilidade dos campos "Data de término" (#173);
 - *Boolean **busy** = false* — desabilita a checkbox enquanto a criação ou a remoção
   está em andamento.
 
