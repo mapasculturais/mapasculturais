@@ -5,6 +5,10 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [UNRELEASED]
+### Correções
+- **Segurança: plano de trabalho protegido por permissão**: as rotas `/workplan` (ler, salvar e apagar meta ou entrega) só exigiam login, então qualquer usuário logado lia ou alterava o plano de trabalho de qualquer inscrição. Agora ler exige poder ver a inscrição (dono, gestor, suporte, avaliador atribuído ou quem preenche o monitoramento) e alterar exige poder modificá-la (dono só em rascunho, gestor, suporte ou quem preenche o monitoramento). O salvamento também recusa meta ou entrega que pertença a outra inscrição. A rota `/delivery` segue a mesma regra: entregas com status diferente de "Programada" deixam de ser públicas e o dono não altera nem apaga entregas depois do envio. Afeta as versões 7.6.0 a 7.9.1. Falha reportada por Leandro Gabriel (Cumbuc4).
+
 ## [7.8.27] - 2026-12-15
 ### Correções
 - Corrige o erro 500 ao abrir a avaliação ou a ficha de uma inscrição cujo recurso foi devolvido a rascunho e enviado de novo: o reenvio fazia a inscrição de recurso apontar para ela mesma como próxima fase (`nextPhaseRegistrationId`), e a verificação de quem pode ver a inscrição e o recálculo das permissões seguiam essa sequência sem fim até estourar a pilha. O reenvio passa a deixar o recurso sem próxima fase, desfazendo também o vínculo com a inscrição removida, e a verificação de permissão e o recálculo passam a ignorar a inscrição que aponta para si mesma, de modo que dados já afetados deixam de derrubar a página
