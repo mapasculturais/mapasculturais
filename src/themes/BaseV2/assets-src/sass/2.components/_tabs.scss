@@ -67,10 +67,15 @@
         list-style: none;
         rotate: x 180deg;
 
+        &-content {
+            display: flex;
+        }
+
         a {
             align-items: center;
             color: inherit;
             display: flex;
+            flex: 1;
             font-weight: var(--mc-font-regular);
             line-height: size(20);
             padding: size(7) size(13);
@@ -121,6 +126,24 @@
 
         &.is-disabled {
             color: var(--mc-gray-500);
+        }
+    }
+
+    &__drag-handle {
+        align-items: center;
+        cursor: grab;
+        display: flex;
+        flex: 0 0 size(32);
+        justify-content: center;
+        touch-action: none;
+        user-select: none;
+
+        &:active {
+            cursor: grabbing;
+        }
+
+        .iconify {
+            margin-right: 0;
         }
     }
 

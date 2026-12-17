@@ -6,7 +6,7 @@
 
 use MapasCulturais\i;
 ?>
-<draggable tag="ul" :modelValue="list" @update:modelValue="reorderTabs" v-if="list">
+<draggable tag="ul" handle=".tabs-component__drag-handle" :modelValue="list" @update:modelValue="reorderTabs" v-if="list">
     <slot></slot>
 </draggable>
 <ul v-else>
