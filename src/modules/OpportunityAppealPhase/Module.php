@@ -274,6 +274,58 @@ class Module extends \MapasCulturais\Module {
             }
         });
 
+        /*
+         * #193 — an appealPhase reference must not outlive the appeal phase it points to.
+         *
+         * The UI removes the phase with DELETE opportunity/destroy/<id> (Entity::destroy()),
+         * which deleted only the phase: the opportunity metadata kept pointing to the removed
+         * id (ghost reference) and createAppealPhase answered "already exists" from then on.
+         *
+         * Hook point: Doctrine's preRemove. Every permanent removal of an Opportunity goes
+         * through it — Entity::destroy() and the cascade from the parent — while the :after
+         * hooks cannot do the job: Doctrine 2.16 nulls the identifier in
+         * UnitOfWork::executeDeletions() BEFORE dispatching postRemove, and destroy:after
+         * either runs after that same flush (destroy(true)) or before the phase is actually
+         * deleted (destroy(false)). preRemove, in turn, is dispatched inside em->remove(),
+         * at scheduling time: the identifier is still set and the DQL below still sees the
+         * database intact. The reference is looked up by its serialized value — (string) $this,
+         * "<class>:<id>", exactly what the entity serializer stores (Opportunity::getClassName()
+         * is the same for any subclass) — not through $this->parent, and is scheduled in the
+         * same Unit of Work as the phase, so the pending flush deletes both atomically.
+         * Without a flush nothing is deleted — the same contract as the removal of the phase.
+         *
+         * Maintenance: persist() cancels a scheduled removal, and Entity::save() re-persists
+         * the metadata of the saved owner (cascade persist on __metadata). A save() of the
+         * referencing opportunity between this scheduling and the flush would therefore keep
+         * the ghost. Unreachable today: an appeal phase is permanently removed only through
+         * destroy(true) (which flushes in the same call) or through the parent's cascade,
+         * where the referencing opportunity is removed as well.
+         */
+        $app->hook('entity(Opportunity).remove:before', function () use ($app) {
+            /** @var Opportunity $this */
+            // destroy() has already set STATUS_TRASH at this point; the status half of the
+            // predicate still covers a live phase removed without it (Doctrine's cascade).
+            if (!\OpportunityPhases\Module::isAppealPhaseOpportunity($this)) {
+                return;
+            }
+
+            $references = $app->em->createQuery("
+                SELECT meta
+                FROM \MapasCulturais\Entities\OpportunityMeta meta
+                WHERE meta.key = 'appealPhase'
+                  AND meta.value = :reference
+            ")
+                ->setParameter('reference', (string) $this)
+                ->getResult();
+
+            // Scheduled, not flushed: a flush here would run inside the removal cascade,
+            // and Entity::delete() delegates its permission check to the referencing
+            // opportunity, which may itself be in that cascade.
+            foreach ($references as $reference) {
+                $app->em->remove($reference);
+            }
+        });
+
         /* Endpoint de criação de fase de recurso na oportunidade */
         $app->hook('POST(opportunity.createAppealPhase)', function() use ($app) {
             /** @var Controllers\Opportunity $this  */
