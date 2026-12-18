@@ -23,9 +23,11 @@ oportunidade), injetado pelo módulo `ExecutionTerm` via hook
   arquivo único e público via `entity-file`.
 - Checkbox `executionTermBlocksProgression`: impede que a inscrição sem
   termo siga para a execução/prestação final.
-- Desativar o toggle abre um `mc-confirm-button`; ao confirmar, os metadados
-  são limpos e o documento-modelo é removido (a limpeza também é garantida
-  no servidor pelo hook `entity(Opportunity).save:before`).
+- Desativar o toggle abre um `mc-confirm-button` que exibe o aviso do que
+  será removido (janela de envio, documento-modelo e bloqueio de progressão);
+  ao confirmar, os metadados são limpos e o documento-modelo é removido (a
+  limpeza dos metadados também é garantida no servidor pelo hook
+  `entity(Opportunity).save:before`).
 
 ## Propriedades
 
