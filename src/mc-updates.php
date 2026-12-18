@@ -1052,4 +1052,36 @@ return [
         });
     },
 
+    // #193: an appeal phase destroyed before the server cleared its reference left an
+    // opportunity_meta.appealPhase row pointing to a removed opportunity (ghost reference).
+    // Plain SQL: a single set-based DELETE of rows whose target does not exist, with no
+    // input, is atomic and a no-op on re-application; loading them as entities would run
+    // the metadata removal hooks for a pure data repair.
+    'remove orphan appealPhase references' => function () {
+        $app = App::i();
+        $conn = $app->em->getConnection();
+
+        // Entity references are serialized as "<class>:<id>". Only rows shaped like a
+        // reference are considered; the others reference no phase and are left alone.
+        // The database cascade removes the metadata OF the removed opportunity, never
+        // the references TO it.
+        $removed = $conn->executeStatement("
+            DELETE FROM opportunity_meta
+            WHERE key = 'appealPhase'
+              AND split_part(value, ':', 2) ~ '^[0-9]+$'
+              AND NOT EXISTS (
+                    SELECT 1
+                    FROM opportunity
+                    WHERE id::text = split_part(opportunity_meta.value, ':', 2)
+              )
+        ");
+
+        // The multicore runner executes every closure in each worker process (the DELETE is
+        // idempotent); only the first one reports, as it is the one that writes the ledger.
+        // PROCESS_NUM is a constant of that runner and is undefined elsewhere.
+        if (defined('PROCESS_NUM') && PROCESS_NUM == 1) {
+            echo "\n" . ("[appealPhase] {$removed} referências órfãs de fase de recurso removidas");
+        }
+    },
+
 ];
