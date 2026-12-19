@@ -47,7 +47,7 @@ class RegistrationZipFilesTest extends TestCase
 
     private function response(array $scenario): string
     {
-        $process = proc_open([PHP_BINARY, __DIR__ . '/fixtures/registration-zip.php'], [
+        $process = proc_open([PHP_BINARY, __DIR__ . '/fixtures/registration-download.php'], [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
             2 => ['pipe', 'w'],
