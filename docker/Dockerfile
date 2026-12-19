@@ -5,7 +5,7 @@ FROM php:8.3.37-fpm
 RUN apt-get update
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        locales less vim nano micro sudo git zip procps \
+        locales less vim nano micro sudo git zip procps qpdf \
         imagemagick libmagickcore-dev libmagickwand-dev \
         curl iputils-ping ca-certificates  gnupg \
         libcurl4-gnutls-dev libpq-dev libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-dev libzstd-dev

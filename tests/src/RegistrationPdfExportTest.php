@@ -6,6 +6,7 @@ use FPDF;
 use PHPUnit\Framework\TestCase;
 use setasign\Fpdi\Fpdi;
 use setasign\Fpdi\PdfParser\StreamReader;
+use Symfony\Component\Process\Process;
 
 class RegistrationPdfExportTest extends TestCase
 {
@@ -71,6 +72,20 @@ class RegistrationPdfExportTest extends TestCase
         return $widths;
     }
 
+    private function singlePhase(string ...$files): array
+    {
+        return [
+            'phases' => [['id' => 10, 'name' => 'Inscrição']],
+            'registrations' => [[
+                'id' => 101,
+                'number' => 'on-123',
+                'opportunity' => 10,
+                'files' => ['rfc_1' => $files],
+            ]],
+            'requested' => 0,
+        ];
+    }
+
     public function testExportsPdfsFromAccessibleDataCollectionPhasesOfTheSameRegistration(): void
     {
         $otherFormat = $this->file('Outro formato de anexo');
@@ -98,5 +113,49 @@ class RegistrationPdfExportTest extends TestCase
         $this->assertSame([210, 110, 120, 125], $this->pageWidths($this->export($scenario)));
         $scenario['requested'] = 1;
         $this->assertSame([210, 120, 125, 110], $this->pageWidths($this->export($scenario)));
+    }
+
+    public function testExportsEveryPageOfAPdfWithCompressedReferences(): void
+    {
+        if ((new Process(['qpdf', '--version']))->run() !== 0) {
+            $this->markTestSkipped('QPDF é necessário para gerar o anexo com referências comprimidas.');
+        }
+
+        $compressed = $this->file('');
+        (new Process(['qpdf', '--object-streams=generate', $this->pdf(130, 140), $compressed]))->mustRun();
+        $scenario = $this->singlePhase($this->pdf(110), $compressed, $this->pdf(150));
+
+        $errors = '';
+        $this->assertSame([210, 110, 130, 140, 150], $this->pageWidths($this->export($scenario, $errors)));
+        $this->assertSame('', $errors);
+    }
+
+    public function testReturnsAnErrorWhenAnAttachmentCannotBeImported(): void
+    {
+        $broken = $this->file("%PDF-1.4\nAnexo inválido");
+        $scenario = $this->singlePhase($this->pdf(110), $broken);
+
+        $errors = '';
+        $response = $this->export($scenario, $errors);
+        $this->assertStringStartsWith('{', $response);
+        $result = json_decode($response, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(500, $result['status']);
+        $this->assertFalse($result['data']['success']);
+        $this->assertStringContainsString(basename($broken), $errors);
+    }
+
+    public function testReturnsAnErrorWhenAnAttachmentIsMissingFromStorage(): void
+    {
+        $missing = $this->pdf(130);
+        unlink($missing);
+        $scenario = $this->singlePhase($this->pdf(110), $missing);
+
+        $errors = '';
+        $response = $this->export($scenario, $errors);
+        $this->assertStringStartsWith('{', $response);
+        $result = json_decode($response, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(500, $result['status']);
+        $this->assertFalse($result['data']['success']);
+        $this->assertStringContainsString(basename($missing), $errors);
     }
 }

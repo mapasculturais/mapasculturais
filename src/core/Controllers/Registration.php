@@ -11,6 +11,11 @@ use MapasCulturais\Entities\OpportunityMeta;
 use MapasCulturais\Entities\RegistrationEvaluation;
 use MapasCulturais\Entities\RegistrationSpaceRelation as RegistrationSpaceRelationEntity;
 use MapasCulturais\i;
+use setasign\Fpdi\Fpdi;
+use setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException;
+use setasign\Fpdi\PdfParser\StreamReader;
+use Symfony\Component\Process\Exception\ProcessFailedException;
+use Symfony\Component\Process\Process;
 
 /**
  * Registration Controller
@@ -1094,7 +1099,7 @@ class Registration extends EntityController {
             );
             
             // 2. Converter HTML → PDF principal
-            $mainPdf = $this->generatePDFFromHTML($html, $entity);
+            $mainPdf = $this->generatePDFFromHTML($html);
             
             // 3. Coletar anexos PDF
             $attachments = $this->collectPDFAttachments($entity);
@@ -1114,11 +1119,11 @@ class Registration extends EntityController {
             echo $finalPdf;
             exit;
             
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             error_log("Erro ao gerar PDF da inscrição {$entity->id}: " . $e->getMessage());
             $this->json([
                 'success' => false,
-                'message' => \MapasCulturais\i::__('Erro ao gerar PDF. Tente novamente.')
+                'message' => i::__('Não foi possível gerar o PDF da inscrição com todos os anexos. Use Baixar Anexos (ZIP) para consultar os arquivos disponíveis.')
             ], 500);
         }
     }
@@ -1129,10 +1134,9 @@ class Registration extends EntityController {
     * Utiliza DomPDF para converter HTML em PDF.
     * 
     * @param string $html Conteúdo HTML
-    * @param \MapasCulturais\Entities\Registration $registration Inscrição
     * @return string Conteúdo do PDF gerado
     */
-    private function generatePDFFromHTML($html, $registration) {
+    private function generatePDFFromHTML($html) {
         $options = new \Dompdf\Options();
         $options->set('isRemoteEnabled', true);
         $options->set('isHtml5ParserEnabled', true);
@@ -1152,16 +1156,16 @@ class Registration extends EntityController {
     * Percorre os arquivos das fases de coleta acessíveis ao usuário.
     * 
     * @param \MapasCulturais\Entities\Registration $registration Inscrição
-    * @return array Array com caminhos dos arquivos PDF
+    * @return Entities\RegistrationFile[] Anexos PDF
     */
-    private function collectPDFAttachments($registration) {
+    private function collectPDFAttachments(EntityRegistration $registration): array {
         $pdfs = [];
         
         foreach ($this->getRegistrationsForAttachmentExport($registration) as $phaseRegistration) {
             foreach ($phaseRegistration->files as $group) {
                 foreach (is_array($group) ? $group : [$group] as $file) {
-                    if ($file->mimeType === 'application/pdf' && file_exists($file->path)) {
-                        $pdfs[] = $file->path;
+                    if ($file->mimeType === 'application/pdf') {
+                        $pdfs[] = $file;
                     }
                 }
             }
@@ -1170,54 +1174,82 @@ class Registration extends EntityController {
         return $pdfs;
     }
 
-    /**
-    * Mescla múltiplos PDFs em um único PDF
-    * 
-    * Utiliza FPDI para mesclar o PDF principal com os anexos.
-    * 
-    * @param string $mainPdfContent Conteúdo do PDF principal
-    * @param array $attachmentPaths Caminhos dos PDFs anexos
-    * @return string Conteúdo do PDF mesclado
-    */
-    private function mergePDFs($mainPdfContent, $attachmentPaths) {
-        $pdf = new \setasign\Fpdi\Fpdi();
-        
-        // 1. Adicionar PDF principal
-        $tmpMain = tempnam(sys_get_temp_dir(), 'main_');
-        file_put_contents($tmpMain, $mainPdfContent);
-        
+    private function mergePDFs(string $mainPdfContent, array $attachments): string {
+        $pdf = new Fpdi();
         try {
-            $pageCount = $pdf->setSourceFile($tmpMain);
-            for ($i = 1; $i <= $pageCount; $i++) {
-                $tplId = $pdf->importPage($i);
-                $size = $pdf->getTemplateSize($tplId);
-                $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
-                $pdf->useTemplate($tplId);
-            }
-        } catch (\Exception $e) {
-            error_log("Erro ao adicionar PDF principal: " . $e->getMessage());
-        }
-        
-        unlink($tmpMain);
-        
-        // 2. Adicionar anexos
-        foreach ($attachmentPaths as $path) {
-            if (file_exists($path)) {
+            $this->appendPDFPages($pdf, $pdf->setSourceFile(StreamReader::createByString($mainPdfContent)));
+
+            foreach ($attachments as $file) {
                 try {
-                    $pageCount = $pdf->setSourceFile($path);
-                    for ($i = 1; $i <= $pageCount; $i++) {
-                        $tplId = $pdf->importPage($i);
-                        $size = $pdf->getTemplateSize($tplId);
-                        $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
-                        $pdf->useTemplate($tplId);
+                    $path = $file->path;
+                    if (!$path || !is_file($path) || !is_readable($path)) {
+                        throw new \RuntimeException('Arquivo indisponível no armazenamento.');
                     }
-                } catch (\Exception $e) {
-                    error_log("Erro ao adicionar anexo {$path}: " . $e->getMessage());
+
+                    try {
+                        $pageCount = $pdf->setSourceFile($path);
+                    } catch (CrossReferenceException $e) {
+                        if ($e->getCode() !== CrossReferenceException::COMPRESSED_XREF) {
+                            throw $e;
+                        }
+                        $pageCount = $pdf->setSourceFile($this->normalizePDFAttachment($path));
+                    }
+
+                    $this->appendPDFPages($pdf, $pageCount);
+                } catch (\Throwable $e) {
+                    $name = json_encode($file->name, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE);
+                    throw new \RuntimeException("Erro ao adicionar anexo {$name}: " . $e->getMessage(), 0, $e);
                 }
             }
+
+            return $pdf->Output('S');
+        } finally {
+            $pdf->cleanUp(true);
         }
-        
-        return $pdf->Output('S'); // Retorna como string
+    }
+
+    private function appendPDFPages(Fpdi $pdf, int $pageCount): void {
+        if ($pageCount < 1) {
+            throw new \RuntimeException('O PDF não contém páginas.');
+        }
+
+        for ($page = 1; $page <= $pageCount; $page++) {
+            $template = $pdf->importPage($page);
+            $size = $pdf->getTemplateSize($template);
+            $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
+            $pdf->useTemplate($template);
+        }
+    }
+
+    private function normalizePDFAttachment(string $path): StreamReader {
+        $localPath = realpath($path);
+        if ($localPath === false) {
+            throw new \RuntimeException('O QPDF precisa de um caminho local para ler o anexo.');
+        }
+
+        // QPDF retorna 2 para documentos sem criptografia.
+        $encryptionCheck = new Process(['qpdf', '--is-encrypted', $localPath], timeout: 5);
+        $encryptionStatus = $encryptionCheck->run();
+        if ($encryptionStatus === 0) {
+            throw new \RuntimeException('O anexo PDF está criptografado.');
+        }
+        if ($encryptionStatus !== 2) {
+            throw new ProcessFailedException($encryptionCheck);
+        }
+
+        $temporary = tmpfile();
+        if ($temporary === false) {
+            throw new \RuntimeException('Não foi possível criar um arquivo temporário.');
+        }
+
+        try {
+            $temporaryPath = stream_get_meta_data($temporary)['uri'];
+            (new Process(['qpdf', '--object-streams=disable', $localPath, $temporaryPath], timeout: 30))->mustRun();
+            return new StreamReader($temporary, true);
+        } catch (\Throwable $e) {
+            fclose($temporary);
+            throw $e;
+        }
     }
 
     /**
