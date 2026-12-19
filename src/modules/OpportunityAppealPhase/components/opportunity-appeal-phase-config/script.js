@@ -24,10 +24,9 @@ app.component('opportunity-appeal-phase-config' , {
 
     data() {
         return {
-            processing: false,
             phaseData: {},
             entity: null,
-            moreResponse: false,   
+            moreResponse: false,
         }
     },
 
@@ -47,26 +46,28 @@ app.component('opportunity-appeal-phase-config' , {
             }
         },
 
-        fromDateMin() {
-            return this.phase.publishTimestamp || this.phase.registrationFrom || this.phase.evaluationMethodConfiguration?.evaluationFrom;
-        },
-
-        fromDateMax() {
-            return null;
-        },
-
-        toDateMin() {
-            return this.phase.appealPhase?.registrationFrom || this.phase.appealPhase?.evaluationMethodConfiguration?.evaluationFrom;
-        },
-
-        toDateMax() {
-            return null;
-        },
     },
 
     methods: {
+        // The canonical appeal phase reference is opportunity.appealPhase on an evaluation phase and
+        // phase.appealPhase otherwise (the same target as the createAppealPhase POST). On an
+        // evaluation phase, phase.appealPhase is a legacy mirror the server also sends: kept in
+        // sync by writes, never the source of truth for them (reads may still prefer it because
+        // it carries the Entity instance).
+        setAppealPhaseRef(value) {
+            const isEvaluationPhase = this.phase?.__objectType === 'evaluationmethodconfiguration';
+            const target = isEvaluationPhase ? this.phase.opportunity : this.phase;
+
+            if (target) {
+                target.appealPhase = value;
+            }
+
+            if (isEvaluationPhase) {
+                this.phase.appealPhase = value;
+            }
+        },
+
         async createAppealPhase() {
-            this.processing = true;
             const messages = useMessages();
         
             const target = this.phase.__objectType === 'evaluationmethodconfiguration' 
@@ -80,14 +81,12 @@ app.component('opportunity-appeal-phase-config' , {
                     this.phaseData = data;
 
                     this.entity = Entity.fromJson(data);
-                    this.phase.appealPhase = this.entity;
-                    this.processing = false;
-        
+                    this.setAppealPhaseRef(this.entity);
+
                     messages.success(this.text('Fase de recurso criada com sucesso'));
                 })
                 .catch((error) => {
                     messages.error(error.data);
-                    this.processing = false;
                 });
         },
 
@@ -124,38 +123,35 @@ app.component('opportunity-appeal-phase-config' , {
 
                 for (const field of metadataFields) {
                     if (Object.prototype.hasOwnProperty.call(data, field)) {
-                        this.entity[field] = data[field];
-                        this.entity.__originalValues[field] = data[field];
+                        // sem linha no banco a API devolve null; usa o default do metadado, como o backend
+                        const value = data[field] ?? this.entity.$PROPERTIES[field]?.default ?? null;
+                        this.entity[field] = value;
+                        this.entity.__originalValues[field] = value;
                     }
                 }
             } catch (error) {
                 // mantém entidade já carregada das fases
             }
 
-            if (this.phase?.appealPhase) {
-                this.phase.appealPhase = this.entity;
-            }
-            if (this.phase?.opportunity?.appealPhase) {
-                this.phase.opportunity.appealPhase = this.entity;
-            }
+            this.setAppealPhaseRef(this.entity);
         },
 
         async deleteAppealPhase() {
             const messages = useMessages();
-            this.processing = true;
             const entity = this.entity;
 
             try {
                 this.entity = null;
                 await entity.destroy();
+                // undefined is the "absent" state populate() leaves for an entity metadata;
+                // null would be sent as appealPhase: null in the next PATCH of the phase
+                this.setAppealPhaseRef(undefined);
                 messages.success(this.text('Fase de recurso excluída com sucesso'));
                 
             } catch (error) {
                 this.entity = entity;
                 messages.error(error);
             }
-
-            this.processing = false;         
         }
 
     }

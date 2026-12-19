@@ -33,13 +33,13 @@ app.component('qualification-evaluation-config', {
             return $MAPAS.config.qualificationAssessmentSection.fieldsDict;
         },
         hasEvaluationsStarted() {
-            return $MAPAS.config.qualificationAssessmentSection.hasEvaluationsStarted;
+            return !!this.entity?.hasStartedEvaluations;
         },
         isAdmin() {
             return $MAPAS.config.qualificationAssessmentSection.isAdmin;
         },
         canDeleteCriteriaAndSections() {
-            return $MAPAS.config.qualificationAssessmentSection.canDeleteCriteriaAndSections;
+            return this.isAdmin || !this.hasEvaluationsStarted;
         },
 
         opportunity() {

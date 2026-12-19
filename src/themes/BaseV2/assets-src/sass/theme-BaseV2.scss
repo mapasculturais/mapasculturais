@@ -55,6 +55,7 @@
 @import '2.components/entity-occurrence-list';
 @import '2.components/entity-owner';
 @import '2.components/entity-parent-edit';
+@import '2.components/entity-project-parent';
 @import '2.components/entity-profile';
 @import '2.components/entity-related-agents';
 @import '2.components/entity-request-ownership';
@@ -65,6 +66,7 @@
 @import '2.components/event-age-rating';
 @import '2.components/event-importer-files';
 @import '2.components/event-importer-upload';
+@import '2.components/event-table';
 @import '2.components/entity-table';
 @import '2.components/faq-accordion';
 @import '2.components/faq-info';
@@ -97,6 +99,7 @@
 @import '2.components/mc-card';
 @import '2.components/mc-chat';
 @import '2.components/mc-collapse';
+@import '2.components/mc-collapsible';
 @import '2.components/mc-confirm-button';
 @import '2.components/mc-datepicker';
 @import '2.components/mc-export-spreadsheet';
@@ -152,6 +155,7 @@
 @import '2.components/opportunity-enable-workplan';
 @import '2.components/opportunity-registrations';
 @import '2.components/opportunity-registration-filter-configuration';
+@import '2.components/opportunity-reports';
 @import '2.components/opportunity-rules';
 @import '2.components/opportunity-subscription-list';
 @import '2.components/opportunity-subscription';
@@ -238,7 +242,7 @@
 @import 'pages/registrations';
 @import 'pages/seals';
 @import 'pages/search';
-// @import 'pages/spaces';
+@import 'pages/spaces';
 @import 'pages/support';
 @import 'pages/system-roles-modal';
 @import 'pages/system-roles';

@@ -6,15 +6,171 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-### Novas Funcionalidades
-- Na comissão de avaliação, o gestor pode selecionar no modal uma ou mais avaliações enviadas para reabrir, ou reabrir todas as enviadas de uma pessoa avaliadora. Na seleção, apenas as escolhidas passam para concluídas.
-- Adiciona configuração na oportunidade para ocultar todas as datas das fases na página pública, na linha do tempo de acompanhamento da inscrição e nos avisos de prazo da ficha, mantendo as datas operacionais ativas para validações e gestão interna.
-- **Avaliação automática por selos**: o gestor pode indicar, em uma fase de avaliação, quais selos validam o proponente. Se a pessoa já tiver esses selos válidos no perfil, a inscrição é **dispensada automaticamente** daquela fase (marcada como “Dispensada por selos”) e segue para a próxima etapa, sem precisar de avaliador
-- **Novos anexos no cadastro do agente** (também usáveis como campos `@` no formulário de inscrição): CPF, CNPJ, CNH, RG, passaporte, comprovante de residência, vínculo territorial, currículo, portfólio, certidões fiscal, trabalhista e de prestação de contas, além de comprovantes de raça/cor, pessoa com deficiência e comunidades tradicionais. Os arquivos ficam no perfil e acompanham a inscrição automaticamente
-- **Documentação navegável da API pública** em `/api/documentation`: página com os endpoints de leitura das entidades (Agentes, Eventos, Espaços, Projetos, Oportunidades), filtros, formatos e schemas de resposta, com opção de testar cada consulta no próprio navegador
 
 ### Correções
 - Corrige a navegação entre etapas na configuração do formulário de inscrição no celular. Deslizar sobre o nome de uma etapa rola a lista, e arrastar pelo ícone ao lado do nome muda a ordem. O botão "Adicionar etapa" fica em uma linha própria.
+
+## [7.9.2] - 2026-12-18
+
+### Melhorias
+- **Configuração de fases: datas no topo e recurso por checkbox**: reorganiza a aba Configuração de fases (BaseV2) sem mudar regras: ao abrir uma fase, o primeiro conteúdo é o bloco **"Datas da fase"**, aberto por padrão e recolhível, com as datas da fase, a **data de publicação dos resultados** na mesma linha (com "Publicar automaticamente") e, quando o recurso está ativo, as **datas do recurso**; a criação do recurso, que era por botão no corpo da fase, passa a ser por **checkbox** nesse bloco, nas fases de avaliação e de publicação final — marcar cria, desmarcar pede confirmação e exclui; em fluxo contínuo a criação fica oculta nas duas fases (a publicação final deixava de oferecer uma criação que o servidor recusava); o corpo do recurso (formulário, comissões, opções, status e publicação) continua abaixo, sem datas duplicadas.
+- **Seções recolhíveis na configuração de fases**: todas as seções internas de uma fase aberta ganham **Expandir/Diminuir** e passam a nascer recolhidas — comissões, configuração do método de avaliação, avaliação automática por selos, campos visíveis aos avaliadores, status, publicação de resultados, autoaplicação, limites, categorias, tipos de proponente e faixas —, com títulos no tamanho padronizado; a **etapa de recurso**, quando ativa, também é uma seção recolhível com os blocos "Recurso" e "Resposta do recurso" dentro, que passam a exibir Expandir/Diminuir.
+
+### Correções
+- **Segurança: plano de trabalho protegido por permissão**: as rotas `/workplan` (ler, salvar e apagar meta ou entrega) só exigiam login, então qualquer usuário logado lia ou alterava o plano de trabalho de qualquer inscrição. Agora ler exige poder ver a inscrição (dono, gestor, suporte, avaliador atribuído ou quem preenche o monitoramento) e alterar exige poder modificá-la (dono só em rascunho, gestor, suporte ou quem preenche o monitoramento). O salvamento também recusa meta ou entrega que pertença a outra inscrição. A rota `/delivery` segue a mesma regra: entregas com status diferente de "Programada" deixam de ser públicas e o dono não altera nem apaga entregas depois do envio. Afeta as versões 7.6.0 a 7.9.1. Falha reportada por Leandro Gabriel (Cumbuc4).
+- **Exclusão de critérios na fase em edição**: em editais com mais de uma fase de avaliação (por exemplo documental e técnica), a gestão bloqueava os botões de excluir critério ou seção na fase técnica ou de habilitação quando **outra** fase já tinha avaliações, mesmo sem nenhuma avaliação na fase aberta. A interface passa a usar o estado da fase que está sendo configurada (`hasStartedEvaluations` da entidade da fase), alinhado ao que o servidor já validava ao salvar.
+- **Menu das fichas de agente, espaço, evento e projeto**: em alguns ambientes publicados, as abas de topo (Perfil, Portfólio, Público e similares) apareciam coladas na margem esquerda da tela, em vez de alinhadas ao conteúdo abaixo. Agora o layout fica igual ao esperado, com o menu na mesma coluna do texto da ficha.
+- **Datas do recurso em fluxo contínuo com data final**: os campos "Data de término" do recurso e da resposta aparecem no bloco de datas do recurso quando o edital é de fluxo contínuo com a data final habilitada, pela mesma regra da fase principal. Antes ficavam ocultos nesse caso, enquanto o resumo "Data final" da etapa de recurso afirmava que havia data final.
+
+### Melhorias não funcionais
+- Teste de regressão em `EvaluationCriteriaDeletionTest` para o gestor excluir critério na fase técnica quando só a fase documental tem avaliações.
+- Testes de autorização em `OpportunityWorkplanAuthorizationTest` para as rotas `/workplan` e `/delivery`.
+
+## [7.9.1] - 2026-12-16
+
+### Novas Funcionalidades
+- **Lista de inscrições na mesma ordem da classificação final**: quando o edital usa cotas na avaliação técnica, as listas das fases seguintes (incluindo o recurso e a publicação final), a aba pública de Resultados e a planilha exportada passam a seguir a **mesma ordem da classificação da fase técnica**. Antes, essas listas ordenavam apenas pela nota, e a ordem podia ficar diferente: quem entrou por cota com nota menor aparecia mais abaixo, mesmo estando classificado dentro das vagas.
+- **Explicação da posição de cada inscrição**: quem gerencia ou avalia a fase pode mostrar na lista colunas que explicam por que cada inscrição está naquela posição: se concorre por cota, por qual cota entrou, se ficou dentro das vagas, se ficou abaixo da nota de corte e, quando perdeu a vaga, qual inscrição ficou no lugar dela. Essas informações são sensíveis e **não aparecem para o público**, que vê apenas a lista já na ordem certa.
+- **A classificação se atualiza sozinha**: quando algo que muda a ordem acontece (uma avaliação é enviada ou alterada, um dado de cota é corrigido, as vagas ou as regras do edital mudam, uma inscrição entra ou sai da lista), o sistema refaz a classificação em segundo plano, em alguns instantes. Várias mudanças seguidas viram um único cálculo. Na lista, o gestor vê quando a classificação foi atualizada pela última vez e pode clicar em **"Recalcular agora"** para forçar a atualização. Para isso, o serviço de tarefas em segundo plano da plataforma precisa estar funcionando; se estiver parado, use o botão. Nos editais que já existem, a primeira classificação é calculada na atualização do sistema.
+- **Notas fixas na avaliação técnica**: o gestor pode definir as notas permitidas por critério, como `0,5,10`. No modo fixo, a pessoa avaliadora seleciona uma nota da lista e o sistema rejeita valores fora das opções, inclusive em rascunhos. O modo de pontuação e as opções ficam bloqueados após o início das avaliações.
+
+### Correções
+- **Oportunidade apenas para divulgação**: no modal de criação de oportunidade, o checkbox deixa de ser exibido como obrigatório. O campo permanece opcional, desmarcado por padrão, e a oportunidade pode ser criada sem marcá-lo.
+- **Colunas de correção nas listas**: nota original, nota corrigida e diferença só aparecem nas listas de avaliações e de inscritos quando a fase já tem designação de correção. Sem designação, essas colunas ficam ocultas.
+- **Limite de inscrições por agente**: quem administra vários perfis agora consegue inscrever cada perfil, mesmo depois de já ter inscrito outro. Antes, a primeira inscrição bloqueava os demais perfis. Se o perfil escolhido já atingiu o limite, aparece um aviso e o botão de inscrição fica desativado.
+- **Média corrigida antes do envio**: na lista de inscritos, a média corrigida e a diferença ficam vazias enquanto a inscrição não tiver correção enviada. Antes, a média corrigida repetia a média original e a diferença aparecia como 0.
+- **Planilha de correção**: a exportação de inscritos e de avaliações segue as mesmas regras da tabela. As colunas de nota original, nota corrigida e diferença só saem quando a fase já tem designação. A média corrigida e a diferença ficam vazias até a correção ser enviada. A diferença 0 passa a aparecer na planilha. A planilha técnica por avaliação inclui nota original, nota corrigida e diferença.
+- **Modal de designação de corretores**: o grid deixa de quebrar e o número sequencial do avaliador (#N) passa a aparecer no slot, no seletor de corretor e no corretor designado.
+- **Substituição do corretor designado**: ao trocar o corretor, o escopo ou a visibilidade, o botão Salvar designações fica disponível e grava a substituição. Antes, o botão ficava bloqueado porque a linha já designada não podia ser marcada.
+- **Escopo liberado na designação**: quando a designação libera só alguns critérios, o corretor designado corrige apenas esses critérios. Quando libera só alguns campos, a correção mostra apenas os campos liberados, e os dados não liberados deixam de aparecer para o corretor na ficha da inscrição. A alteração direta da avaliação pelo corretor designado passa a ser recusada, para a correção seguir o escopo da designação.
+- **Salvamento da correção com escopo parcial**: alterar a nota de um critério liberado falhava com a mensagem "Critérios fora do escopo liberado: status". A correção técnica passa a salvar a nota dos critérios liberados.
+- **Desempate por critérios**: o desempate deixa de gerar um aviso interno quando alguma inscrição não tem o campo do critério preenchido. Em alguns ambientes, esse aviso impedia a lista de carregar.
+
+### Melhorias não funcionais
+- Testes de regressão para colunas e planilhas de correção, visibilidade das colunas sem designação, `publicityOnly` opcional, limite de inscrições por agente, escopo do corretor designado (bloqueio de PATCH direto e filtro da ficha), modal de designação e salvamento técnico com escopo parcial.
+- Novos testes automáticos para a classificação com cotas: a ordem nas fases seguintes, a atualização sozinha e o que cada perfil pode ver. Os testes também passaram a apagar os arquivos que criam, o que evitava falhas aleatórias.
+
+## [7.9.0] - 2026-12-09
+
+### Novas Funcionalidades
+#### Resultado preliminar e correção de avaliações pós-recurso
+- **Resultado preliminar nas fases de avaliação**: o proponente terá acesso, na tela de acompanhamento da inscrição, ao resultado preliminar (pré-recurso) e o resultado final (pós-recurso) de cada fase de avaliação. A solicitação de recurso passa a depender da publicação do resultado preliminar, e não mais do status da inscrição. *e a gestão trabalha com snapshot do preliminar por inscrição*  
+- **Correção do resultado da inscrição após recurso deferido**: o gestor designa um ou mais corretores (pessoa designada para corrigir o resultado da avaliação) por inscrição com prazo, possibilidade de reabertura de correção já enviada, alteração de prazo de envio; O corretor designado receberá convite via notificação e e-mail, e poderá acessar a aba "Correções designadas" em Minhas avaliações.  
+- **Designação da pessoa corretora de pontuação:** O gestor irá fazer a designação da ou das pessoas através do botão **Designação,** presente na tabela Lista de inscrições. O gestor escolhe quais campos do formulário o corretor pode ver (padrão “Abrir lista de campos”) e ele poderá ver os campos liberados e registrar o parecer da correção (no método técnico, com detalhamento da comissão em modal respeitando anonimato)  
+- Gestores autorizados podem abrir o ambiente de correção em **somente leitura**, sem poder enviar a correção.  
+- **Autoaplicação do resultado na correção** (avaliações não técnicas): Nos tipos de avaliação simplificada, documental e habilitação documental, o gestor pode, ao configurar a designação, marcar para autoaplicar o resultado nas inscrições ao enviar a correção. Também existe a ação em lote (“Autoaplicar nas designações de correção”), na lista de inscritos da fase de recurso;  
+- **Resultados preliminar e final nas tabelas**: Nas tabelas Listas de inscrições e de avaliações das fases de recurso e da fase de avaliação em questão, passam a aparecer colunas de **resultado/nota preliminar** e **resultado/nota final** corrigida, no vocabulário de cada método de avaliação.
+
+#### Oportunidades, avaliações e relatórios
+- **Aplicação de resultados em massa na habilitação documental**: a lista de inscrições de fases  do tipo *habilitação documental* passa a ter o botão "Aplicar resultados das avaliações" (que já existia nos demais métodos), com modal nas abas "Por resultado" (Habilitado, Inabilitado e Não avaliada, com contagem de inscrições) e "Por inscrição" (lista de números de inscrição); os status de destino seguem a Configuração de status da fase, com os rótulos personalizados — exceto Rascunho, que não é oferecido.  
+- **Reabrir uma ou mais avaliações**: na comissão de avaliação, o gestor pode reabrir uma ou mais avaliações enviadas, ou reabrir todas as enviadas de uma pessoa avaliadora. Na seleção, apenas as escolhidas passam para concluídas.  
+- **Ocultar cronograma da oportunidade**: adiciona configuração na oportunidade para ocultar todas as datas das fases na página pública, na linha do tempo de acompanhamento da inscrição e nos avisos de prazo da ficha, mantendo as datas operacionais ativas para validações e gestão interna.  
+- **Substitui o iframe legado (AngularJS) da aba Relatórios** da gestão de oportunidade por componentes Vue nativos, incluindo os gráficos estáticos e o construtor de gráficos personalizados (criar, editar, pré-visualizar e excluir)  
+- **Adiciona filtro por tipo de proponente e por faixa/linha aos relatórios da oportunidade**, disponíveis como campos selecionáveis no construtor de gráficos e na exportação em CSV
+
+#### Selos
+- **Avaliação automática por selos**: o gestor pode indicar, em uma fase de avaliação, quais selos validam o proponente. Se a pessoa já tiver esses selos válidos no perfil, a inscrição é **dispensada automaticamente** daquela fase (marcada como “Dispensada por selos”) e segue para a próxima etapa, sem precisar de avaliador  
+- **Selos validadores granulares e ocultos (LGPD)**: o selo passa a validar campos específicos do cadastro, com validade por campo, aviso de expiração, campos que invalidam o selo (com conditions do formulário quando couber) e concessão parcial na avaliação documental; campos sensíveis podem ficar ocultos conforme a política de visibilidade
+
+#### Cadastro, buscas e API
+- **Novos anexos no cadastro do agente** (também usáveis como campos `@` no formulário de inscrição): CPF, CNPJ, CNH, RG, passaporte, comprovante de residência, vínculo territorial, currículo, portfólio, certidões fiscal, trabalhista e de prestação de contas, além de comprovantes de raça/cor, pessoa com deficiência e comunidades tradicionais. Os arquivos ficam no perfil e acompanham a inscrição automaticamente  
+- **Endereço opcional em Projetos e Oportunidades**: formulário de endereço na edição (BaseV2), persistência com geolocalização e exibição na página pública, no mesmo espírito do endereço de Espaços e Agentes.  
+- **Filtros territoriais unificados nas buscas**: as cinco buscas públicas (agente, espaço, evento, projeto e oportunidade) passam a ter filtro de Estado e Município unificado. A variável de ambiente `EVENTS_FILTER_STATES_AND_CITIES` deixa de ter efeito e as novas `SEARCH_FILTER_STATES`/`SEARCH_FILTER_CITIES` permitem recortar resultados por território (com estados configurados, o seletor lista apenas esses estados); a API pública permanece sem restrição (detalhes no [UPGRADING.md](http://UPGRADING.md))  
+- **Documentação navegável da API pública** em `/api/documentation`: página com os endpoints de leitura das entidades (Agentes, Eventos, Espaços, Projetos, Oportunidades), filtros, formatos e schemas de resposta, com opção de testar cada consulta no próprio navegador
+
+#### Nova interface das entidades (BaseV2)
+- Reorganiza as páginas públicas e de edição das entidades Agente, Espaço, Evento, Projeto e Oportunidade: abas alinhadas ao padrão da oportunidade, Administração como aba de topo, seção Sobre com descrição expansível, redes/links e portfólio, listagem detalhada de selos, além de blocos para pessoas colaboradoras, organizações vinculadas, espaços vinculados, projeto pai e conexões entre entidades.
+
+### Melhorias
+- Mostra um aviso na ficha de inscrição quando o agente principal está na lixeira, para quem consegue acessar a tela de acompanhamento;  
+- Permite ao Super Administrador da Rede (`saasSuperAdmin`) trocar o agente vinculado à inscrição pela barra de ações da ficha, atualizando também o snapshot dos dados do proponente (`agents_data`) em todas as fases com o mesmo número;  
+- Ajusta ícones, botões e campos do construtor de gráficos de relatórios para seguir o padrão visual da plataforma.
+
+### Correções
+- Na lista de inscritos, foi removida a coluna interna de preliminar que duplicava a média original  
+- Corrige "Tipo de proponente" e "Faixa/Linha" que não apareciam como opções de campo no construtor de gráficos de relatórios  
+- Corrige gráfico personalizado salvo nos relatórios que podia colidir ou ser sobrescrito por outro com os mesmos campos em uma oportunidade diferente  
+- Corrige erro ao carregar os gráficos estáticos de relatórios em oportunidades sem avaliação técnica configurada  
+- Corrige loop de redimensionamento nos gráficos dos relatórios que fazia a tela tremer continuamente  
+- Corrige as cores das fatias dos gráficos de pizza nos relatórios  
+- Corrige a impressão dos relatórios após a migração para templates Vue em fragmentos
+
+### Melhorias não funcionais
+- Adiciona testes automatizados para os filtros de tipo de proponente e faixa/linha e para a correção de duplicação de gráficos personalizados nos relatórios  
+- No build Docker, o `pnpm install` deixa de usar `--frozen-lockfile`, permitindo resolver o lockfile na imagem quando necessário
+
+## [7.8.27] - 2026-12-15
+### Correções
+- Corrige o erro 500 ao abrir a avaliação ou a ficha de uma inscrição cujo recurso foi devolvido a rascunho e enviado de novo: o reenvio fazia a inscrição de recurso apontar para ela mesma como próxima fase (`nextPhaseRegistrationId`), e a verificação de quem pode ver a inscrição e o recálculo das permissões seguiam essa sequência sem fim até estourar a pilha. O reenvio passa a deixar o recurso sem próxima fase, desfazendo também o vínculo com a inscrição removida, e a verificação de permissão e o recálculo passam a ignorar a inscrição que aponta para si mesma, de modo que dados já afetados deixam de derrubar a página
+- Corrige a fase de avaliação sem inscrições em editais criados a partir de modelo, movendo a configuração de avaliação da fase sem formulário para a coleta de dados
+
+## [7.8.26] - 2026-12-04
+### Correções
+- Corrige a aba Resultados da oportunidade que quebrava quando havia fases depois da publicação final (como recibo de premiação): a tela passa a identificar a fase de publicação final pelo marcador correto, em vez de assumir que ela é sempre a última da lista
+- Corrige os cards de "Editados recentemente" no painel, que espremiam o título quando a tag de tipo (ex.: "Oportunidade") competia por espaço no header em carrossel de 3 colunas: a tag passa a ficar só como ícone e fora do fluxo do flex, liberando a largura do título
+- Corrige o carrossel de "Editados recentemente" que, ao navegar, deixava o card anterior vazar por cima da sidebar do painel: o viewport volta a usar `overflow: hidden`
+
+## [7.8.25] - 2026-11-27
+### Melhorias
+- A fase de recurso passa a ter o status "Deferido parcialmente", com o mesmo comportamento do Deferido: a inscrição avança para a fase seguinte e aparece como selecionada na publicação final. O status vem desabilitado e é ativado pelo gestor na configuração de status do recurso; aparece no filtro, na aplicação de resultados em lote, nas planilhas e nas notificações ao proponente
+- Na lista de inscritos, o campo "Dados bancários" passa a aparecer em colunas separadas (tipo de conta, banco, agência e conta) e já vem visível por padrão; a planilha exportada segue o mesmo formato legível, em vez do bloco único anterior
+- Na lista de inscritos, ao tirar uma inscrição de Selecionada, passa a exibir um modal de confirmação avisando que dados das fases seguintes (inclusive prestação e pedidos de execução) serão removidos
+
+### Correções
+- Corrige textos fixos em português na ficha de inscrição em PDF (títulos, rótulos, endereço e "Sim"/"Não") e no aviso da janela "Salvar modelo", que agora podem ser traduzidos
+- Corrige cabeçalhos, placeholders e mensagens de avaliação/planilha/importador que não eram traduzidos por domínio incorreto em `i::__` ou por interpolação dentro da msgid
+- Corrige o catálogo `es_ES`: completa strings faltantes (incluindo "Deferido parcialmente" e textos de cotas/publicação), corrige traduções erradas (nomes de comunidades tradicionais, "estatus"→"estado", "Hora de atualização") e unifica "linguagem" como "tipo de evento", o que também faz a planilha de exemplo do importador de eventos voltar a ser reconhecida em espanhol
+- Corrige a listagem de espaços que quebrava quando um campo de seleção múltipla (como acessibilidade física) estava vazio no cadastro: a leitura passa a tratar valor vazio com segurança e mantém o formato antigo separado por `;`
+- Corrige a desqualificação de inscrição (sair de Selecionada) que podia deixar fichas órfãs e ponteiros `next`/`previous` quebrados entre fases: o sync passa a limpar os ponteiros ao remover a inscrição e a cascatear a remoção para prestações encadeadas; a publicação final deixa de usar rascunho de prestação/execução como fonte do resultado publicado
+- Corrige a saída de Selecionada na publicação final, que mantinha pedidos de execução abertos mesmo sem seleção: os pedidos vinculados passam a ser removidos junto com a mudança de status
+- Quem já tinha colunas salvas do formato antigo de "Dados bancários" passa a ver as novas colunas sem precisar reconfigurar a tabela
+- Corrige o campo de tabela do formulário de inscrição que não cabia na coluna do formulário: a tabela transbordava para baixo da coluna lateral, que capturava o clique e impedia o preenchimento das últimas colunas; a tabela passa a rolar horizontalmente dentro do campo
+- Corrige telas da gestão que mostravam o vocabulário fixo do método em vez do rótulo de status configurado na fase: a lista de avaliações, a janela "Aplicar resultados das avaliações" dos métodos contínuo e simplificado, o resultado consolidado da inscrição, a lista de inscrições da API e o resumo de avaliações da fase. Um status renomeado na fase de recurso continuava aparecendo como "Negado" para a gestão, enquanto o avaliador e o proponente já viam o nome configurado
+- Corrige a lista de inscrições e a planilha exportada para quem gerencia o edital, que deixavam de fora inscrições ainda sem a permissão de leitura registrada pelo processamento em segundo plano; ao abrir a lista ou gerar a planilha, a permissão de leitura de quem controla a fase passa a ser registrada na hora nas inscrições que ainda não a têm, sem alterar o que proponentes, avaliadores e demais usuários veem
+
+## [7.8.24] - 2026-11-19
+### Melhorias
+- Atualiza o PHP para a versão 8.3.37, com as correções de segurança recomendadas pelo próprio PHP
+
+## [7.8.23] - 2026-11-18
+### Correções
+- Endurece a decodificação de metadados usados em cotas e desempates
+- Passa a serializar jobs de e-mail em formato JSON
+- Força transporte de callback Opauth via sessão
+- Torna estável o desempate na redistribuição de comissões de avaliação
+- Corrige a abertura de pedido na fase de execução, que recusava proponentes cuja inscrição foi feita com outro agente da conta: o pedido passa a poder ser aberto por quem controla o agente responsável pela inscrição, a mesma regra do acompanhamento, e quem não tem vínculo com a inscrição continua sem acesso
+- Corrige a avaliação de recurso em que o avaliador via todos os campos de "Dados informados no formulário" da fase pai, mesmo com a lista de campos visíveis liberando só alguns: o filtro só era aplicado quando a pessoa já tinha `viewUserEvaluation` na inscrição da fase pai, o que não vale para quem avalia apenas o recurso; a ficha da avaliação passa a respeitar essa lista também nesse caso, e os valores não liberados deixam de ser injetados no formulário (gestores com `@control` continuam vendo tudo)
+- Corrige a exibição do aviso "*obrigatório" nos campos do tipo caixa de verificação, tanto na prévia quanto no preenchimento do formulário de inscrição
+- O seletor de datas (`mc-datepicker`) passa a usar o idioma da instalação (`$MAPAS.config.locale`) em vez de ficar sempre em pt-BR, e os nomes dos dias da semana deixam de ser fixos em português
+- Corrige a concessão e a remoção de selos por tipo de proponente e por categoria na publicação/despublicação do resultado e na mudança de status da inscrição: quando a inscrição tinha tipo ou categoria sem chave correspondente em `proponentSeals`/`categorySeals`, o PHP acessava propriedade inexistente e a operação falhava; a aplicação e a remoção dos selos passam a ocorrer só quando a chave existe, e `applySeal`/`removeSeals` ignoram listas nulas ou vazias
+
+## [7.8.22] - 2026-11-11
+### Correções
+- Corrige os campos de tabela/planilha (`custom-table`) na exportação e na tabela da lista de inscrições, que apareciam vazios, como `Array` ou `[object Object]`: os dados passam a mostrar os nomes das colunas e os valores de cada linha, preservando a ordem configurada e valores zero
+- Atualiza o Node.js da imagem Docker para a linha 22 e exige a versão 22.23.4 ou superior nessa linha, incorporando a correção da vulnerabilidade CVE-2026-111497 no decodificador Brotli
+- Preserva as versões das dependências no build Docker com instalação pelo pnpm usando o lockfile congelado
+- Corrige a geração de modelo e de edital a partir de modelo com fase de recurso: o metadado `appealPhase` era copiado com o ID do edital de origem (e o recurso podia ficar com `parent` na 1ª fase em vez da fase de mérito), o que fazia a configuração do formulário e a árvore de fases apontarem para outro edital — inclusive entre subsites no SaaS; o recurso passa a ser clonado com `parent` na fase de mérito correspondente e o vínculo `appealPhase` é religado para essa nova fase, inclusive quando o recurso está na fase de publicação (`isLastPhase`)
+- Corrige a importação de oportunidades para respeitar o filtro `appealPhases`: com a opção desmarcada, fases de recurso presentes no JSON deixam de ser criadas
+- Corrige a duplicação de oportunidades com fase de recurso: além do remap de `parent`/`appealPhase`, o `clone` shallow compartilhava a coleção EAGER `__metadata` com a origem, então o vínculo da cópia não era gravado em `opportunity_meta`; a cópia recarrega as metas após o insert e grava `appealPhase` como linha própria
+- Corrige a duplicação de oportunidades com fase de recurso: a cópia mantinha o metadado `appealPhase` e o `parent` do recurso apontando para o edital de origem, o que fazia a validação de datas do recurso usar a árvore errada; o recurso passa a ser clonado com `parent` na fase de mérito correspondente da cópia e o vínculo `appealPhase` é religado para essa nova fase
+- Corrige a duplicação de oportunidades que terminava em erro 500 ao reescrever os campos visíveis para o avaliador: o remapeamento usava um método `private` de outro trait e não enxergava o mapa de campos da cópia; o remapeamento passa a rodar no próprio duplicador
+- Corrige o modal "Configurar campos editáveis", que travava a data limite assim que havia campos selecionados: o gestor volta a conseguir estender/reabrir o prazo perdido do proponente
+- Corrige os campos visíveis para o avaliador em editais com fase de recurso: a configuração passava a depender de quem acessava, e gestores e administradores viam em "Configurar campos visíveis para os avaliadores" todos os campos marcados enquanto o parecerista recebia apenas o que estava gravado; a configuração passa a valer igualmente para todos, o recurso nasce com uma cópia da configuração da etapa avaliada e a gestão pode editar e persistir essa cópia na fase "Resposta do recurso"
+
+### Melhorias
+- Na busca de eventos, ajusta a visualização dos administradores que passam a ver a aba Tabela, com listagem em colunas e exportação de planilha, no mesmo padrão de agentes, espaços, projetos e oportunidades
+- Na gestão de usuários, ajusta a ficha do usuário que passa a ver a aba Avaliações: mostra as fases em que a pessoa avalia (como em Minhas avaliações) e lista as avaliações iniciadas, concluídas e enviadas
+- Na gestão de usuários, os cards da aba Agentes passam a exibir o ID do agente, como na listagem pública
+
+## [7.8.21] - 2026-10-28
+### Correções
+- Corrige o botão "Baixar Anexos (ZIP)" para incluir todos os anexos das fases de coleta de dados da inscrição, organizados por fase e respeitando as permissões de acesso
+- Corrige o alinhamento do menu principal no cabeçalho, que havia sido deslocado para a esquerda na versão 7.8.17, restaurando sua distribuição central entre o logo e os botões de acesso
+- Corrige os campos visíveis para o avaliador, que deixavam o parecerista sem ver a ficha da inscrição inteira enquanto gestores e administradores viam tudo: em editais criados a partir de modelo ou por duplicação, a configuração era copiada com as referências aos campos do edital de origem, que não existem no edital novo, e a tela gravava a marcação como valor booleano, forma que o PHP aceitava e o JavaScript da ficha recusava; as referências passam a ser reescritas para os campos da cópia, em todas as fases, preservando o que estava marcado e o que estava desmarcado, e a marcação passa a ser gravada e lida de forma consistente
+- Corrige a opção "Exibir detalhamento da avaliação anterior para avaliadores do recurso" na configuração da fase de recurso, que não era salva em fases sem a configuração gravada, passando a exibir o valor padrão já utilizado pelo sistema
+
+### Melhorias
+- Ajusta colunas da tabela e planilha de inscritos
 
 ## [7.8.20] - 2026-10-20
 ### Correções

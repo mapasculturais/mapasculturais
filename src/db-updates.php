@@ -2449,7 +2449,8 @@ $$
                 return $value;
             }
 
-            return json_encode(unserialize($value));
+            // Config fields are arrays/scalars — never instantiate objects (CWE-502).
+            return json_encode(unserialize($value, ['allowed_classes' => false]));
         };
 
         foreach($fields as $i => $field) {
@@ -3533,6 +3534,65 @@ $$
             WHERE seal_exemption_status IS NOT NULL");
     },
 
+    'create registration_appeal_review table' => function () {
+        if (__table_exists('registration_appeal_review')) {
+            echo "ALREADY APPLIED";
+            return true;
+        }
+
+        if (!__sequence_exists('registration_appeal_review_id_seq')) {
+            __exec("CREATE SEQUENCE registration_appeal_review_id_seq INCREMENT BY 1 MINVALUE 1 START 1;");
+        }
+
+        __exec("CREATE TABLE registration_appeal_review (
+            id INT NOT NULL,
+            original_evaluation_id INT NOT NULL,
+            registration_id INT NOT NULL,
+            appeal_phase_id INT NOT NULL,
+            slot_owner_user_id INT NOT NULL,
+            corrector_user_id INT NOT NULL,
+            status SMALLINT NOT NULL DEFAULT 0,
+            correction_type VARCHAR(20) NOT NULL,
+            released_scope JSONB DEFAULT NULL,
+            starts_at TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL,
+            ends_at TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL,
+            original_value JSONB DEFAULT NULL,
+            corrected_value JSONB DEFAULT NULL,
+            original_score DOUBLE PRECISION DEFAULT NULL,
+            corrected_score DOUBLE PRECISION DEFAULT NULL,
+            create_timestamp TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL,
+            sent_timestamp TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL,
+            update_timestamp TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL,
+            PRIMARY KEY(id));");
+
+        __exec("ALTER TABLE ONLY registration_appeal_review ALTER COLUMN id SET DEFAULT nextval('registration_appeal_review_id_seq'::regclass);");
+
+        __exec("CREATE INDEX idx_registration_appeal_review_original_evaluation_id ON registration_appeal_review (original_evaluation_id);");
+        __exec("CREATE INDEX idx_registration_appeal_review_registration_id ON registration_appeal_review (registration_id);");
+        __exec("CREATE INDEX idx_registration_appeal_review_appeal_phase_id ON registration_appeal_review (appeal_phase_id);");
+        __exec("CREATE INDEX idx_registration_appeal_review_slot_owner_user_id ON registration_appeal_review (slot_owner_user_id);");
+        __exec("CREATE INDEX idx_registration_appeal_review_corrector_user_id ON registration_appeal_review (corrector_user_id);");
+
+        __exec("ALTER TABLE registration_appeal_review ADD CONSTRAINT fk_registration_appeal_review_original_evaluation_id FOREIGN KEY (original_evaluation_id) REFERENCES registration_evaluation (id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE;");
+        __exec("ALTER TABLE registration_appeal_review ADD CONSTRAINT fk_registration_appeal_review_registration_id FOREIGN KEY (registration_id) REFERENCES registration (id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE;");
+        __exec("ALTER TABLE registration_appeal_review ADD CONSTRAINT fk_registration_appeal_review_appeal_phase_id FOREIGN KEY (appeal_phase_id) REFERENCES opportunity (id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE;");
+        __exec("ALTER TABLE registration_appeal_review ADD CONSTRAINT fk_registration_appeal_review_slot_owner_user_id FOREIGN KEY (slot_owner_user_id) REFERENCES usr (id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE;");
+        __exec("ALTER TABLE registration_appeal_review ADD CONSTRAINT fk_registration_appeal_review_corrector_user_id FOREIGN KEY (corrector_user_id) REFERENCES usr (id) ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE;");
+
+        // Índice único parcial: impede duas designações ativas (designado/rascunho/reaberto) para o mesmo slot.
+        __exec("CREATE UNIQUE INDEX idx_registration_appeal_review_active_slot ON registration_appeal_review (original_evaluation_id) WHERE status IN (0, 1, 3);");
+    },
+
+    'adiciona auto_apply na registration_appeal_review' => function () {
+        // R06 (#134) — CA-21: flag de autoaplicação do resultado na designação.
+        // PG 11+: ADD COLUMN com DEFAULT constante é metadado-only (não reescreve a tabela);
+        // NOT NULL DEFAULT FALSE mantém designações legadas semanticamente "sem
+        // autoaplicação" — exatamente o comportamento anterior, sem backfill.
+        if (!__column_exists('registration_appeal_review', 'auto_apply')) {
+            __exec("ALTER TABLE registration_appeal_review ADD COLUMN auto_apply BOOLEAN NOT NULL DEFAULT FALSE");
+        }
+    },
+
     'Corrige dados legados das etapas de inscrição das oportunidades (campos e anexos sem etapa e etapas vazias duplicadas)' => function () {
         // Legacy data fix for registration steps (RegistrationStep entity).
         //
@@ -3662,6 +3722,64 @@ $$
 
         $app->log->debug("Nomes automáticos das fases de recurso: {$updated} atualizados");
         return true;
+
+    },
+
+    // RF-B6 / ADR 0018 (épica #99, issue #104): endereço em Projeto e Oportunidade.
+    // Colunas geo espelham agent/space: DDL nullable (como no dump de agent/space),
+    // anotação Doctrine nullable=false, backfill (0,0)/false nas linhas existentes.
+    // Um único ALTER TABLE opportunity cobre todas as fases (single-table inheritance).
+    'add address location columns to project and opportunity' => function () use ($conn) {
+        foreach (['project', 'opportunity'] as $table) {
+            if (!__column_exists($table, 'location')) {
+                __exec("ALTER TABLE $table ADD COLUMN location point");
+                __exec("COMMENT ON COLUMN $table.location IS 'type=POINT'");
+            }
+            if (!__column_exists($table, '_geo_location')) {
+                __exec("ALTER TABLE $table ADD COLUMN _geo_location geography");
+            }
+            if (!__column_exists($table, 'public_location')) {
+                __exec("ALTER TABLE $table ADD COLUMN public_location boolean");
+            }
+
+            __exec("UPDATE $table SET location = '(0,0)'::point WHERE location IS NULL");
+            __exec("UPDATE $table SET _geo_location = ST_GeogFromText('SRID=4326;POINT(0 0)') WHERE _geo_location IS NULL");
+            __exec("UPDATE $table SET public_location = false WHERE public_location IS NULL");
+        }
+    },
+
+    // Classificação final com cotas espelhada nas fases seguintes à avaliação técnica.
+    // quota_rank: posição gravada; quota_ranking_data: motivo da posição;
+    // quota_ranking_state: controle de recálculo (uma linha por fase técnica).
+    'create quota ranking columns and state table' => function () {
+        if (!__column_exists('registration', 'quota_rank')) {
+            __exec("ALTER TABLE registration ADD COLUMN quota_rank INTEGER NULL");
+        }
+
+        if (!__column_exists('registration', 'quota_ranking_data')) {
+            __exec("ALTER TABLE registration ADD COLUMN quota_ranking_data JSON NULL");
+        }
+
+        __try("CREATE INDEX registration_opportunity_quota_rank_idx ON registration (opportunity_id, quota_rank)");
+
+        if (!__table_exists('quota_ranking_state')) {
+            __exec("CREATE TABLE quota_ranking_state (
+                phase_id INTEGER NOT NULL PRIMARY KEY,
+                dirty_at TIMESTAMP(6) WITHOUT TIME ZONE NULL,
+                computing_started_at TIMESTAMP(6) WITHOUT TIME ZONE NULL,
+                computed_at TIMESTAMP(6) WITHOUT TIME ZONE NULL
+            )");
+        }
+    },
+
+    'move para a coleta a configuração de avaliação deixada em fase sem formulário e sem inscrições' => function() use ($app) {
+        $result = \OpportunityPhases\Module::moveEvaluationConfigurationsFromEmptyPhasesToDataCollection($app);
+
+        foreach ($result['deferred'] as $opportunity_id => $error) {
+            echo "Redistribuição da oportunidade {$opportunity_id} deixada para o job: {$error}\n";
+        }
+
+        echo "Configurações de avaliação movidas para a coleta: {$result['moved']}\n";
     },
 
 ] + $updates ;

@@ -258,6 +258,136 @@ class Module extends \MapasCulturais\Module{
     }
 
     /**
+     * Remove ponteiros next/previous que apontam para a inscrição informada.
+     *
+     * Evita deixar elos para IDs deletados (card conta a ficha seguinte; listagem some).
+     */
+    public static function unlinkPhaseRegistrationPointers(Registration $registration): void
+    {
+        $app = App::i();
+        $repo = $app->repo('Registration');
+        $id = (int) $registration->id;
+        $id_str = (string) $id;
+
+        $clear_next = function (Registration $entity) use ($id): void {
+            if ((int) $entity->nextPhaseRegistrationId !== $id) {
+                return;
+            }
+
+            $entity->nextPhaseRegistrationId = null;
+            $entity->__skipQueuingPCacheRecreation = true;
+            $entity->skipSync = true;
+            $entity->save(true);
+        };
+
+        $clear_previous = function (Registration $entity) use ($id): void {
+            if ((int) $entity->previousPhaseRegistrationId !== $id) {
+                return;
+            }
+
+            $entity->previousPhaseRegistrationId = null;
+            $entity->__skipQueuingPCacheRecreation = true;
+            $entity->skipSync = true;
+            $entity->save(true);
+        };
+
+        if ($prev_id = $registration->previousPhaseRegistrationId) {
+            if ($prev = $repo->find($prev_id)) {
+                $clear_next($prev);
+            }
+        }
+
+        if ($next_id = $registration->nextPhaseRegistrationId) {
+            if ($next = $repo->find($next_id)) {
+                $clear_previous($next);
+            }
+        }
+
+        // Cobre elos unilaterais/corrompidos que não estão refletidos nos metadados locais.
+        $conn = $app->em->getConnection();
+        $rows = $conn->fetchAll(
+            "SELECT object_id, key
+             FROM registration_meta
+             WHERE key IN ('nextPhaseRegistrationId', 'previousPhaseRegistrationId')
+               AND value = :id",
+            ['id' => $id_str]
+        );
+
+        foreach ($rows as $row) {
+            $entity = $repo->find((int) $row['object_id']);
+            if (!$entity) {
+                $conn->executeQuery(
+                    'DELETE FROM registration_meta WHERE object_id = :oid AND key = :key',
+                    ['oid' => $row['object_id'], 'key' => $row['key']]
+                );
+                continue;
+            }
+
+            if ($row['key'] === 'nextPhaseRegistrationId') {
+                $clear_next($entity);
+            } else {
+                $clear_previous($entity);
+            }
+        }
+    }
+
+    /**
+     * Apaga inscrição limpando ponteiros de fase.
+     *
+     * Quando a inscrição removida aponta para fases de prestação seguintes, também as remove:
+     * o removeOrphan da fase intermediária não as limpa (prestação final olha a publicação).
+     */
+    public static function deleteRegistrationCleaningPhasePointers(
+        Registration $registration,
+        bool $cascade_reporting_phases = true
+    ): void {
+        $app = App::i();
+        $repo = $app->repo('Registration');
+
+        $reporting_ids = [];
+        if ($cascade_reporting_phases) {
+            $next_id = $registration->nextPhaseRegistrationId;
+            while ($next_id) {
+                $next = $repo->find($next_id);
+                if (!$next) {
+                    break;
+                }
+
+                $opportunity = $next->opportunity;
+                if ($opportunity->isLastPhase) {
+                    break;
+                }
+
+                if ($opportunity->isReportingPhase || $opportunity->isFinalReportingPhase) {
+                    $reporting_ids[] = (int) $next->id;
+                    $next_id = $next->nextPhaseRegistrationId;
+                    continue;
+                }
+
+                break;
+            }
+        }
+
+        self::unlinkPhaseRegistrationPointers($registration);
+        $registration->skipSync = true;
+        $registration->__skipQueuingPCacheRecreation = true;
+        $registration->delete(true);
+
+        foreach ($reporting_ids as $reporting_id) {
+            $app->em->clear();
+            $downstream = $repo->find($reporting_id);
+            if (!$downstream) {
+                continue;
+            }
+
+            self::unlinkPhaseRegistrationPointers($downstream);
+            $downstream->skipSync = true;
+            $downstream->__skipQueuingPCacheRecreation = true;
+            $downstream->delete(true);
+        }
+    }
+
+    /**
      * Repara a cadeia de ponteiros entre fases principais (ignorando recursos) até a fase alvo.
      */
     public static function repairRegistrationChainForNumber(Opportunity $target_opportunity, string $number): void
@@ -298,6 +428,7 @@ class Module extends \MapasCulturais\Module{
      *
      * Quando informada, a inscrição de recurso substitui o ponteiro nextPhaseRegistrationId das
      * inscrições que apontavam para a fase removida, evitando elo quebrado ou apontando para id deletado.
+     * A própria inscrição de recurso, quando apontava para a fase removida, fica sem próxima fase.
      */
     public static function removeDownstreamRegistrations(Registration $parent_registration, ?Registration $appeal_registration = null): void
     {
@@ -312,12 +443,16 @@ class Module extends \MapasCulturais\Module{
             ]);
         }
 
-        $redirect_next = function (Registration $registration, int $downstream_id) use ($appeal_registration): void {
+        $appeal_registration_id = $appeal_registration?->id;
+
+        // compara por id: o em->clear() do laço troca a instância das inscrições recarregadas
+        $redirect_next = function (Registration $registration, int $downstream_id) use ($appeal_registration_id): void {
             if ((int) $registration->nextPhaseRegistrationId !== $downstream_id) {
                 return;
             }
 
-            $registration->nextPhaseRegistrationId = $appeal_registration?->id;
+            $is_appeal_registration = $registration->id === $appeal_registration_id;
+            $registration->nextPhaseRegistrationId = $is_appeal_registration ? null : $appeal_registration_id;
             $registration->__skipQueuingPCacheRecreation = true;
             $registration->skipSync = true;
             $registration->save(true);
@@ -347,6 +482,10 @@ class Module extends \MapasCulturais\Module{
 
                 $redirect_next($parent_registration, $downstream_id);
 
+                if ($appeal_registration_id && ($appeal = $app->repo('Registration')->find($appeal_registration_id))) {
+                    $redirect_next($appeal, $downstream_id);
+                }
+
                 $downstream->skipSync = true;
                 $downstream->__skipQueuingPCacheRecreation = true;
                 $downstream->delete(true);
@@ -365,7 +504,7 @@ class Module extends \MapasCulturais\Module{
      * Fase avaliativa com recurso:
      * - bloqueia enquanto existir recurso enviado aguardando resultado (status 1);
      * - rascunho de recurso (status 0) não bloqueia;
-     * - deferido no recurso (status 10) qualifica independentemente do status na fase de origem;
+     * - deferido (10) ou deferido parcialmente (9) no recurso qualifica independentemente do status na fase de origem;
      * - indeferido/inválido no recurso qualifica apenas se a fase de origem tiver status 10;
      * - sem recurso, qualifica com status 10 na fase de origem.
      *
@@ -392,14 +531,14 @@ class Module extends \MapasCulturais\Module{
             SELECT ap_pending.id FROM MapasCulturais\Entities\Registration ap_pending
             WHERE ap_pending.opportunity = :appeal_phase
             AND ap_pending.number = {$alias}.number
-            AND ap_pending.status NOT IN (0, 2, 3, 10)
+            AND ap_pending.status NOT IN (0, 2, 3, 9, 10)
         )";
 
         $deferred = "EXISTS (
             SELECT ap_def.id FROM MapasCulturais\Entities\Registration ap_def
             WHERE ap_def.opportunity = :appeal_phase
             AND ap_def.number = {$alias}.number
-            AND ap_def.status = 10
+            AND ap_def.status IN (9, 10)
         )";
 
         $condition = "NOT {$pending} AND ({$deferred} OR {$alias}.status = 10)";
@@ -452,6 +591,145 @@ class Module extends \MapasCulturais\Module{
         }
 
         return $phase->registrationTo;
+    }
+
+    /**
+     * Move para a coleta a configuração de avaliação que ficou numa fase sem formulário e sem inscrições, e exclui essa fase.
+     *
+     * @return array{moved: int, deferred: array<int, string>} fichas movidas e, por oportunidade, o erro da redistribuição deixada para o job
+     */
+    public static function moveEvaluationConfigurationsFromEmptyPhasesToDataCollection(App $app): array
+    {
+        $conn = $app->em->getConnection();
+        $conn->beginTransaction();
+
+        try {
+            // a fase anterior segue o critério do getter previousPhase, registrado em _init
+            $phases = $conn->fetchAllAssociative("
+                SELECT
+                    phase.id AS phase_id,
+                    root.id AS root_id,
+                    root.subsite_id,
+                    owner_agent.user_id,
+                    emc.id AS emc_id,
+                    (
+                        EXISTS (
+                            SELECT 1 FROM registration r
+                            WHERE r.opportunity_id = root.id AND r.status > :draft)
+                        AND EXISTS (
+                            SELECT 1 FROM evaluationmethodconfiguration_meta m
+                            WHERE m.object_id = emc.id
+                                AND m.key = 'distributionConfiguration'
+                                AND m.value <> 'deactivate')
+                    ) AS must_redistribute
+                FROM opportunity phase
+                    JOIN opportunity root ON root.id = phase.parent_id
+                    JOIN agent owner_agent ON owner_agent.id = root.agent_id
+                    JOIN evaluation_method_configuration emc ON emc.opportunity_id = phase.id
+                WHERE
+                    phase.status > :trash
+                    AND EXISTS (
+                        SELECT 1 FROM opportunity_meta m
+                        WHERE m.object_id = phase.id AND m.key = 'isDataCollection' AND m.value = '0')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM opportunity_meta m
+                        WHERE m.object_id = phase.id
+                            AND m.value IS NOT NULL
+                            AND m.key IN ('isLastPhase', 'isAppealPhase', 'isReportingPhase', 'isExecutionPhase'))
+                    AND NOT EXISTS (
+                        SELECT 1 FROM opportunity_meta m
+                        WHERE m.object_id = phase.id AND m.key = 'appealPhase')
+                    AND NOT EXISTS (SELECT 1 FROM registration r WHERE r.opportunity_id = phase.id)
+                    AND NOT EXISTS (SELECT 1 FROM opportunity child WHERE child.parent_id = phase.id)
+                    AND NOT EXISTS (SELECT 1 FROM evaluation_method_configuration e WHERE e.opportunity_id = root.id)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM registration r
+                        WHERE r.opportunity_id = root.id AND r.status = :approved)
+                    AND root.id = (
+                        SELECT previous.id
+                        FROM opportunity previous
+                        WHERE (previous.id = root.id OR previous.parent_id = root.id)
+                            AND previous.id < phase.id
+                            AND previous.id <> (
+                                SELECT final_phase.id
+                                FROM opportunity final_phase
+                                    JOIN opportunity_meta fm ON fm.object_id = final_phase.id
+                                WHERE final_phase.parent_id = root.id
+                                    AND final_phase.status > :trash
+                                    AND fm.key = 'isLastPhase'
+                                    AND fm.value = '1'
+                                LIMIT 1)
+                            AND previous.status > :trash
+                            AND NOT EXISTS (
+                                SELECT 1 FROM opportunity_meta m
+                                WHERE m.object_id = previous.id
+                                    AND m.value IS NOT NULL
+                                    AND m.key IN ('isAppealPhase', 'isReportingPhase', 'isExecutionPhase'))
+                        ORDER BY previous.id DESC
+                        LIMIT 1)
+                FOR UPDATE OF phase
+            ", [
+                'trash' => Entities\Opportunity::STATUS_TRASH,
+                'draft' => Entities\Registration::STATUS_DRAFT,
+                'approved' => Entities\Registration::STATUS_APPROVED,
+            ]);
+
+            foreach ($phases as $phase) {
+                $moved = $conn->executeStatement('
+                    UPDATE evaluation_method_configuration SET opportunity_id = :root WHERE id = :emc
+                ', ['root' => $phase['root_id'], 'emc' => $phase['emc_id']]);
+
+                if ($moved != 1) {
+                    throw new \Exception("Configuração de avaliação {$phase['emc_id']} não foi movida para a oportunidade {$phase['root_id']}");
+                }
+
+                $deleted = $conn->executeStatement('
+                    DELETE FROM opportunity phase
+                    WHERE phase.id = :phase
+                        AND NOT EXISTS (SELECT 1 FROM registration r WHERE r.opportunity_id = phase.id)
+                        AND NOT EXISTS (SELECT 1 FROM opportunity child WHERE child.parent_id = phase.id)
+                ', ['phase' => $phase['phase_id']]);
+
+                if ($deleted != 1) {
+                    throw new \Exception("Fase {$phase['phase_id']} não foi excluída");
+                }
+            }
+
+            $conn->commit();
+        } catch (\Throwable $e) {
+            $conn->rollBack();
+            throw $e;
+        }
+
+        $deferred = [];
+
+        foreach ($phases as $phase) {
+            if ($phase['must_redistribute']) {
+                // sem limpar, o Doctrine pode devolver a ficha ainda ligada à fase excluída
+                $app->em->clear();
+                $emc = $app->repo('EvaluationMethodConfiguration')->find($phase['emc_id']);
+
+                try {
+                    $emc->redistributeCommitteeRegistrations();
+                } catch (\Throwable $e) {
+                    $deferred[$phase['root_id']] = $e->getMessage();
+
+                    $app->enqueueJob(
+                        \Opportunities\Jobs\RedistributeCommitteeRegistrations::SLUG,
+                        ['evaluationMethodConfiguration' => $emc],
+                        'now',
+                        user: $phase['user_id'],
+                        subsite: $phase['subsite_id'],
+                    );
+                }
+            }
+
+            $app->enqueueEntityToPCacheRecreation($app->repo('Opportunity')->find($phase['root_id']));
+        }
+
+        $app->persistPCachePendingQueue();
+
+        return ['moved' => count($phases), 'deferred' => $deferred];
     }
 
     /**
@@ -1194,17 +1472,14 @@ class Module extends \MapasCulturais\Module{
             }
         });
 
-        $app->hook('entity(Registration).canUser(view)', function($user, &$result) use($app){
+        $app->hook('entity(Registration).canUser(view)', function($user, &$result){
             /** @var Registration $this */
             if($result){
                 return;
             }
 
-            if($registration_id = $this->nextPhaseRegistrationId){
-                $next_phase_registration = $app->repo('Registration')->find($registration_id);
-                if ($next_phase_registration) {
-                    $result = $next_phase_registration->canUser('view', $user);
-                }
+            if($next_phase_registration = $this->nextPhase){
+                $result = $next_phase_registration->canUser('view', $user);
             }
 
             if(!$result && ($appeal_phase = $this->appealPhase)) {
@@ -1466,7 +1741,9 @@ class Module extends \MapasCulturais\Module{
                 if($app->config['app.log.syncRegistrations']) {
                     $app->log->debug("   >>> [{$count}] Removendo inscrição {$registration->number} da fase {$first_phase->name}/{$this->name} ({$this->id})");
                 }
-                $registration->delete(true);
+                // Limpa next/previous antes do delete e remove prestações encadeadas,
+                // evitando fichas órfãs (card conta, listagem some).
+                self::deleteRegistrationCleaningPhasePointers($registration);
                 $app->em->clear();
             }
             $app->enableAccessControl();
@@ -1546,7 +1823,14 @@ class Module extends \MapasCulturais\Module{
 
                     $registration = $repo->find($registration_id);
                     while($next_registration_phase = $registration->nextPhase) {
-                        if($next_registration_phase->opportunity->isLastPhase) {
+                        $next_opportunity = $next_registration_phase->opportunity;
+                        // Prestação e execução vêm depois da publicação: o resultado publicado é o da
+                        // última fase antes delas (rascunho de prestação virava "inválida").
+                        if($next_opportunity->isLastPhase
+                            || $next_opportunity->isReportingPhase
+                            || $next_opportunity->isFinalReportingPhase
+                            || $next_opportunity->isExecutionPhase
+                        ) {
                             break;
                         } else{
                             $registration = $next_registration_phase;
@@ -1578,6 +1862,7 @@ class Module extends \MapasCulturais\Module{
                         Registration::STATUS_APPROVED => 'setStatusToApproved',
                         Registration::STATUS_NOTAPPROVED => 'setStatusToNotApproved',
                         Registration::STATUS_WAITLIST => 'setStatusToWaitlist',
+                        Registration::STATUS_PARTIALLY_APPROVED => 'setStatusToApproved',
                         Registration::STATUS_INVALID => 'setStatusToInvalid',
                     ];
 
@@ -1656,8 +1941,16 @@ class Module extends \MapasCulturais\Module{
                 ]);
 
                 $ids = $query->getSingleColumnResult();
-                
-                foreach($ids as $registration_id) {
+
+                // Ponto de extensão (ADR-0021): permite que módulos filtrem os
+                // candidatos à importação sem alterar a consulta. Recebe os ids
+                // das inscrições da fase de origem (na prestação final, a
+                // $previous_phase é a última fase) e a fase de destino ($this).
+                // Sem consumidor registrado, o comportamento é idêntico.
+                $candidates = $ids;
+                $app->applyHook('OpportunityPhases.importPreviousPhaseRegistrations.candidates', [&$candidates, $this, $previous_phase]);
+
+                foreach($candidates as $registration_id) {
                     $count++;
 
                     $registration = $repo->find($registration_id);
@@ -1699,7 +1992,7 @@ class Module extends \MapasCulturais\Module{
 
                 $dql = "
                     SELECT
-                        r1
+                        r1.id
                     FROM
                         MapasCulturais\Entities\Registration r1
                     WHERE
@@ -1717,15 +2010,29 @@ class Module extends \MapasCulturais\Module{
                     ORDER BY r1.id ASC";
 
                 $query = $app->em->createQuery($dql);
-                $query->setMaxResults(1);
 
                 $query->setParameters([
                     'previous_opportunity' => $previous_phase,
                     'target_opportunity' => $this
                 ] + $appeal_params);
 
+                // Ponto de extensão (ADR-0021): permite que módulos filtrem os
+                // candidatos à importação sem alterar a consulta. A lista de
+                // ids é materializada ANTES do loop porque o filtro pode remover
+                // candidatos — no laço anterior com setMaxResults(1), um
+                // candidato removido por um filtro externo faria a consulta
+                // retornar sempre o mesmo registro (loop infinito). Sem
+                // consumidor registrado, o comportamento é idêntico.
+                $candidates = $query->getSingleColumnResult();
+                $app->applyHook('OpportunityPhases.importPreviousPhaseRegistrations.candidates', [&$candidates, $this, $previous_phase]);
 
-                while ($registration = $query->getOneOrNullResult()) {
+                foreach ($candidates as $registration_id) {
+                    $registration = $repo->find($registration_id);
+
+                    if (!$registration) {
+                        continue;
+                    }
+
                     $count++;
                     if ($app->config['app.log.syncRegistrations']) {
                         $app->log->debug("   >>> [{$count}] Importando inscrição {$registration->number} para a fase {$first_phase->name}/{$this->name} ({$this->id})");
@@ -2500,6 +2807,7 @@ class Module extends \MapasCulturais\Module{
             Registration::STATUS_APPROVED => [i::__('Selecionada'), i::__('Selecionada em "{PHASE_NAME}"')],
             Registration::STATUS_NOTAPPROVED => [i::__('Não selecionada'), i::__('Não selecionada em "{PHASE_NAME}"')],
             Registration::STATUS_WAITLIST => [i::__('Suplente'), i::__('Suplente em "{PHASE_NAME}"')],
+            Registration::STATUS_PARTIALLY_APPROVED => [i::__('Deferido parcialmente'), i::__('Deferido parcialmente em "{PHASE_NAME}"')],
             Registration::STATUS_INVALID => [i::__('Inválida'), i::__('Inválida em "{PHASE_NAME}"')],
         ];
 

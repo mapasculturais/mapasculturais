@@ -8,6 +8,7 @@
 use MapasCulturais\i;
 
 $this->import('
+    mc-alert
     mc-confirm-button
     mc-modal
     mc-icon
@@ -66,10 +67,11 @@ $this->import('
         </mc-confirm-button>
     </div>
 
-    <mc-modal v-if="editable" :title="titleModal" classes="entity-file__modal">
+    <mc-modal v-if="editable" :title="titleModal" classes="entity-file__modal" @close="clearUploadError()">
         <mc-loading :condition="loading"></mc-loading>
 
         <template v-if="!loading" #default>
+            <mc-alert v-if="uploadError" type="danger" class="entity-file__upload-error">{{ uploadError }}</mc-alert>
             <form @submit.prevent="submit(modal)" class="entity-file__newFile">
                 <div class="grid-12">
                     <slot name="form" :enableDescription="enableDescription" :disableName="disableName" :formData="formData" :setFile="setFile" :file="newFile">

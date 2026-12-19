@@ -35,6 +35,19 @@ app.component('opportunity-phase-publish-date-config' , {
             type: Boolean,
             default: false
         },
+        // Dates-only instance (inside the phase dates block): renders bare grid items without a
+        // wrapper (fragment) — the publication date on the phase dates row, then autoPublish and
+        // its alerts; hides the title, the publish/unpublish buttons and the evaluation detail options
+        showOnlyDates: {
+            type: Boolean,
+            default: false
+        },
+        // Instance kept below the dates block: hides the publication date,
+        // the autoPublish option and its alerts
+        hideDates: {
+            type: Boolean,
+            default: false
+        },
         useSealsCertification: {
             type: Boolean,
             default: false
@@ -50,7 +63,7 @@ app.component('opportunity-phase-publish-date-config' , {
     },
 
     mounted() {
-        if (!this.hideCheckbox || !this.hideDatepicker) {
+        if (!this.hideDates && (!this.hideCheckbox || !this.hideDatepicker)) {
             this.nowInterval = setInterval(() => {
                 this.now = new Date();
             }, 10000);
@@ -100,6 +113,30 @@ app.component('opportunity-phase-publish-date-config' , {
         isPublishTimestampPast() {
             const date = this.phase.publishTimestamp?._date;
             return date instanceof Date && date < this.now;
+        },
+
+        // Whether the phase accepts a publication date: outside a continuous flow while the
+        // results are not published, or in the last phase of a continuous flow with an end date
+        acceptsPublishDate() {
+            return (!this.phase.publishedRegistrations && !this.firstPhase?.isContinuousFlow) ||
+                (this.firstPhase?.isContinuousFlow && this.firstPhase?.hasEndDate && this.phase.isLastPhase);
+        },
+
+        // Dates part: publication date (or the messages replacing it), autoPublish and the alerts
+        datesVisible() {
+            return this.acceptsPublishDate && !this.hideDates;
+        },
+
+        // The publish button never appears in the dates-only instance
+        publishButtonVisible() {
+            return !this.showOnlyDates && !this.hideButton && this.firstPhase?.status > 0;
+        },
+
+        // Instance kept below the dates block: its title only makes sense with the
+        // unpublish button or the detail options
+        actionsVisible() {
+            return (this.phase.publishedRegistrations && !this.firstPhase?.isContinuousFlow) ||
+                !!this.phase.evaluationMethodConfiguration;
         },
 
         index() {

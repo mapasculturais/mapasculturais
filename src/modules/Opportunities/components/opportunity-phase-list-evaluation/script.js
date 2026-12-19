@@ -19,6 +19,16 @@ app.component('opportunity-phase-list-evaluation' , {
         tab: {
             type: String,
         },
+
+        /**
+         * R02/#65 — guard de instância: false quando este componente é
+         * instanciado para a fase de recurso (opportunity-appeal-phase-config),
+         * repassado ao opportunity-phase-publish-config-registration.
+         */
+        mainPhaseOnly: {
+            type: Boolean,
+            default: true
+        },
     },
 
     data() {
@@ -45,6 +55,7 @@ app.component('opportunity-phase-list-evaluation' , {
         statusKey(code) {
             const dict = {
                 10: 'Approved',
+                9: 'PartiallyApproved',
                 8: 'Waitlist',
                 3: 'Notapproved',
                 2: 'Invalid',

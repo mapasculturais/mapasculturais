@@ -10,13 +10,10 @@ app.component('opportunity-results-table', {
 
     computed: {
         lastPhase() {
-            const lastPhase = $MAPAS.opportunityPhases[$MAPAS.opportunityPhases.length - 1];
-            
-            if (lastPhase.isLastPhase) {
-                return lastPhase;
-            } else {
-                return undefined;
-            }
+            // Phases after the final publication (e.g. receipt) make
+            // opportunityPhases[length - 1] not be the isLastPhase item.
+            const phases = $MAPAS.opportunityPhases || [];
+            return phases.find((phase) => phase && phase.isLastPhase);
         }
     },
 });
