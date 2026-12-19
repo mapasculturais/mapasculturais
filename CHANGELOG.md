@@ -5,6 +5,12 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [UNRELEASED]
+
+### Correções
+
+- **Anexos na exportação em PDF da inscrição**. O botão **Exportar PDF** reúne os anexos em PDF das fases de coleta que o usuário tem permissão para visualizar. A exportação passa a incluir PDFs com referências internas comprimidas. Se algum arquivo estiver indisponível ou não puder ser lido, a exportação informa a falha e indica a opção **Baixar Anexos (ZIP)** para consultar os arquivos disponíveis.
+
 ## [7.9.2] - 2026-12-18
 
 ### Melhorias
