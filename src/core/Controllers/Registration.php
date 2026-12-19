@@ -995,22 +995,8 @@ class Registration extends EntityController {
         
         $entity->checkPermission('view');
 
-        $firstPhase = $entity->opportunity->firstPhase ?: $entity->opportunity;
-        $phases = array_filter($firstPhase->allPhases ?: [$firstPhase], fn($phase) => $phase->isDataCollection);
-        $registrations = [$entity->id => $entity];
-
-        if ($phases) {
-            foreach ($this->repository->findBy(['number' => $entity->number, 'opportunity' => $phases]) as $registration) {
-                $registrations[$registration->id] = $registration;
-            }
-        }
-
         $files = [];
-        foreach ($registrations as $registration) {
-            if (!$registration->canUser('view')) {
-                continue;
-            }
-
+        foreach ($this->getRegistrationsForAttachmentExport($entity) as $registration) {
             $phase = $registration->opportunity;
             $directory = $phase->id . '-' . $this->sanitizeFilename($phase->name);
             foreach ($registration->files as $group) {
@@ -1071,6 +1057,20 @@ class Registration extends EntityController {
         readfile($tmpZipPath);
         unlink($tmpZipPath);
         exit;
+    }
+
+    private function getRegistrationsForAttachmentExport(EntityRegistration $registration): array {
+        $firstPhase = $registration->opportunity->firstPhase ?: $registration->opportunity;
+        $phases = array_filter($firstPhase->allPhases ?: [$firstPhase], fn($phase) => $phase->isDataCollection);
+        $registrations = [$registration->id => $registration];
+
+        if ($phases) {
+            foreach ($this->repository->findBy(['number' => $registration->number, 'opportunity' => $phases]) as $phaseRegistration) {
+                $registrations[$phaseRegistration->id] = $phaseRegistration;
+            }
+        }
+
+        return array_filter($registrations, fn($phaseRegistration) => $phaseRegistration->canUser('view'));
     }
 
     function GET_exportPDF() {
@@ -1149,7 +1149,7 @@ class Registration extends EntityController {
     /**
     * Coleta anexos PDF de uma inscrição
     * 
-    * Percorre os arquivos da inscrição e coleta os que são PDF.
+    * Percorre os arquivos das fases de coleta acessíveis ao usuário.
     * 
     * @param \MapasCulturais\Entities\Registration $registration Inscrição
     * @return array Array com caminhos dos arquivos PDF
@@ -1157,14 +1157,12 @@ class Registration extends EntityController {
     private function collectPDFAttachments($registration) {
         $pdfs = [];
         
-        foreach ($registration->files as $group => $files) {
-            if (!is_array($files)) {
-                $files = [$files];
-            }
-            
-            foreach ($files as $file) {
-                if ($file->mimeType === 'application/pdf' && file_exists($file->path)) {
-                    $pdfs[] = $file->path;
+        foreach ($this->getRegistrationsForAttachmentExport($registration) as $phaseRegistration) {
+            foreach ($phaseRegistration->files as $group) {
+                foreach (is_array($group) ? $group : [$group] as $file) {
+                    if ($file->mimeType === 'application/pdf' && file_exists($file->path)) {
+                        $pdfs[] = $file->path;
+                    }
                 }
             }
         }
