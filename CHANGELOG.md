@@ -5,6 +5,11 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Melhorias
+- Melhora a navegação entre etapas na configuração do formulário de inscrição no celular. Deslizar sobre o nome de uma etapa rola a lista, e arrastar pelo ícone ao lado do nome muda a ordem. O botão "Adicionar etapa" fica em uma linha própria.
+
 ## [7.9.2] - 2026-12-18
 
 ### Melhorias

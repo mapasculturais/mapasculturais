@@ -21,18 +21,24 @@ $this->import('
                     class="tabs-component__button"
                     :class="[tab.slug, tab.class, tab.disabled && 'tabs-component__button--disabled', isActive(tab) && 'tabs-component__button--active']"
                     role="presentation">
-                    <a
-                        :aria-controls="tab.hash"
-                        :aria-selected="isActive(tab)"
-                        :href="tab.hash"
-                        role="tab"
-                        @click="selectTab(tab.slug, $event)">
-                        <slot name="header" :tab="tab">
-                            <mc-icon v-if="tab.icon && iconPosition=='left'" :name="tab.icon"></mc-icon>
-                            <span>{{ tab.label }}</span>
-                            <mc-icon v-if="tab.icon && iconPosition=='right'" :name="tab.icon"></mc-icon>
-                        </slot>
-                    </a>
+                    <div class="tabs-component__button-content">
+                        <span v-if="draggable?.length > 1" class="tabs-component__drag-handle" aria-hidden="true" title="<?= i::__('Arraste para reordenar') ?>">
+                            <mc-icon name="sort"></mc-icon>
+                        </span>
+                        <a
+                            :aria-controls="tab.hash"
+                            :aria-selected="isActive(tab)"
+                            :href="tab.hash"
+                            :draggable="draggable ? false : null"
+                            role="tab"
+                            @click="selectTab(tab.slug, $event)">
+                            <slot name="header" :tab="tab">
+                                <mc-icon v-if="tab.icon && iconPosition=='left'" :name="tab.icon"></mc-icon>
+                                <span>{{ tab.label }}</span>
+                                <mc-icon v-if="tab.icon && iconPosition=='right'" :name="tab.icon"></mc-icon>
+                            </slot>
+                        </a>
+                    </div>
                 </li>
             </mc-tabs-header>
         </div>
