@@ -7,7 +7,7 @@
 $this->import('mc-icon');
 ?>
 
-<div class="mc-collapsible">
+<div :class="['mc-collapsible', classes]">
     <header :class="['mc-collapsible__header', { 'mc-collapsible__header--open': isOpen }]" @click="toggle()">
         <div class="mc-collapsible__header-content">
             <slot name="header" :is-open="isOpen"></slot>

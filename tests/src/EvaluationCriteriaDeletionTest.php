@@ -4,6 +4,7 @@ namespace Test;
 
 use MapasCulturais\App;
 use MapasCulturais\Entities\EvaluationMethodConfiguration;
+use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\Entities\Registration;
 use MapasCulturais\Entities\RegistrationEvaluation;
 use MapasCulturais\Exceptions\PermissionDenied;
@@ -126,6 +127,118 @@ class EvaluationCriteriaDeletionTest extends TestCase
             fn($criterion) => $criterion->id !== $criterion_id
         ));
         $config->save(true);
+    }
+
+    private function getEvaluationPhaseByType(Opportunity $first_phase, string $type_id): Opportunity
+    {
+        foreach ($first_phase->allPhases as $phase) {
+            $emc = $phase->evaluationMethodConfiguration;
+            if ($emc && $emc->type->id === $type_id) {
+                return $phase;
+            }
+        }
+
+        $this->fail("Fase de avaliação “{$type_id}” não encontrada.");
+    }
+
+    /**
+     * Edital com fase documental + técnica; avaliação só na documental (regressão ES #2679/2681).
+     *
+     * @return array{Opportunity, EvaluationMethodConfiguration, EvaluationMethodConfiguration, object, object}
+     */
+    private function setupDocumentaryAndTechnicalPhasesWithDocumentaryEvaluation(): array
+    {
+        $owner = $this->userDirector->createUser();
+        $admin = $this->userDirector->createUser('admin');
+        $this->login($admin);
+
+        $app = App::i();
+        $app->disableAccessControl();
+
+        $this->opportunityBuilder
+            ->reset(owner: $owner->profile, owner_entity: $owner->profile)
+            ->fillRequiredProperties()
+            ->firstPhase()
+                ->setRegistrationPeriod(new Open)
+                ->done()
+            ->save()
+            ->addEvaluationPhase(EvaluationMethods::documentary)
+                ->setEvaluationPeriod(new ConcurrentEndingAfter)
+                ->save()
+                ->done()
+            ->addEvaluationPhase(EvaluationMethods::technical)
+                ->setEvaluationPeriod(new ConcurrentEndingAfter)
+                ->setCommitteeValuersPerRegistration('Comissão', 1)
+                ->save()
+                ->config()
+                    ->addSection('sec1', 'Seção 1')
+                    ->addCriterion('cri1', 'sec1', 'Critério 1', 0, 10, 1)
+                    ->addCriterion('cri2', 'sec1', 'Critério 2', 0, 10, 1)
+                    ->done()
+                ->save()
+                ->addValuers(1, 'Comissão')
+            ->done()
+            ->save()
+            ->refresh();
+
+        $first_phase = $this->opportunityBuilder->getInstance();
+        $documentary_phase = $this->getEvaluationPhaseByType($first_phase, 'documentary');
+        $technical_phase = $this->getEvaluationPhaseByType($first_phase, 'technical');
+        $documentary_config = $documentary_phase->evaluationMethodConfiguration;
+        $technical_config = $technical_phase->evaluationMethodConfiguration;
+
+        $registration_first = $this->registrationDirector->createSentRegistration($first_phase, data: []);
+        $documentary_phase->syncRegistrations([$registration_first]);
+        $this->processJobs();
+
+        $documentary_registration = $app->repo('Registration')->findOneBy([
+            'opportunity' => $documentary_phase,
+            'number' => $registration_first->number,
+        ]);
+        $this->assertInstanceOf(Registration::class, $documentary_registration);
+
+        $app->conn->executeStatement(
+            'INSERT INTO registration_evaluation (id, registration_id, user_id, status, evaluation_data, is_tiebreaker, create_timestamp)
+             VALUES (nextval(\'registration_evaluation_id_seq\'), :registration_id, :user_id, :status, :evaluation_data::json, false, NOW())',
+            [
+                'registration_id' => $documentary_registration->id,
+                'user_id' => $admin->id,
+                'status' => RegistrationEvaluation::STATUS_DRAFT,
+                'evaluation_data' => '[]',
+            ]
+        );
+
+        $app->enableAccessControl();
+
+        return [$first_phase, $documentary_config, $technical_config, $owner, $admin];
+    }
+
+    function testGestorCanDeleteTechnicalCriterionWhenOnlyDocumentaryPhaseHasEvaluations(): void
+    {
+        [$first_phase, $documentary_config, $technical_config, $owner] = $this->setupDocumentaryAndTechnicalPhasesWithDocumentaryEvaluation();
+
+        $documentary_config = $documentary_config->refreshed();
+        $technical_config = $technical_config->refreshed();
+
+        $this->assertTrue(
+            $documentary_config->hasStartedEvaluations(),
+            'A fase documental deve registrar avaliações iniciadas'
+        );
+        $this->assertFalse(
+            $technical_config->hasStartedEvaluations(),
+            'A fase técnica não deve herdar avaliações da fase documental'
+        );
+
+        $this->login($owner);
+
+        $this->removeCriterionFromConfig($technical_config, 'cri2');
+
+        $remaining_ids = array_map(
+            fn($criterion) => $criterion->id,
+            (array) $technical_config->refreshed()->criteria
+        );
+        $this->assertSame(['cri1'], $remaining_ids);
+        $this->assertTrue($first_phase->canUser('@control', $owner));
     }
 
     function testHasStartedEvaluationsDetectsDraftEvaluation(): void

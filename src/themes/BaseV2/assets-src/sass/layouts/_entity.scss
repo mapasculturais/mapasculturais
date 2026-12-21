@@ -62,8 +62,9 @@
                     max-width: none;
                     width: 100%;
                     box-sizing: border-box;
-                    padding-left: max(#{size(48)}, calc((100% - #{size(1360)}) / 2 + #{size(48)}));
-                    padding-right: max(#{size(48)}, calc((100% - #{size(1360)}) / 2 + #{size(48)}));
+                    // 632 = size(1360)/2 - size(48); evita /2+3rem inválido após uglifycss no app-v2
+                    padding-left: max(#{size(48)}, calc(50% - #{size(632)}));
+                    padding-right: max(#{size(48)}, calc(50% - #{size(632)}));
                     padding-top: 0;
                     padding-bottom: 0;
 
