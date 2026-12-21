@@ -14,6 +14,11 @@ app.component('entity-data', {
 
         label: {
             type: String,
+        },
+
+        classes: {
+            type: [String, Array, Object],
+            default: '',
         }
     },
 
@@ -45,9 +50,30 @@ app.component('entity-data', {
         propertyType() {
             return this.description.type;
         },
+
+        hasSeals() {
+            const statuses = this.entity.$fieldSealStatuses?.[this.prop] ?? [];
+            const locked = this.entity.$lockedFieldSeals?.[this.prop] ?? [];
+
+            return statuses.length > 0 || locked.length > 0;
+        },
     },
 
     methods: {
+        formatUrl(url) {
+            if (!url) return '';
+            if (url.startsWith('http://') || url.startsWith('https://')) {
+                return url;
+            }
+            return 'https://' + url;
+        },
+        removeProtocol(url) {
+            if (!url) return '';
+            return url.replace(/^https?:\/\//, '');
+        },
+        isUrlProperty() {
+            return this.propertyType === 'url' || this.prop === 'site';
+        },
         getAddress(address) {
             if (typeof address === 'string') {
                 address = JSON.parse(address);

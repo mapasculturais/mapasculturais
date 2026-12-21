@@ -17,6 +17,27 @@ use Opportunities\Jobs\UpdateSummaryCaches;
 class Module extends \MapasCulturais\Module{
 
     /**
+     * Contador de profundidade da cascata síncrona de syncRegistrations.
+     *
+     * Defesa em profundidade contra loops patológicos entre fases (spec §3.6 —
+     * Guard anti-loop). A arquitetura de fases é uma lista linear finita (não
+     * um grafo cíclico), mas se a resolução de nextPhase/getNextMainPhase
+     * retornar uma fase que fecha um ciclo (ex.: metadado corrompido), a
+     * recursão síncrona em syncRegistrations nunca terminaria.
+     *
+     * Este contador aborta a cascata quando a profundidade excede
+     * count(allPhases) + 1. É incrementado antes de cada propagação recursiva
+     * e decrementado em seguida (try/finally garante o balanceamento mesmo sob
+     * exceção), retornando sempre a 0 ao fim de cada evento de sync.
+     *
+     * Escopo: processo / PHP request. Cada execução do job SyncPhaseRegistrations
+     * é um evento de sync independente — o contador nasce em 0.
+     *
+     * @var int
+     */
+    private static int $syncCascadeDepth = 0;
+
+    /**
      * Retorna o oportunidade principal
      *
      * @return Opportunity
@@ -145,6 +166,51 @@ class Module extends \MapasCulturais\Module{
         }
 
         return null;
+    }
+
+    /**
+     * Limite máximo de profundidade para a cascata de syncRegistrations.
+     *
+     * Regra (spec §3.6): count(allPhases) + 1. O "+1" é a margem de segurança
+     * sobre o número total de fases da oportunidade — suficiente para percorrer
+     * toda a cadeia linear e ainda detectar um ciclo patológico.
+     *
+     * A cascata via getNextMainPhase só percorre fases principais (ignora
+     * recurso), mas count(allPhases) é um limite superior conservador que
+     * abrange toda a árvore de fases.
+     *
+     * @param Opportunity $phase Qualquer fase da oportunidade (usa firstPhase).
+     * @return int Sempre >= 1.
+     */
+    public static function getSyncCascadeLimit(Opportunity $phase): int
+    {
+        $firstPhase = $phase->firstPhase;
+        $allPhases = $firstPhase->allPhases ?? [];
+
+        return max(1, count($allPhases) + 1);
+    }
+
+    /**
+     * Profundidade atual da cascata síncrona de syncRegistrations.
+     *
+     * Exposto para testes de fronteira (spec §5.5 — T-LOOP-OK / T-LOOP-ABORT).
+     *
+     * @return int
+     */
+    public static function getSyncCascadeDepth(): int
+    {
+        return self::$syncCascadeDepth;
+    }
+
+    /**
+     * Reseta o contador de profundidade da cascata.
+     *
+     * Uso destinado a testes que precisam garantir estado limpo entre
+     * cenários. Em produção o contador é auto-balanceado por try/finally.
+     */
+    public static function resetSyncCascadeDepth(): void
+    {
+        self::$syncCascadeDepth = 0;
     }
 
     /**
@@ -362,6 +428,7 @@ class Module extends \MapasCulturais\Module{
      *
      * Quando informada, a inscrição de recurso substitui o ponteiro nextPhaseRegistrationId das
      * inscrições que apontavam para a fase removida, evitando elo quebrado ou apontando para id deletado.
+     * A própria inscrição de recurso, quando apontava para a fase removida, fica sem próxima fase.
      */
     public static function removeDownstreamRegistrations(Registration $parent_registration, ?Registration $appeal_registration = null): void
     {
@@ -376,12 +443,16 @@ class Module extends \MapasCulturais\Module{
             ]);
         }
 
-        $redirect_next = function (Registration $registration, int $downstream_id) use ($appeal_registration): void {
+        $appeal_registration_id = $appeal_registration?->id;
+
+        // compara por id: o em->clear() do laço troca a instância das inscrições recarregadas
+        $redirect_next = function (Registration $registration, int $downstream_id) use ($appeal_registration_id): void {
             if ((int) $registration->nextPhaseRegistrationId !== $downstream_id) {
                 return;
             }
 
-            $registration->nextPhaseRegistrationId = $appeal_registration?->id;
+            $is_appeal_registration = $registration->id === $appeal_registration_id;
+            $registration->nextPhaseRegistrationId = $is_appeal_registration ? null : $appeal_registration_id;
             $registration->__skipQueuingPCacheRecreation = true;
             $registration->skipSync = true;
             $registration->save(true);
@@ -410,6 +481,10 @@ class Module extends \MapasCulturais\Module{
                 }
 
                 $redirect_next($parent_registration, $downstream_id);
+
+                if ($appeal_registration_id && ($appeal = $app->repo('Registration')->find($appeal_registration_id))) {
+                    $redirect_next($appeal, $downstream_id);
+                }
 
                 $downstream->skipSync = true;
                 $downstream->__skipQueuingPCacheRecreation = true;
@@ -516,6 +591,145 @@ class Module extends \MapasCulturais\Module{
         }
 
         return $phase->registrationTo;
+    }
+
+    /**
+     * Move para a coleta a configuração de avaliação que ficou numa fase sem formulário e sem inscrições, e exclui essa fase.
+     *
+     * @return array{moved: int, deferred: array<int, string>} fichas movidas e, por oportunidade, o erro da redistribuição deixada para o job
+     */
+    public static function moveEvaluationConfigurationsFromEmptyPhasesToDataCollection(App $app): array
+    {
+        $conn = $app->em->getConnection();
+        $conn->beginTransaction();
+
+        try {
+            // a fase anterior segue o critério do getter previousPhase, registrado em _init
+            $phases = $conn->fetchAllAssociative("
+                SELECT
+                    phase.id AS phase_id,
+                    root.id AS root_id,
+                    root.subsite_id,
+                    owner_agent.user_id,
+                    emc.id AS emc_id,
+                    (
+                        EXISTS (
+                            SELECT 1 FROM registration r
+                            WHERE r.opportunity_id = root.id AND r.status > :draft)
+                        AND EXISTS (
+                            SELECT 1 FROM evaluationmethodconfiguration_meta m
+                            WHERE m.object_id = emc.id
+                                AND m.key = 'distributionConfiguration'
+                                AND m.value <> 'deactivate')
+                    ) AS must_redistribute
+                FROM opportunity phase
+                    JOIN opportunity root ON root.id = phase.parent_id
+                    JOIN agent owner_agent ON owner_agent.id = root.agent_id
+                    JOIN evaluation_method_configuration emc ON emc.opportunity_id = phase.id
+                WHERE
+                    phase.status > :trash
+                    AND EXISTS (
+                        SELECT 1 FROM opportunity_meta m
+                        WHERE m.object_id = phase.id AND m.key = 'isDataCollection' AND m.value = '0')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM opportunity_meta m
+                        WHERE m.object_id = phase.id
+                            AND m.value IS NOT NULL
+                            AND m.key IN ('isLastPhase', 'isAppealPhase', 'isReportingPhase', 'isExecutionPhase'))
+                    AND NOT EXISTS (
+                        SELECT 1 FROM opportunity_meta m
+                        WHERE m.object_id = phase.id AND m.key = 'appealPhase')
+                    AND NOT EXISTS (SELECT 1 FROM registration r WHERE r.opportunity_id = phase.id)
+                    AND NOT EXISTS (SELECT 1 FROM opportunity child WHERE child.parent_id = phase.id)
+                    AND NOT EXISTS (SELECT 1 FROM evaluation_method_configuration e WHERE e.opportunity_id = root.id)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM registration r
+                        WHERE r.opportunity_id = root.id AND r.status = :approved)
+                    AND root.id = (
+                        SELECT previous.id
+                        FROM opportunity previous
+                        WHERE (previous.id = root.id OR previous.parent_id = root.id)
+                            AND previous.id < phase.id
+                            AND previous.id <> (
+                                SELECT final_phase.id
+                                FROM opportunity final_phase
+                                    JOIN opportunity_meta fm ON fm.object_id = final_phase.id
+                                WHERE final_phase.parent_id = root.id
+                                    AND final_phase.status > :trash
+                                    AND fm.key = 'isLastPhase'
+                                    AND fm.value = '1'
+                                LIMIT 1)
+                            AND previous.status > :trash
+                            AND NOT EXISTS (
+                                SELECT 1 FROM opportunity_meta m
+                                WHERE m.object_id = previous.id
+                                    AND m.value IS NOT NULL
+                                    AND m.key IN ('isAppealPhase', 'isReportingPhase', 'isExecutionPhase'))
+                        ORDER BY previous.id DESC
+                        LIMIT 1)
+                FOR UPDATE OF phase
+            ", [
+                'trash' => Entities\Opportunity::STATUS_TRASH,
+                'draft' => Entities\Registration::STATUS_DRAFT,
+                'approved' => Entities\Registration::STATUS_APPROVED,
+            ]);
+
+            foreach ($phases as $phase) {
+                $moved = $conn->executeStatement('
+                    UPDATE evaluation_method_configuration SET opportunity_id = :root WHERE id = :emc
+                ', ['root' => $phase['root_id'], 'emc' => $phase['emc_id']]);
+
+                if ($moved != 1) {
+                    throw new \Exception("Configuração de avaliação {$phase['emc_id']} não foi movida para a oportunidade {$phase['root_id']}");
+                }
+
+                $deleted = $conn->executeStatement('
+                    DELETE FROM opportunity phase
+                    WHERE phase.id = :phase
+                        AND NOT EXISTS (SELECT 1 FROM registration r WHERE r.opportunity_id = phase.id)
+                        AND NOT EXISTS (SELECT 1 FROM opportunity child WHERE child.parent_id = phase.id)
+                ', ['phase' => $phase['phase_id']]);
+
+                if ($deleted != 1) {
+                    throw new \Exception("Fase {$phase['phase_id']} não foi excluída");
+                }
+            }
+
+            $conn->commit();
+        } catch (\Throwable $e) {
+            $conn->rollBack();
+            throw $e;
+        }
+
+        $deferred = [];
+
+        foreach ($phases as $phase) {
+            if ($phase['must_redistribute']) {
+                // sem limpar, o Doctrine pode devolver a ficha ainda ligada à fase excluída
+                $app->em->clear();
+                $emc = $app->repo('EvaluationMethodConfiguration')->find($phase['emc_id']);
+
+                try {
+                    $emc->redistributeCommitteeRegistrations();
+                } catch (\Throwable $e) {
+                    $deferred[$phase['root_id']] = $e->getMessage();
+
+                    $app->enqueueJob(
+                        \Opportunities\Jobs\RedistributeCommitteeRegistrations::SLUG,
+                        ['evaluationMethodConfiguration' => $emc],
+                        'now',
+                        user: $phase['user_id'],
+                        subsite: $phase['subsite_id'],
+                    );
+                }
+            }
+
+            $app->enqueueEntityToPCacheRecreation($app->repo('Opportunity')->find($phase['root_id']));
+        }
+
+        $app->persistPCachePendingQueue();
+
+        return ['moved' => count($phases), 'deferred' => $deferred];
     }
 
     /**
@@ -956,7 +1170,7 @@ class Module extends \MapasCulturais\Module{
                     if($opportunity->isDataCollection || $opportunity->isFirstPhase || $opportunity->isLastPhase){
                         $app->applyHook('module(OpportunityPhases).dataCollectionPhaseData', [&$mout_simplify]);
 
-                        $item = $opportunity->simplify("{$mout_simplify},type,publishedRegistrations,publishTimestamp,registrationFrom,registrationTo,isContinuousFlow,hasEndDate,isDataCollection,isFirstPhase,isLastPhase,isReportingPhase,isLastReportingPhase,files,statusLabels");
+                        $item = $opportunity->simplify("{$mout_simplify},type,publishedRegistrations,publishTimestamp,registrationFrom,registrationTo,isContinuousFlow,hasEndDate,hidePhaseDates,isDataCollection,isFirstPhase,isLastPhase,isReportingPhase,isLastReportingPhase,files,statusLabels");
                         $item->appealPhase = $opportunity->appealPhase;
 
                         $item->registrationSteps = [];
@@ -966,7 +1180,7 @@ class Module extends \MapasCulturais\Module{
                         }
 
                         if($emc){
-                            $item->evaluationMethodConfiguration = $emc->simplify("id,name,evaluationFrom,evaluationTo,useCommitteeGroups,evaluateSelfApplication");
+                            $item->evaluationMethodConfiguration = $emc->simplify("id,name,evaluationFrom,evaluationTo,useCommitteeGroups,evaluateSelfApplication,sealExemptionConfig,canEditSealConfig");
                             $item->evaluationMethodConfiguration->appealPhase = $emc->appealPhase;
                         }
 
@@ -984,7 +1198,7 @@ class Module extends \MapasCulturais\Module{
                         $item = $emc->simplify("{$mout_simplify},type,opportunity,infos,evaluationFrom,evaluationTo,relatedAgents,agentRelations");
                         if($appeal_phase = $emc->appealPhase) {
                             $item->appealPhase = $appeal_phase;
-                            $item->opportunity = $opportunity->simplify('id,isFirstPhase,isLastPhase,isReportingPhase,isLastReportingPhase,isContinuousFlow,hasEndDate,files,statusLabels,relatedAgents,agentRelations');
+                            $item->opportunity = $opportunity->simplify('id,isFirstPhase,isLastPhase,isReportingPhase,isLastReportingPhase,isContinuousFlow,hasEndDate,hidePhaseDates,files,statusLabels,relatedAgents,agentRelations');
                             $item->opportunity->appealPhase = (object) $appeal_phase->jsonSerialize();
                             $item->opportunity->appealPhase->relatedAgents = $appeal_phase->relatedAgents;
                             $item->opportunity->appealPhase->agentRelations = $appeal_phase->agentRelations;
@@ -1258,17 +1472,14 @@ class Module extends \MapasCulturais\Module{
             }
         });
 
-        $app->hook('entity(Registration).canUser(view)', function($user, &$result) use($app){
+        $app->hook('entity(Registration).canUser(view)', function($user, &$result){
             /** @var Registration $this */
             if($result){
                 return;
             }
 
-            if($registration_id = $this->nextPhaseRegistrationId){
-                $next_phase_registration = $app->repo('Registration')->find($registration_id);
-                if ($next_phase_registration) {
-                    $result = $next_phase_registration->canUser('view', $user);
-                }
+            if($next_phase_registration = $this->nextPhase){
+                $result = $next_phase_registration->canUser('view', $user);
             }
 
             if(!$result && ($appeal_phase = $this->appealPhase)) {
@@ -1395,7 +1606,42 @@ class Module extends \MapasCulturais\Module{
             // Propaga para a próxima fase principal (ignora recurso, inclui publicação final).
             $nextPhase = self::getNextMainPhase($this);
             if ($nextPhase) {
-                $nextPhase->syncRegistrations($registrations);
+                // ---------------------------------------------------------------
+                // Guard anti-loop (defesa em profundidade — spec §3.6)
+                //
+                // A cascata de sincronização é uma recursão síncrona que percorre
+                // as fases principais da oportunidade. Como a arquitetura é uma
+                // lista linear finita, a profundidade normal é <= count(allPhases).
+                // Qualquer valor superior indica um ciclo patológico (ex.: nextPhase
+                // retornando uma fase anterior por metadado corrompido) e deve ser
+                // abortado para evitar recursão infinita.
+                //
+                // O contador é por inscrição por evento de sync: dentro de um mesmo
+                // evento, todos os registros atravessam a mesma cadeia de fases, de
+                // modo que a profundidade da cascata == avanço por inscrição.
+                // ---------------------------------------------------------------
+                $limit = self::getSyncCascadeLimit($this);
+                self::$syncCascadeDepth++;
+                try {
+                    if (self::$syncCascadeDepth > $limit) {
+                        $app->log->warning(sprintf(
+                            '[Guard anti-loop] Cascata de sincronizacao abortada: profundidade %d excedeu o limite %d '
+                            . '(count(allPhases)+1) ao propagar para a fase "%s" (id=%s) a partir da fase "%s" (id=%s). '
+                            . 'Possivel ciclo patologico entre fases da oportunidade id=%s.',
+                            self::$syncCascadeDepth,
+                            $limit,
+                            $nextPhase->name,
+                            $nextPhase->id,
+                            $this->name,
+                            $this->id,
+                            $this->firstPhase->id
+                        ));
+                    } else {
+                        $nextPhase->syncRegistrations($registrations);
+                    }
+                } finally {
+                    self::$syncCascadeDepth--;
+                }
             }
             return $result;
         });
@@ -1695,8 +1941,16 @@ class Module extends \MapasCulturais\Module{
                 ]);
 
                 $ids = $query->getSingleColumnResult();
-                
-                foreach($ids as $registration_id) {
+
+                // Ponto de extensão (ADR-0021): permite que módulos filtrem os
+                // candidatos à importação sem alterar a consulta. Recebe os ids
+                // das inscrições da fase de origem (na prestação final, a
+                // $previous_phase é a última fase) e a fase de destino ($this).
+                // Sem consumidor registrado, o comportamento é idêntico.
+                $candidates = $ids;
+                $app->applyHook('OpportunityPhases.importPreviousPhaseRegistrations.candidates', [&$candidates, $this, $previous_phase]);
+
+                foreach($candidates as $registration_id) {
                     $count++;
 
                     $registration = $repo->find($registration_id);
@@ -1738,7 +1992,7 @@ class Module extends \MapasCulturais\Module{
 
                 $dql = "
                     SELECT
-                        r1
+                        r1.id
                     FROM
                         MapasCulturais\Entities\Registration r1
                     WHERE
@@ -1756,15 +2010,29 @@ class Module extends \MapasCulturais\Module{
                     ORDER BY r1.id ASC";
 
                 $query = $app->em->createQuery($dql);
-                $query->setMaxResults(1);
 
                 $query->setParameters([
                     'previous_opportunity' => $previous_phase,
                     'target_opportunity' => $this
                 ] + $appeal_params);
 
+                // Ponto de extensão (ADR-0021): permite que módulos filtrem os
+                // candidatos à importação sem alterar a consulta. A lista de
+                // ids é materializada ANTES do loop porque o filtro pode remover
+                // candidatos — no laço anterior com setMaxResults(1), um
+                // candidato removido por um filtro externo faria a consulta
+                // retornar sempre o mesmo registro (loop infinito). Sem
+                // consumidor registrado, o comportamento é idêntico.
+                $candidates = $query->getSingleColumnResult();
+                $app->applyHook('OpportunityPhases.importPreviousPhaseRegistrations.candidates', [&$candidates, $this, $previous_phase]);
 
-                while ($registration = $query->getOneOrNullResult()) {
+                foreach ($candidates as $registration_id) {
+                    $registration = $repo->find($registration_id);
+
+                    if (!$registration) {
+                        continue;
+                    }
+
                     $count++;
                     if ($app->config['app.log.syncRegistrations']) {
                         $app->log->debug("   >>> [{$count}] Importando inscrição {$registration->number} para a fase {$first_phase->name}/{$this->name} ({$this->id})");

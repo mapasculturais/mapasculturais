@@ -17,7 +17,19 @@ app.component('entity-files-list', {
     },
 
     computed: {
-        
+        isDocsAnexoList() {
+            const classes = this.classes;
+
+            if (typeof classes === 'string') {
+                return classes.includes('docs-anexo-list');
+            }
+
+            if (Array.isArray(classes)) {
+                return classes.includes('docs-anexo-list');
+            }
+
+            return classes?.['docs-anexo-list'] ?? false;
+        },
     },
 
     props: {
@@ -40,6 +52,46 @@ app.component('entity-files-list', {
         classes: {
             type: [String, Array, Object],
             required: false
+        },
+        hideTitle: {
+            type: Boolean,
+            default: false
+        },
+
+        /** Exibe ação de visualização (layout público). */
+        viewAction: {
+            type: Boolean,
+            default: false
+        },
+
+        /** Texto da ação de visualização (ex.: "ver arquivo", "ver documento"). */
+        viewActionLabel: {
+            type: String,
+            default: __('ver arquivo', 'entity-files-list')
+        },
+
+        /** Metadado do agente associado ao FileGroup (ex.: cpfAnexo para docs-cpf). */
+        sealProp: {
+            type: String,
+            required: false,
+        },
+
+        /** Exibe rótulos "Editar título" / "Excluir arquivo" nas ações. */
+        labeledActions: {
+            type: Boolean,
+            default: false
+        },
+
+        /** Texto do botão de adicionar. */
+        buttonLabel: {
+            type: String,
+            default: ''
+        },
+
+        /** Usa botão sólido primary (CTA do Figma). */
+        buttonPrimary: {
+            type: Boolean,
+            default: false
         },
 
     },

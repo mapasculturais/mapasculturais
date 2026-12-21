@@ -7,6 +7,7 @@ use MapasCulturais\Entities\Job;
 use MapasCulturais\Entities\Registration;
 use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\i;
+use OpportunityAppealPhase\AppealReview\ResultFormatter;
 use \Spreadsheets\FieldParser;
 use Spreadsheets\SpreadsheetJob;
 
@@ -338,6 +339,39 @@ class Registrations extends SpreadsheetJob
                 continue;
             }
 
+            // F4 (#20) — CA-11 / R06 (#131) — CA-18: colunas computadas de
+            // resultado por inscrição (módulo OpportunityAppealPhase); rótulo
+            // por método da fonte única (ResultFormatter — técnico mantém o
+            // trio de médias; demais métodos: resultado original/corrigido e
+            // SEM coluna de diferença, que não é registrada nem exportada).
+            $score_labels = ResultFormatter::headerLabels(
+                ResultFormatter::methodForOpportunity($job->owner),
+                'export'
+            );
+
+            if (in_array($property, ['averageOriginalScore', 'averageCorrectedScore', 'scoreDifference'], true)) {
+                // Mesma regra da lista: colunas de correção só saem na planilha
+                // quando a fase já tem designação.
+                if (!ResultFormatter::opportunityHasAppealReviews($job->owner)) {
+                    continue;
+                }
+
+                if ($property == 'averageOriginalScore') {
+                    $header[$property] = $score_labels['original'];
+                    continue;
+                }
+
+                if ($property == 'averageCorrectedScore') {
+                    $header[$property] = $score_labels['corrected'];
+                    continue;
+                }
+
+                if ($score_labels['difference'] !== null) {
+                    $header[$property] = $score_labels['difference'];
+                }
+                continue;
+            }
+
             $header[$property] = $entity_class_name::getPropertyLabel($property) ?: $property;
         }
 
@@ -647,6 +681,11 @@ class Registrations extends SpreadsheetJob
                         }
                     }
 
+                    if ($file_url = $this->extractAgentFileUrl($entity[$field->fieldName] ?? null)) {
+                        $entity[$field->fieldName] = $file_url;
+                        continue;
+                    }
+
                     if ($field->fieldType === 'addresses' && !empty($entity[$field->fieldName])) {
                         $addresses = json_decode(json_encode($entity[$field->fieldName]), true);
                         $entity[$field->fieldName] = self::_formatAddressesForSpreadsheet(
@@ -872,6 +911,37 @@ class Registrations extends SpreadsheetJob
         ]));
 
         return "registrationsSpreadsheet:{$md5}";
+    }
+
+    /**
+     * Extrai a URL de um valor de campo anexo (agent type=file).
+     *
+     * Formato esperado (RegistrationFieldTypes::fetchAgentFileFieldFromEntity):
+     * ['id' => int, 'name' => string, 'url' => string, 'mimeType' => string]
+     *
+     * @param mixed $value
+     * @return string|null URL do arquivo, ou null se não for um anexo.
+     */
+    public function extractAgentFileUrl($value): ?string
+    {
+        if ($value instanceof \stdClass) {
+            $value = (array) $value;
+        }
+
+        if (!is_array($value) || $value === [] || array_is_list($value)) {
+            return null;
+        }
+
+        $url = $value['url'] ?? null;
+        if (!is_string($url) || $url === '') {
+            return null;
+        }
+
+        if (!isset($value['name']) && !isset($value['id']) && !isset($value['mimeType'])) {
+            return null;
+        }
+
+        return $url;
     }
 
     private function formatAppliedPointReward($applied_point_reward): string

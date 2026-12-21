@@ -1,0 +1,31 @@
+<?php
+use MapasCulturais\i;
+
+return [
+    'manage title' => i::__('Termo de execução'),
+    'exempt title' => i::__('Dispensar da exigência do termo de execução'),
+    'remove exemption title' => i::__('Remover dispensa do termo de execução'),
+    'context unavailable' => i::__('As ações do termo de execução não estão disponíveis neste contexto.'),
+    'global deadline label' => i::__('Prazo global da fase:'),
+    'current deadline label' => i::__('Prazo individual vigente:'),
+    'new deadline label' => i::__('Novo prazo individual de envio (data e hora)'),
+    'change deadline label' => i::__('Alterar o prazo individual de envio (data e hora)'),
+    'selected deadline' => i::__('O prazo individual passa a ser %s, prevalecendo sobre o prazo global da fase.'),
+    'no deadline hint' => i::__('Informe a data e a hora do novo prazo. Sem hora definida, vale 23:59 do dia escolhido.'),
+    'deadline required' => i::__('Informe a data e a hora do novo prazo.'),
+    'remove deadline action' => i::__('Remover prazo individual'),
+    'exempted hint' => i::__('Esta inscrição está dispensada da exigência do termo de execução: a pendência não se aplica e a progressão para as fases seguintes está liberada.'),
+    'exempt action' => i::__('Dispensar da exigência'),
+    'remove exemption action' => i::__('Remover dispensa'),
+    'exempt confirmation' => i::__('Ao dispensar esta inscrição, a exigência do termo de execução deixa de se aplicar: a pendência é removida e a progressão para as fases seguintes é liberada. A ação fica registrada no histórico da inscrição.'),
+    'remove exemption confirmation' => i::__('Ao remover a dispensa, a exigência do termo de execução volta a se aplicar a esta inscrição. A ação fica registrada no histórico da inscrição.'),
+    'save deadline' => i::__('Salvar prazo'),
+    'confirm exemption' => i::__('Sim, dispensar'),
+    'confirm remove exemption' => i::__('Sim, remover dispensa'),
+    'saving' => i::__('Salvando...'),
+    'deadline saved' => i::__('Prazo individual salvo com sucesso.'),
+    'deadline removed' => i::__('Prazo individual removido. Volta a vigorar o prazo global da fase.'),
+    'exemption saved' => i::__('Inscrição dispensada da exigência do termo de execução.'),
+    'exemption removed' => i::__('Dispensa removida. A exigência volta a se aplicar à inscrição.'),
+    'save error' => i::__('Não foi possível concluir a ação. Tente novamente.'),
+];

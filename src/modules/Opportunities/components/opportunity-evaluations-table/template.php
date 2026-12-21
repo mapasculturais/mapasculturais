@@ -6,8 +6,28 @@
  */
 
 use MapasCulturais\i;
+use OpportunityAppealPhase\AppealReview\ResultFormatter;
+use SealExemption\SealExemptionService;
 
 $this->layout = 'entity';
+
+$opportunity = $this->getOpportunityFromEntity($entity);
+$has_seal_exemption_config = SealExemptionService::hasActiveConfig(
+    $opportunity->evaluationMethodConfiguration?->sealExemptionConfig
+);
+// F4 (#20): colunas de nota por slot visíveis por padrão (CA-11).
+// R06 (#131) — CA-18: "Diferença" só no método técnico (o da fase principal,
+// quando o contexto é a fase de recurso).
+$has_appeal_reviews = ResultFormatter::opportunityHasAppealReviews($opportunity);
+$show_score_difference = $has_appeal_reviews && ResultFormatter::showDifference(ResultFormatter::methodForOpportunity($opportunity));
+$score_fields = $has_appeal_reviews ? ", 'originalScore', 'correctedScore'" : '';
+$difference_field = $show_score_difference ? ", 'scoreDifference'" : '';
+$required_fields = 'number,committeeSequentialNumber,valuerUserId,valuerAgentId,evaluator,result,status,delete';
+$visible_fields = "['agent', 'number', 'committeeSequentialNumber', 'valuerUserId', 'valuerAgentId', 'evaluator', 'result'{$score_fields}{$difference_field}, 'status', 'coletivo', 'goalStatuses']";
+if ($has_seal_exemption_config) {
+    $required_fields = 'number,committeeSequentialNumber,valuerUserId,valuerAgentId,evaluator,result,status,sealExemptionStatus,sealExemptionTimestamp,delete';
+    $visible_fields = "['agent', 'number', 'committeeSequentialNumber', 'valuerUserId', 'valuerAgentId', 'evaluator', 'result'{$score_fields}{$difference_field}, 'status', 'sealExemption', 'coletivo', 'goalStatuses']";
+}
 
 $this->import('
     mc-export-spreadsheet
@@ -20,7 +40,7 @@ $this->import('
 
     <template v-if="!isFuture()">
         <div class="col-12">
-            <entity-table controller="opportunity" show-index :select="defaultSelect" :raw-processor="rawProcessor" :identifier="identifier" endpoint="findEvaluations" type="registration" :headers="headers" :phase="phase" :columns-config-entity="phase.opportunity || phase" required="number,committeeSequentialNumber,valuerUserId,valuerAgentId,evaluator,result,status,delete" :visible="['agent', 'number', 'committeeSequentialNumber', 'valuerUserId', 'valuerAgentId', 'evaluator', 'result', 'status', 'coletivo', 'goalStatuses']" :query="query" :limit="100" @clear-filters="clearFilters" @remove-filter="removeFilter($event)" :filtersDictComplement="filtersDictComplement"> 
+            <entity-table controller="opportunity" show-index :select="defaultSelect" :raw-processor="rawProcessor" :identifier="identifier" endpoint="findEvaluations" type="registration" :headers="headers" :phase="phase" :columns-config-entity="phase.opportunity || phase" required="<?= $required_fields ?>" :visible="<?= $visible_fields ?>" :query="query" :limit="100" @clear-filters="clearFilters" @remove-filter="removeFilter($event)" :filtersDictComplement="filtersDictComplement">
                 <template #title>
                     <h2 v-if="isPast()"><?= i::__("As avaliações já estão encerradas") ?></h2>
                     <h2 v-if="isHappening()"><?= i::__("As avaliações estão em andamento") ?></h2>
@@ -66,6 +86,10 @@ $this->import('
 
                         <div :class="showEvaluatorFilter ? 'col-3' : 'col-4'">
                             <mc-select :options="status" v-model:default-value="selectedStatus" @change-option="filterByStatus($event, entities)" placeholder="<?= i::__("Estado da avaliação") ?>" hide-filters></mc-select>
+                        </div>
+
+                        <div v-if="hasControl && hasSealExemptionConfig" class="col-3">
+                            <mc-select :options="sealExemptionStatusOptions" v-model:default-value="sealExemptionFilter" @change-option="filterBySealExemption($event, entities)" placeholder="<?= i::__("Isenção por selos") ?>" hide-filters></mc-select>
                         </div>
 
                         <div class="field" :class="showEvaluatorFilter ? 'col-3' : 'col-4'">
@@ -120,7 +144,28 @@ $this->import('
                 </template>
 
                 <template #result="{entity}">
-                    {{getResultString(entity.evaluation?.resultString)}}
+                    {{getResultString(entity)}}
+                </template>
+
+                <!-- F4 (#20) — CA-11: nota original/corrigida/diferença por slot -->
+                <template #originalScore="{entity}">
+                    {{ formatScoreColumn(entity.evaluation?.originalScore) }}
+                </template>
+
+                <template #correctedScore="{entity}">
+                    {{ formatScoreColumn(entity.evaluation?.correctedScore) }}
+                </template>
+
+                <template #scoreDifference="{entity}">
+                    <span
+                        v-if="entity.evaluation?.scoreDifference !== null && entity.evaluation?.scoreDifference !== undefined"
+                        class="semibold"
+                        :class="entity.evaluation.scoreDifference > 0
+                            ? 'success__color'
+                            : (entity.evaluation.scoreDifference < 0 ? 'danger__color' : '')">
+                        {{ formatScoreColumn(entity.evaluation.scoreDifference) }}
+                    </span>
+                    <span v-else>-</span>
                 </template>
 
                 <template #coletivo="{entity}">
@@ -129,7 +174,29 @@ $this->import('
                 </template>
 
                 <template #status="{entity}">
-                    <mc-status :status-name="getStatus(entity.evaluation?.status)"></mc-status>
+                    <mc-status :status-name="getStatus(entity)"></mc-status>
+                </template>
+
+                <template #sealExemption="{entity}">
+                    <span
+                        v-if="entity.sealExemptionStatus === 'granted'"
+                        class="seal-exemption-badge seal-exemption-badge--granted"
+                        v-tooltip="sealExemptionTooltip(entity)"
+                    >
+                        <mc-icon name="circle-checked"></mc-icon>
+                        <span class="seal-exemption-badge__label"><?= i::__('Dispensada por selos') ?></span>
+                    </span>
+                    <span
+                        v-else-if="entity.sealExemptionStatus === 'agent_missing'"
+                        class="seal-exemption-badge seal-exemption-badge--warning"
+                        v-tooltip="text('semAgenteTooltip')"
+                    >
+                        <mc-icon name="exclamation"></mc-icon>
+                        <?= i::__('Sem agente') ?>
+                    </span>
+                    <span v-else class="seal-exemption-badge seal-exemption-badge--not-granted">
+                        <?= i::__('Não isenta') ?>
+                    </span>
                 </template>
 
                 <template #goalStatuses="{entity}">

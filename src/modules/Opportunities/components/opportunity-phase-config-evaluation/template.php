@@ -13,10 +13,13 @@ $this->import('
     mc-accordion
     mc-confirm-button
     mc-modal
+    opportunity-appeal-phase-dates
     opportunity-committee-groups
+    opportunity-phase-dates-block
     opportunity-phase-publish-date-config
     opportunity-appeal-phase-config
     seals-certifier
+    seal-validator-config
     tiebreaker-criteria-configuration
     v1-embed-tool
 
@@ -29,44 +32,85 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
 <mc-card> 
     <div class="evaluation-step grid-12">
 
-        <section class="col-12 evaluation-step__section">
-            <div class="evaluation-step__section-content">
-                <div class="grid-12">
-                    <entity-field :entity="phase" prop="name" :autosave="3000" classes="col-12" label="<?= i::esc_attr__('Título') ?>" hide-required></entity-field>
-                    <entity-field :entity="phase" prop="evaluationFrom" :autosave="3000" classes="col-6 sm:col-12" label="<?= i::esc_attr__('Data de início') ?>" :min="fromDateMin?._date" :max="fromDateMax?._date"></entity-field>    
-                    <entity-field v-if="!firstPhase?.isContinuousFlow || firstPhase?.hasEndDate" :entity="phase" prop="evaluationTo" :autosave="3000" classes="col-6 sm:col-12" label="<?= i::esc_attr__('Data de término') ?>" :min="toDateMin?._date" :max="toDateMax?._date"></entity-field>
-                    <entity-field v-if="phase.opportunity?.isReportingPhase" :entity="phase.opportunity" prop="allow_proponent_response" :autosave="3000" classes="col-12" ></entity-field>
-                </div>
+        <!-- Dates first: phase dates, publication date and the appeal phase dates/checkbox -->
+        <entity-field :entity="phase" prop="name" :autosave="3000" classes="col-12" label="<?= i::esc_attr__('Título') ?>" hide-required></entity-field>
+        <opportunity-phase-dates-block>
+            <div class="grid-12 col-12">
+                <entity-field :entity="phase" prop="evaluationFrom" :autosave="3000" :classes="publishDateInline ? 'col-4 sm:col-12' : 'col-6 sm:col-12'" label="<?= i::esc_attr__('Data de início') ?>" :min="fromDateMin?._date" :max="fromDateMax?._date"></entity-field>
+                <entity-field v-if="!firstPhase?.isContinuousFlow || firstPhase?.hasEndDate" :entity="phase" prop="evaluationTo" :autosave="3000" :classes="publishDateInline ? 'col-4 sm:col-12' : 'col-6 sm:col-12'" label="<?= i::esc_attr__('Data do término') ?>" :min="toDateMin?._date" :max="toDateMax?._date"></entity-field>
+                <opportunity-phase-publish-date-config :phase="phase.opportunity" :phases="phases" show-only-dates hide-button hide-description></opportunity-phase-publish-date-config>
+                <entity-field v-if="phase.opportunity?.isReportingPhase" :entity="phase.opportunity" prop="allow_proponent_response" :autosave="3000" classes="col-12"></entity-field>
             </div>
-        </section>
 
-        <section class="col-12 evaluation-step__section">
+            <opportunity-appeal-phase-dates :phase="phase" :phases="phases" :busy="appealBusy" @create="createAppeal" @remove="removeAppeal"></opportunity-appeal-phase-dates>
+        </opportunity-phase-dates-block>
+
+        <!-- mc-accordion wraps the title slot in an h3 (mc-title): keep the title text in a span -->
+        <section class="col-12 opportunity-phase-section">
             <?php $this->applyComponentHook("evaluation-step-header", 'before') ?>
-            <div class="evaluation-step__section-header">
-                <?php $this->applyComponentHook("evaluation-step-header", 'begin') ?>
-                <div class="evaluation-step__section-label">
-                    <h3><?= i::__('Comissões de avaliação') ?></h3>
-                </div>
-                <?php $this->applyComponentHook("evaluation-step-header", 'end') ?>
-            </div>
+            <mc-accordion :withText="true">
+                <template #title>
+                    <?php $this->applyComponentHook("evaluation-step-header", 'begin') ?>
+                    <span class="bold"><?= i::__('Comissões de avaliação') ?></span>
+                    <?php $this->applyComponentHook("evaluation-step-header", 'end') ?>
+                </template>
+                <template #content>
+                    <div class="evaluation-step__section-content">
+                        <opportunity-committee-groups :entity="phase"></opportunity-committee-groups>
+                    </div>
+                </template>
+            </mc-accordion>
             <?php $this->applyComponentHook("evaluation-step-header", 'after') ?>
-            <div class="evaluation-step__section-content">
-                <opportunity-committee-groups :entity="phase"></opportunity-committee-groups>
-            </div>
         </section>
-        
-        <?php foreach($evaluation_methods as $evaluation_method): ?>
-            <?php $this->applyComponentHook("{$evaluation_method->slug}-config", 'before') ?>
-            <template v-if="phase.type.id == '<?=$evaluation_method->slug?>'">
-                <?php $this->applyComponentHook("{$evaluation_method->slug}-config", 'begin') ?>
-                <?= $this->part("{$evaluation_method->slug}/phase-config") ?>
-                <?php $this->applyComponentHook("{$evaluation_method->slug}-config", 'end') ?>
-            </template>
-            <?php $this->applyComponentHook("{$evaluation_method->slug}-config", 'after') ?>
-        <?php endforeach; ?>
 
-        <section class="evaluation-section col-12">
-            <fields-visible-evaluators :entity="phase"></fields-visible-evaluators>
+        <div class="col-12 opportunity-phase-config-evaluation__method-config opportunity-phase-section">
+            <mc-accordion :withText="true">
+                <template #title>
+                    <span class="bold">{{ phase.type.name }}</span>
+                </template>
+                <template #content>
+                    <?php foreach($evaluation_methods as $evaluation_method): ?>
+                        <?php $this->applyComponentHook("{$evaluation_method->slug}-config", 'before') ?>
+                        <template v-if="phase.type.id == '<?=$evaluation_method->slug?>'">
+                            <?php $this->applyComponentHook("{$evaluation_method->slug}-config", 'begin') ?>
+                            <?= $this->part("{$evaluation_method->slug}/phase-config") ?>
+                            <?php $this->applyComponentHook("{$evaluation_method->slug}-config", 'end') ?>
+                        </template>
+                        <?php $this->applyComponentHook("{$evaluation_method->slug}-config", 'after') ?>
+                    <?php endforeach; ?>
+                </template>
+            </mc-accordion>
+        </div>
+
+        <?php $this->applyComponentHook("seal-validators-config", 'before') ?>
+        <template v-if="phase.type.id != 'technical'">
+            <?php $this->applyComponentHook("seal-validators-config", 'begin') ?>
+            <section class="col-12 opportunity-phase-section">
+                <mc-accordion :withText="true">
+                    <template #title>
+                        <?php $this->applyComponentHook("seal-validators-config", 'header') ?>
+                        <span class="bold"><?= i::__('Avaliação automática por selos') ?></span>
+                    </template>
+                    <template #content>
+                        <div class="evaluation-step__section-content">
+                            <seal-validator-config :entity="phase"></seal-validator-config>
+                        </div>
+                    </template>
+                </mc-accordion>
+            </section>
+            <?php $this->applyComponentHook("seal-validators-config", 'end') ?>
+        </template>
+        <?php $this->applyComponentHook("seal-validators-config", 'after') ?>
+
+        <section class="evaluation-section col-12 opportunity-phase-config-evaluation__fields-visible opportunity-phase-section">
+            <mc-accordion :withText="true">
+                <template #title>
+                    <span class="bold"><?= i::__('Configurar campos visíveis para os avaliadores') ?></span>
+                </template>
+                <template #content>
+                    <fields-visible-evaluators :entity="phase"></fields-visible-evaluators>
+                </template>
+            </mc-accordion>
         </section>
 
         <section class="evaluation-section col-12">
@@ -93,18 +137,47 @@ $evaluation_methods = $app->getRegisteredEvaluationMethods();
             </mc-accordion>
         </section>
         
-        <opportunity-phase-config-status :phase="phase.opportunity"></opportunity-phase-config-status>
+        <div class="col-12 opportunity-phase-config-evaluation__status opportunity-phase-section">
+            <mc-accordion :withText="true">
+                <template #title>
+                    <span class="bold"><?= i::__("Configuração de status") ?></span>
+                </template>
+                <template #content>
+                    <opportunity-phase-config-status :phase="phase.opportunity"></opportunity-phase-config-status>
+                </template>
+            </mc-accordion>
+        </div>
 
-        <opportunity-phase-publish-date-config :phase="phase.opportunity" :phases="phases" hide-button hide-description></opportunity-phase-publish-date-config>
+        <div class="col-12 opportunity-phase-config-evaluation__publish opportunity-phase-section">
+            <mc-accordion :withText="true">
+                <template #title>
+                    <span class="bold"><?= i::__("Publicação de Resultados") ?></span>
+                </template>
+                <template #content>
+                    <!-- hide-title on: the accordion title replaces the component's own title -->
+                    <opportunity-phase-publish-date-config :phase="phase.opportunity" :phases="phases" hide-title hide-dates hide-button hide-description></opportunity-phase-publish-date-config>
+                </template>
+            </mc-accordion>
+        </div>
 
         <template v-if="phase.evaluateSelfApplication">
-            <entity-field :entity="phase" type="checkbox" prop="autoApplicationAllowed" label="<?php i::esc_attr_e('Autoaplicação de resultados')?>" :autosave="300" classes="col-12 sm:col-12"></entity-field>
+            <div class="col-12 opportunity-phase-config-evaluation__self-application opportunity-phase-section">
+                <mc-accordion :withText="true">
+                    <template #title>
+                        <span class="bold"><?= i::__('Autoaplicação de resultados') ?></span>
+                    </template>
+                    <template #content>
+                        <entity-field :entity="phase" type="checkbox" prop="autoApplicationAllowed" label="<?php i::esc_attr_e('Autoaplicação de resultados')?>" :autosave="300" classes="col-12 sm:col-12"></entity-field>
+                    </template>
+                </mc-accordion>
+            </div>
         </template>
         
         <seals-certifier :entity="firstPhase" :editable="seals.length > 0"></seals-certifier>
 
         
-        <opportunity-appeal-phase-config v-if="!firstPhase?.isContinuousFlow" :phase="phase" :phases="phases" :tab="tab"></opportunity-appeal-phase-config>
+        <!-- Always mounted: it owns the appeal phase logic used by the dates block above -->
+        <opportunity-appeal-phase-config ref="appealConfig" :phase="phase" :phases="phases" :tab="tab"></opportunity-appeal-phase-config>
         
         <div class="config-phase__line col-12"></div>
 

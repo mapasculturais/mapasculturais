@@ -238,6 +238,26 @@ class Registration extends \MapasCulturais\Entity
     protected $eligible;
 
     /**
+     * Posição da inscrição na classificação final com cotas, gravada em segundo plano
+     * pelo EvaluationMethodTechnical\QuotaRanking e copiada para as fases seguintes à técnica.
+     *
+     * @var integer
+     *
+     * @ORM\Column(name="quota_rank", type="integer", nullable=true)
+     */
+    protected $quotaRank;
+
+    /**
+     * Motivo da posição na classificação (cotas, desempate, região, faixa, substituições).
+     * Dado sensível: só é devolvido pela API para quem controla ou avalia a fase.
+     *
+     * @var array
+     *
+     * @ORM\Column(name="quota_ranking_data", type="json", nullable=true)
+     */
+    protected $quotaRankingData;
+
+    /**
      * @var dateTime
      *
      * @ORM\Column(name="editable_until", type="datetime", nullable=true)
@@ -274,6 +294,27 @@ class Registration extends \MapasCulturais\Entity
      * @ORM\Column(name="update_timestamp", type="datetime", nullable=true)
      */
     protected $updateTimestamp;
+
+    /**
+     * Status da isenção automática por selos nesta fase.
+     *
+     * Valores possíveis: 'granted' (isenção concedida), 'agent_missing' (sem
+     * agente proponente identificável) ou NULL (avaliação normal / não isenta).
+     *
+     * @var string|null
+     *
+     * @ORM\Column(name="seal_exemption_status", type="string", length=20, nullable=true)
+     */
+    protected $sealExemptionStatus;
+
+    /**
+     * Momento em que a verificação de isenção por selos foi processada.
+     *
+     * @var \DateTime|null
+     *
+     * @ORM\Column(name="seal_exemption_timestamp", type="datetime", nullable=true)
+     */
+    protected $sealExemptionTimestamp;
 
 
     public $preview = false;
@@ -428,7 +469,7 @@ class Registration extends \MapasCulturais\Entity
             'category' => $this->category,
             'range' => $this->range,
             'proponentType' => $this->proponentType,
-            'owner' => $this->owner->simplify('id,name,lockedFields,singleUrl'),
+            'owner' => $this->serializeOwnerForJson(),
             'agentRelations' => [],
             'files' => [],
             'singleUrl' => $this->singleUrl,
@@ -457,7 +498,7 @@ class Registration extends \MapasCulturais\Entity
             }
         }
 
-        if($this->opportunity->publishedRegistrations || $this->opportunity->canUser('@control') || $this->status == self::STATUS_DRAFT) {
+        if($this->opportunity->areRegistrationResultsPublished() || $this->opportunity->canUser('@control') || $this->status == self::STATUS_DRAFT) {
             $json['status'] = $this->status;
         }
 
@@ -515,6 +556,98 @@ class Registration extends \MapasCulturais\Entity
         $app->applyHookBoundTo($this, "{$this->hookPrefix}.jsonSerialize", [&$result]);
 
         return $result;
+    }
+
+    /**
+     * Serializa o owner para o payload da inscrição.
+     *
+     * Inclui `status` para a UI detectar agente na lixeira. Para saasSuperAdmin,
+     * evita 500 quando o owner não puder ser carregado (RF-01); demais perfis
+     * mantêm o comportamento atual (RF-02).
+     */
+    protected function serializeOwnerForJson(): ?\stdClass
+    {
+        $owner = $this->owner;
+
+        if ($owner) {
+            return $owner->simplify('id,name,lockedFields,singleUrl,status');
+        }
+
+        if (App::i()->user->is('saasSuperAdmin')) {
+            $fallback = new \stdClass;
+            $fallback->{'@entityType'} = 'agent';
+            $fallback->id = null;
+            $fallback->name = i::__('(agente indisponível)');
+            $fallback->lockedFields = [];
+            $fallback->singleUrl = '';
+            $fallback->status = self::STATUS_TRASH;
+            return $fallback;
+        }
+
+        // Comportamento atual para demais perfis: deixa estourar ao acessar owner nulo
+        return $owner->simplify('id,name,lockedFields,singleUrl,status');
+    }
+
+    /**
+     * Indica se o agente principal da inscrição está na lixeira.
+     */
+    function isOwnerInTrash(): bool
+    {
+        $owner = $this->owner;
+        return !$owner || (int) $owner->status === self::STATUS_TRASH;
+    }
+
+    /**
+     * Regenera o snapshot agents_data a partir dos agentes atuais.
+     */
+    function refreshAgentsData(): void
+    {
+        $this->agentsData = $this->_getAgentsData();
+    }
+
+    /**
+     * Troca o agente vinculado desta inscrição e de toda a família com o mesmo number.
+     * Destinado a saasSuperAdmin (RF-03..RF-07).
+     *
+     * @throws \MapasCulturais\Exceptions\PermissionDenied
+     * @throws \InvalidArgumentException
+     */
+    function changeLinkedAgent(Agent $new_owner): array
+    {
+        $this->checkPermission('changeLinkedAgent');
+
+        if ((int) $new_owner->status !== Agent::STATUS_ENABLED) {
+            throw new \InvalidArgumentException(
+                i::__('O agente destino precisa existir e estar ativo (não pode estar na lixeira, arquivado ou desabilitado).')
+            );
+        }
+
+        $app = App::i();
+        $registrations = $app->repo('Registration')->findBy(['number' => $this->number]);
+        $updated = [];
+
+        foreach ($registrations as $registration) {
+            /** @var Registration $registration */
+            $registration->setOwner($new_owner);
+
+            if ($registration->status >= self::STATUS_SENT) {
+                $registration->refreshAgentsData();
+            }
+
+            $registration->save(true);
+            $updated[] = $registration;
+        }
+
+        return $updated;
+    }
+
+    protected function canUserChangeLinkedAgent($user): bool
+    {
+        if ($user->is('guest')) {
+            return false;
+        }
+
+        return $user->is('saasSuperAdmin');
     }
 
     public function canSee($key)
@@ -869,17 +1002,80 @@ class Registration extends \MapasCulturais\Entity
         $fields = $this->opportunity->registrationFieldConfigurations;
 
         foreach($fields as $field) {
-            if($field->fieldType == 'agent-owner-field' && isset($owner_locked_field_seals[$field->config['entityField']])) {
-                $locked_field_seals[$field->fieldName] = $owner_locked_field_seals[$field->config['entityField']];
-                
+            if($field->fieldType == 'agent-owner-field') {
+                $field_seals = $this->getAgentFieldSealDataForRegistrationField($owner_locked_field_seals, $field->config['entityField'] ?? null);
+                if($field_seals) {
+                    $locked_field_seals[$field->fieldName] = $field_seals;
+                }
             }
 
-            if($field->fieldType == 'agent-collective-field' && isset($collective_locked_field_seals[$field->config['entityField']])) {
-                $locked_field_seals[$field->fieldName] = $collective_locked_field_seals[$field->config['entityField']];
+            if($field->fieldType == 'agent-collective-field') {
+                $field_seals = $this->getAgentFieldSealDataForRegistrationField($collective_locked_field_seals, $field->config['entityField'] ?? null);
+                if($field_seals) {
+                    $locked_field_seals[$field->fieldName] = $field_seals;
+                }
             }
         }
         
         return (object) $locked_field_seals;
+    }
+
+    /**
+     * Retorna os selos dos campos da inscrição com o status granular de cada campo.
+     *
+     * Diferente de lockedFieldSeals, este método inclui também campos prestes a
+     * expirar e expirados para exibição visual, sem implicar bloqueio.
+     *
+     * @return object
+     */
+    function getFieldSealStatuses() {
+        $owner_field_seal_statuses = (array) $this->owner->fieldSealStatuses;
+
+        $related_agents = $this->relatedAgents ?: [];
+        $collective_field_seal_statuses = [];
+
+        if(isset($related_agents['coletivo'])) {
+            $collective_field_seal_statuses = (array) $related_agents['coletivo'][0]->fieldSealStatuses;
+        }
+
+        $field_seal_statuses = [];
+        $fields = $this->opportunity->registrationFieldConfigurations;
+
+        foreach($fields as $field) {
+            if($field->fieldType == 'agent-owner-field') {
+                $field_statuses = $this->getAgentFieldSealDataForRegistrationField($owner_field_seal_statuses, $field->config['entityField'] ?? null);
+                if($field_statuses) {
+                    $field_seal_statuses[$field->fieldName] = $field_statuses;
+                }
+            }
+
+            if($field->fieldType == 'agent-collective-field') {
+                $field_statuses = $this->getAgentFieldSealDataForRegistrationField($collective_field_seal_statuses, $field->config['entityField'] ?? null);
+                if($field_statuses) {
+                    $field_seal_statuses[$field->fieldName] = $field_statuses;
+                }
+            }
+        }
+
+        return (object) $field_seal_statuses;
+    }
+
+    /**
+     * Resolve selos/status de um campo de agente para o campo equivalente na
+     * inscrição. O mapeamento é estrito: `name` e `nomeCompleto` são campos
+     * diferentes e não devem ser tratados como equivalentes.
+     *
+     * @param array $agent_field_seal_data
+     * @param string|null $entity_field
+     * @return array
+     */
+    protected function getAgentFieldSealDataForRegistrationField(array $agent_field_seal_data, ?string $entity_field): array
+    {
+        if(!$entity_field) {
+            return [];
+        }
+
+        return isset($agent_field_seal_data[$entity_field]) ? (array) $agent_field_seal_data[$entity_field] : [];
     }
 
     /**
@@ -2008,16 +2204,13 @@ class Registration extends \MapasCulturais\Entity
             $opportunity->getUsersWithControl()
         );
         
-        if($this->nextPhaseRegistrationId){
-            $next_phase_registration = App::i()->repo('Registration')->find($this->nextPhaseRegistrationId);
-            if($next_phase_registration){
-                $_users = $next_phase_registration->getExtraPermissionCacheUsers();
-                if($_users){
-                    $users = array_merge($users, $_users);
-                }
+        if($next_phase_registration = $this->nextPhase){
+            $_users = $next_phase_registration->getExtraPermissionCacheUsers();
+            if($_users){
+                $users = array_merge($users, $_users);
             }
         }
-        
+
         return array_unique($users);
     }
 

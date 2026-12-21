@@ -29,6 +29,7 @@ app.component('opportunity-evaluations-table', {
     data() {
         const defaultHeaders = $MAPAS.config.opportunityEvaluationsTable.defaultHeaders;
         const defaultSelect = $MAPAS.config.opportunityEvaluationsTable.defaultSelect;
+        const hasSealExemptionConfig = $MAPAS.config.opportunityEvaluationsTable.hasSealExemptionConfig === true;
         // Em /avaliacoes/.../user:X (modo avaliador), sempre filtra por esse usuário —
         // inclusive se a pessoa também for gestor (@control). Lista completa só em allEvaluations.
         const query = {
@@ -44,8 +45,10 @@ app.component('opportunity-evaluations-table', {
             lastDate: null,
             selectedStatus: null,
             evaluatiorFilter: null,
+            sealExemptionFilter: null,
             defaultHeaders,
             defaultSelect,
+            hasSealExemptionConfig,
             deleteContext: null,
         }
     },
@@ -109,6 +112,23 @@ app.component('opportunity-evaluations-table', {
                     value: 2,
                     label: __('Avaliações enviadas', 'opportunity-evaluations-table'),
                 },
+            ]
+        },
+
+        sealExemptionStatusOptions() {
+            return [
+                {
+                    value: 'all',
+                    label: __('Todas', 'opportunity-evaluations-table'),
+                },
+                {
+                    value: 'granted',
+                    label: __('Isentos', 'opportunity-evaluations-table'),
+                },
+                {
+                    value: 'not_granted',
+                    label: __('Não isentos', 'opportunity-evaluations-table'),
+                }
             ]
         },
     },
@@ -207,10 +227,28 @@ app.component('opportunity-evaluations-table', {
             reg.valuer = rawData.valuer;
             reg.committee = rawData.committee;
 
+            // Campos de isenção por selos (spec §4.3). Atribuídos explicitamente
+            // para garantir disponibilidade independentemente de serem colunas
+            // ou campos derivados no Registration.
+
+            // F4 (#20): `evaluation` é atribuído CRU (sem Entity.populate) —
+            // por isso as colunas computadas por slot (originalScore/
+            // correctedScore/scoreDifference, hook ApiQuery do módulo
+            // OpportunityAppealPhase) sobrevivem aqui sem cópia manual. Se
+            // este processor algum dia popular o evaluation via SDK, copiar
+            // as chaves como o rawProcessor da opportunity-registrations-table.
+            reg.sealExemptionStatus = rawData.registration?.sealExemptionStatus ?? null;
+            reg.sealExemptionTimestamp = rawData.registration?.sealExemptionTimestamp ?? null;
+
             return reg;
         },
 
-        getStatus(status) {
+        getStatus(entity) {
+            if (entity?.sealExemptionStatus === 'granted') {
+                return __('Dispensada por selos', 'opportunity-evaluations-table');
+            }
+
+            const status = entity?.evaluation?.status;
             switch(status) {
                 case 0:
                     return  __('Avaliação iniciada', 'opportunity-evaluations-table');
@@ -223,8 +261,12 @@ app.component('opportunity-evaluations-table', {
             }
         },
 
-        getResultString(result) {
-            return result ?? __('não avaliado', 'opportunity-evaluations-table');
+        getResultString(entity) {
+            if (entity?.sealExemptionStatus === 'granted') {
+                return __('Dispensada por selos', 'opportunity-evaluations-table');
+            }
+
+            return entity?.evaluation?.resultString ?? __('não avaliado', 'opportunity-evaluations-table');
         },
 
         filterByStatus(option, entities) {
@@ -258,9 +300,62 @@ app.component('opportunity-evaluations-table', {
             entities.refresh();
         },
 
+        filterBySealExemption(option, entities) {
+            if (!this.hasSealExemptionConfig) {
+                return;
+            }
+
+            this.sealExemptionFilter = option.value;
+
+            if (this.sealExemptionFilter && this.sealExemptionFilter !== 'all') {
+                this.query['sealExemptionStatusFilter'] = this.sealExemptionFilter;
+            } else {
+                delete this.query['sealExemptionStatusFilter'];
+            }
+
+            entities.refresh();
+        },
+
+        // Tooltip do badge de isenção: timestamp formatado. NÃO lista nomes de
+        // selos (LGPD — spec §4.3 / §5.3).
+        sealExemptionTooltip(entity) {
+            if (entity?.sealExemptionStatus !== 'granted') {
+                return '';
+            }
+            if (!entity?.sealExemptionTimestamp) {
+                return this.text('isento');
+            }
+
+            const rawTimestamp = entity.sealExemptionTimestamp?.date ?? entity.sealExemptionTimestamp;
+            const timestamp = rawTimestamp ? new Date(rawTimestamp) : null;
+            if (!timestamp || Number.isNaN(timestamp.getTime())) {
+                return this.text('isento');
+            }
+
+            const mcdate = new McDate(timestamp);
+            return `${this.text('isentoEm')} ${mcdate.date('2-digit year')} ${this.text('as')} ${mcdate.time()}`;
+        },
+
         dateFormat(date) {
             let mcdate = new McDate (date);
             return mcdate.date('2-digit year');
+        },
+
+        // F4 (#20): colunas de nota — null vira "-", números sem zeros à direita.
+        // R06 (#131) — CA-18: métodos não-técnicos retornam strings de exibição
+        // (rótulos do resultado no vocabulário do método) — passam direto.
+        formatScoreColumn(value) {
+            if (value === null || value === undefined || value === '') {
+                return '-';
+            }
+
+            if (typeof value === 'string' && value.trim() !== '' && !Number.isFinite(Number(value))) {
+                return value;
+            }
+
+            const number = Number(value);
+
+            return Number.isFinite(number) ? String(parseFloat(number.toFixed(2))) : '-';
         },
 
         onChange(event, onInput, entities) {
@@ -285,8 +380,10 @@ app.component('opportunity-evaluations-table', {
             this.firstDate = null;
             this.lastDate = null;
             this.selectedStatus = null;
+            this.sealExemptionFilter = null;
             delete this.query['status'];
             delete this.query['@date'];
+            delete this.query['sealExemptionStatusFilter'];
 
             entities.refresh();
         },
@@ -312,6 +409,11 @@ app.component('opportunity-evaluations-table', {
             if (filter.prop == 'status' || filter.prop == '@pending') {
                 this.selectedStatus = null;
                 delete this.query['status'];
+            }
+
+            if (filter.prop == 'sealExemptionStatusFilter') {
+                this.sealExemptionFilter = null;
+                delete this.query['sealExemptionStatusFilter'];
             }
         },
 

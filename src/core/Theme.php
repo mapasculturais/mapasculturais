@@ -1075,6 +1075,10 @@ abstract class Theme {
                 $e['__lockedFieldSeals'] = $request_entity->lockedFieldSeals;
             }
 
+            if(method_exists($entity_class_name, 'getFieldSealStatuses')) {
+                $e['__fieldSealStatuses'] = $request_entity->fieldSealStatuses;
+            }
+
             // Evita sobrescrever currentUserPermissions no Vue: a opportunity
             // aninhada no EMC (mesmo id) vem do pcache sem "publish" e colide
             // no cache Entity(opportunity:id).

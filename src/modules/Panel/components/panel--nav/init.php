@@ -21,7 +21,7 @@ $nav_items = [
     ],
 
     'main' => [
-        'label' => 'Gerenciamento de entidades',
+        'label' => i::__('Gerenciamento de entidades'),
         'column' => 'left',
         'items' => [
             [

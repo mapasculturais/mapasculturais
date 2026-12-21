@@ -27,6 +27,11 @@ $this->import('
     registration-evaluation-tab
 ');
 
+$owner_in_trash = $entity->isOwnerInTrash();
+$owner_label = $entity->owner
+    ? sprintf('%s (#%s)', $entity->owner->name, $entity->owner->id)
+    : i::__('(agente indisponível)');
+
 $this->breadcrumb = [
     ['label' => i::__('Inicio'), 'url' => $app->createUrl('panel', 'index')],
     ['label' => i::__('Oportunidades'), 'url' => $app->createUrl('panel', 'opportunities')],
@@ -48,11 +53,20 @@ if($all_registrations = $app->repo('Registration')->findBy(['number' => $entity-
 $this->jsObject['config']['registrationResults']['shouldDisplayEvaluationResults'] = $result;
 
 $today = new DateTime();
+$hide_phase_dates = $entity->opportunity->firstPhase->hidePhaseDates;
 ?>
 
 <div class="main-app registration single">
     <mc-breadcrumb></mc-breadcrumb>
     <opportunity-header :opportunity="entity.opportunity"></opportunity-header>
+
+    <?php if ($owner_in_trash): ?>
+        <mc-alert type="warning" class="registration__owner-trash-alert">
+            <?= i::__('Agente principal vinculado à lixeira') ?>:
+            <strong><?= htmlspecialchars($owner_label) ?></strong>
+        </mc-alert>
+    <?php endif; ?>
+
     <registration-print :registration="entity"></registration-print>
     <mc-tabs sync-hash>
         <?php $this->applyTemplateHook('single-tab', 'begin') ?>
@@ -131,6 +145,7 @@ $today = new DateTime();
 
                     </template>
                 </mc-card>
+                <?php $this->applyTemplateHook('registration-acompanhamento-tab', 'end', [$entity]) ?>
             </div>
         </mc-tab>
 
@@ -295,8 +310,11 @@ $today = new DateTime();
                         <?php endif ?>
                         <?php if($phase->status < 1 && !$opportunity->isFirstPhase && $today <= $opportunity->registrationTo): ?>
                             <mc-alert type="warning">
-                                <?= i::__('Nesta etapa, é necessário inserir informações. Por favor, clique no botão para acessar o formulário e preenchê-lo') ?> <br>
-                                <?= i::__('dentro do período de') ?>  <?=$phase->opportunity->registrationFrom->format("d/m/Y")?> <?= i::__('à') ?> <?=$phase->opportunity->registrationTo->format("d/m/Y H:i:s")?>
+                                <?= i::__('Nesta etapa, é necessário inserir informações. Por favor, clique no botão para acessar o formulário e preenchê-lo') ?>
+                                <?php if(!$hide_phase_dates): ?>
+                                    <br>
+                                    <?= i::__('dentro do período de') ?>  <?=$phase->opportunity->registrationFrom->format("d/m/Y")?> <?= i::__('à') ?> <?=$phase->opportunity->registrationTo->format("d/m/Y H:i:s")?>
+                                <?php endif; ?>
                             </mc-alert>
                             <div class="grid-12">
                                 <div class="col-3 sm:col-12">
@@ -308,7 +326,13 @@ $today = new DateTime();
                                     <?php if($today > $opportunity->registrationTo):?>
                                         <mc-alert type="warning">
                                             <?= i::__("Você não enviou o formulário desta fase") ?> <br>
-                                            <small><?= sprintf(i::__("O prazo para envio dessa inscrição foi até %s"), $opportunity->registrationTo->format('d/m/Y H:i:s')) ?></small> <br>
+                                            <small>
+                                                <?php if($hide_phase_dates): ?>
+                                                    <?= i::__("O prazo para envio dessa inscrição foi encerrado") ?>
+                                                <?php else: ?>
+                                                    <?= sprintf(i::__("O prazo para envio dessa inscrição foi até %s"), $opportunity->registrationTo->format('d/m/Y H:i:s')) ?>
+                                                <?php endif; ?>
+                                            </small> <br>
                                         </mc-alert>
                                     <?php else: ?>
                                         <mc-alert type="warning">
@@ -341,7 +365,13 @@ $today = new DateTime();
                                     <?php if($today > $appeal_phase->registrationTo):?>
                                         <mc-alert type="warning">
                                             <?= i::__("Você não enviou o formulário desta fase") ?> <br>
-                                            <small><?= sprintf(i::__("O prazo para envio dessa inscrição foi até %s"), $appeal_phase->registrationTo->format('d/m/Y H:i:s')) ?></small> <br>
+                                            <small>
+                                                <?php if($hide_phase_dates): ?>
+                                                    <?= i::__("O prazo para envio dessa inscrição foi encerrado") ?>
+                                                <?php else: ?>
+                                                    <?= sprintf(i::__("O prazo para envio dessa inscrição foi até %s"), $appeal_phase->registrationTo->format('d/m/Y H:i:s')) ?>
+                                                <?php endif; ?>
+                                            </small> <br>
                                         </mc-alert>
                                     <?php else: ?>
                                         <mc-alert type="warning">

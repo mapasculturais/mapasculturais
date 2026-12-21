@@ -72,6 +72,13 @@ app.component('entity-table', {
         hideHeader: Boolean,
         rawProcessor: Function,
         /**
+         * R09 (#165): desativa a configuração de colunas desta instância da
+         * tabela — oculta o popover "Configurar colunas" e ignora a config
+         * local (localStorage), consumindo apenas o padrão global salvo pelo
+         * gestor. Usado na aba pública de Resultados.
+         */
+        disableColumnsConfig: Boolean,
+        /**
          * Entidade dona do contexto da tabela (ex.: opportunity/phase).
          * Quem tem @control nela pode salvar o padrão para os demais usuários.
          * Listagens gerais (agent/space/…) não passam isso — só saasSuperAdmin.
@@ -84,7 +91,9 @@ app.component('entity-table', {
 
     created() {
         const required = this.required instanceof Array ? this.required : this.required.split(",").filter(Boolean);
-        const localColumnsConfig = this.getLocalColumnsConfig();
+        // R09 (#165): com disableColumnsConfig, a config local (localStorage)
+        // é ignorada — a precedência é exclusivamente do padrão global do gestor.
+        const localColumnsConfig = this.disableColumnsConfig ? null : this.getLocalColumnsConfig();
         const defaultVisible = this.visible instanceof Array ? this.visible : this.visible.split(",").filter(Boolean);
         const globalConfig = this.globalColumnsConfig;
 
@@ -612,6 +621,9 @@ app.component('entity-table', {
         },
 
         persistLocalColumnsConfig() {
+            if (this.disableColumnsConfig) {
+                return;
+            }
             const data = {
                 order: this.columns.map(column => column.slug),
                 visible: this.visibleColumns.map(column => column.slug),
@@ -929,6 +941,35 @@ app.component('entity-table', {
             return header.value;
         },
 
+        isAgentFileFieldValue(val) {
+            return Boolean(
+                val
+                && typeof val === 'object'
+                && !Array.isArray(val)
+                && !(val instanceof McDate)
+                && val.url
+                && (val.name || val.id || val.mimeType)
+            );
+        },
+
+        formatFileFieldValue(val) {
+            if (!val) {
+                return '';
+            }
+            if (typeof val === 'string') {
+                return val;
+            }
+            if (typeof val !== 'object') {
+                return String(val);
+            }
+            const url = val.url || '';
+            const name = val.name || url || '';
+            if (url) {
+                return `<a href="${url}" target="_blank" rel="noopener noreferrer">${name || url}</a>`;
+            }
+            return name;
+        },
+
         getEntityData(obj, prop) {
             try {
                 let val = eval(`obj.${prop}`);
@@ -1022,6 +1063,9 @@ app.component('entity-table', {
                                 val = '';
                             }
                             break;
+                        case 'file':
+                            val = this.formatFileFieldValue(val);
+                            break;
                         case 'bankFields':
                             // Coluna legada do objeto inteiro (configs antigas de colunas)
                             if (val && typeof val === 'object' && !Array.isArray(val)) {
@@ -1044,6 +1088,12 @@ app.component('entity-table', {
                             break;
                         
                     }
+                }
+
+                // Anexos de agent-owner-field (type=file) podem chegar como objeto
+                // mesmo quando description.type permanece agent-owner-field.
+                if (this.isAgentFileFieldValue(val)) {
+                    val = this.formatFileFieldValue(val);
                 }
 
                 // Subcampos de bankFields (ex.: field_283.account_type) — mapeia código → rótulo
