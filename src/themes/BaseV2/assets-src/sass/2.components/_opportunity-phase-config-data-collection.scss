@@ -1,13 +1,6 @@
 @use '../0.settings/mixins' as *;
 
 .opportunity-data-collection {
-    &__section {
-        border-top: size(2) solid var(--mc-gray-100);
-        border-bottom: size(2) solid var(--mc-gray-100);
-        padding: size(16) 0 size(40);
-        gap: size(40) size(20);
-    }
-
     &__enable-end-date {
         display: flex;
         flex-direction: column;
