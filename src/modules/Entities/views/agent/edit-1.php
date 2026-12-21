@@ -219,7 +219,7 @@ $this->breadcrumb = [
                         <mc-tabs class="tabs" sync-hash>
                             <mc-tab label="<?= i::esc_attr_e('Arquivos') ?>" slug="arquivos">
                                 <div class="edit-1__portfolio-card">
-                                    <p class="edit-1__portfolio-helper"><?php i::_e('Insira arquivos de até <strong>' . $app->getMaxUploadSize() . '</strong>. Os arquivos serão exibidos publicamente e poderão ser baixados por qualquer pessoa.') ?></p>
+                                    <p class="edit-1__portfolio-helper"><?php echo sprintf(i::__('Insira arquivos de até <strong>%s</strong>. Os arquivos serão exibidos publicamente e poderão ser baixados por qualquer pessoa.'), $app->getMaxUploadSize()) ?></p>
                                     <entity-files-list
                                         :entity="entity"
                                         classes="portfolio-edit-list"
@@ -265,7 +265,7 @@ $this->breadcrumb = [
                             </mc-tab>
                             <mc-tab label="<?= i::esc_attr_e('Imagens') ?>" slug="imagens">
                                 <div class="edit-1__portfolio-card">
-                                    <p class="edit-1__portfolio-helper"><?php i::_e('Insira imagens de até <strong>' . $app->getMaxUploadSize() . '</strong>. As imagens serão exibidas publicamente e poderão ser baixadas por qualquer pessoa.') ?></p>
+                                    <p class="edit-1__portfolio-helper"><?php echo sprintf(i::__('Insira imagens de até <strong>%s</strong>. As imagens serão exibidas publicamente e poderão ser baixadas por qualquer pessoa.'), $app->getMaxUploadSize()) ?></p>
                                     <entity-gallery
                                         :entity="entity"
                                         classes="portfolio-edit-images"

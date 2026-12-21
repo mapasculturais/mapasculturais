@@ -45,19 +45,19 @@ class RegistrationSpaceRelation extends SpaceRelation{
         switch ($optionSelect) {
             case 'dontUse':
                 $optionValue = $optionSelect;
-                $optionLabel = 'Não utilizar';
+                $optionLabel = \MapasCulturais\i::__('Não utilizar');
                 break;
             case 'required':
                 $optionValue = $optionSelect;
-                $optionLabel = 'Obrigatório';
+                $optionLabel = \MapasCulturais\i::__('Obrigatório');
                 break;
             case 'optional':
                 $optionValue = $optionSelect;
-                $optionLabel = 'Opcional';
+                $optionLabel = \MapasCulturais\i::__('Opcional');
                 break;    
             default:
                 $optionValue = $optionSelect;
-                $optionLabel = 'Não utilizar';
+                $optionLabel = \MapasCulturais\i::__('Não utilizar');
                 break;
         }
         return ['optionValue' => $optionValue, 'optionLabel' => $optionLabel];

@@ -134,7 +134,7 @@ class Module extends \MapasCulturais\Module{
                 $url_destination_panel = $app->createUrl('panel');
             }
 
-            $urlDestinationPanel_link = "<br> <a href=\"{$url_destination_panel}\"> Acesse aqui o seu painel </a>";
+            $urlDestinationPanel_link = "<br> <a href=\"{$url_destination_panel}\"> " . \MapasCulturais\i::__('Acesse aqui o seu painel') . " </a>";
 
             $message_to_requester = '';
 

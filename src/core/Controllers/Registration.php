@@ -185,11 +185,11 @@ class Registration extends EntityController {
             $newOpMeta->key = $this->postData['key'];
             $newOpMeta->value = $this->postData['value'];
             $newOpMeta->save(true);
-            $this->json(['message' => 'Edição realizada', 'status' => 200, 'type' => 'success']);
+            $this->json(['message' => i::__('Edição realizada'), 'status' => 200, 'type' => 'success']);
         }else{
             $sel->setValue($this->postData['value']);
             $sel->save(true);
-            $this->json(['message' => 'Edição realizada', 'status' => 200, 'type' => 'success']);
+            $this->json(['message' => i::__('Edição realizada'), 'status' => 200, 'type' => 'success']);
         }
     }
     function POST_createSpaceRelation(){

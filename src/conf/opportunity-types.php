@@ -447,7 +447,7 @@ return array(
         ),
         'default_value' => array(),
         'validations' => array(
-            'v::arrayType()->notEmpty()' => 'Você deve marcar ao menos uma opção.'
+            'v::arrayType()->notEmpty()' => \MapasCulturais\i::__('Você deve marcar ao menos uma opção.')
         )
     ),
     'checkbox' => array(
