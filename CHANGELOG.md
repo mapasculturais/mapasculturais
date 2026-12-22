@@ -12,6 +12,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Correções
 - **Textos fixos sem tradução**: o aviso de tamanho máximo de upload do perfil do agente (edição de arquivos e de imagens) trazia o valor dentro da cadena traduzível e nunca era traduzido; agora usa `sprintf`. Passam a ser traduzíveis o link "Acesse aqui o seu painel" das notificações de solicitação, o título "Bônus por pontuação atribuídos" da planilha de avaliação técnica, a mensagem de validação "Você deve marcar ao menos uma opção.", a resposta "Edição realizada", os rótulos "Não utilizar"/"Obrigatório"/"Opcional" da relação com espaços e os textos do status da inscrição ("Solicitação de recurso criada com sucesso" e "Não enviada").
+- **Anexos na exportação em PDF da inscrição**. O botão **Exportar PDF** reúne os anexos em PDF das fases de coleta que o usuário tem permissão para visualizar. A exportação passa a incluir PDFs com referências internas comprimidas. Se algum arquivo estiver indisponível ou não puder ser lido, a exportação informa a falha e indica a opção **Baixar Anexos (ZIP)** para consultar os arquivos disponíveis.
 
 ## [7.9.2] - 2026-12-18
 

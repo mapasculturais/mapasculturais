@@ -24,6 +24,7 @@
         "symfony/mailer": "^6.3",
         "symfony/mailgun-mailer": "^6.3",
         "symfony/mime": "^6.3",
+        "symfony/process": "^6.4",
         "symfony/sendgrid-mailer": "^6.3",
         "league/csv": "^9.6.2",
         "phpoffice/phpspreadsheet": "^2.0",

@@ -12,6 +12,18 @@ spl_autoload_register(function (string $class) use ($source): void {
 });
 
 $scenario = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+$exportPDF = $scenario['exportPDF'] ?? false;
+if ($exportPDF) {
+    $vendor = getenv('COMPOSER_VENDOR_DIR') ?: dirname($source, 2) . '/vendor';
+    require $vendor . '/autoload.php';
+}
+
+$makeFile = static fn (string $path) => (object) [
+    'path' => $path,
+    'name' => basename($path),
+    'mimeType' => $scenario['mimeTypes'][$path] ?? 'application/pdf',
+];
+
 $opportunities = [];
 foreach ($scenario['phases'] as $phase) {
     $opportunities[$phase['id']] = (object) [
@@ -34,8 +46,8 @@ foreach ($scenario['registrations'] as $data) {
     $data['opportunity'] = $opportunities[$data['opportunity']];
     foreach ($data['files'] as &$files) {
         $files = is_array($files)
-            ? array_map(fn ($path) => (object) ['path' => $path], $files)
-            : (object) ['path' => $files];
+            ? array_map($makeFile, $files)
+            : $makeFile($files);
     }
     unset($files);
     $registrations[] = new class($data) extends \MapasCulturais\Entities\Registration {
@@ -78,6 +90,18 @@ $repository = new class($registrations) {
 // A aplicação não precisa ser inicializada: autenticação e persistência são isoladas neste teste.
 $app = (new ReflectionClass(\MapasCulturais\App::class))->newInstanceWithoutConstructor();
 (new ReflectionProperty(\MapasCulturais\App::class, '_instances'))->setValue(null, ['web' => $app]);
+if ($exportPDF) {
+    $app->view = new class extends \MapasCulturais\Theme {
+        public function __construct() {}
+        protected function _init() {}
+        public function register() {}
+        public function getVersion() {}
+
+        public function partialRender($__template, $__data = [], $_is_part = false) {
+            return '<h1>' . htmlspecialchars($__data['registration']->number) . '</h1>';
+        }
+    };
+}
 $GLOBALS['i18n']['default'] = new class {
     public function translate($text) {
         return $text;
@@ -103,4 +127,8 @@ $controller = new class($registrations[$scenario['requested']], $repository) ext
         exit;
     }
 };
-$controller->GET_createZipFiles();
+if ($exportPDF) {
+    $controller->GET_exportPDF();
+} else {
+    $controller->GET_createZipFiles();
+}
