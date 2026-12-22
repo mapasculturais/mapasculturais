@@ -145,26 +145,6 @@
         }
     }
 
-    &__datepicker {
-        display: flex;
-        max-width: size(923);
-        gap: size(70);
-
-        @media (max-width: 931px) {
-            flex-wrap: wrap;
-        }
-
-        .entity-field-datepicker {
-            &__date {
-                width: 70%;
-            }
-
-            @media (max-width: 549px) {
-                flex-wrap: wrap;
-            }
-        }
-    }
-
     &__config-button {
         // Apenas botões/links diretos (ex.: "Configurar formulário").
         // Não usar esta classe como wrapper de comissão — vaza width para todos os .button internos.

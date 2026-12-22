@@ -33,7 +33,7 @@ $this->import('
                                 <span><?= i::__('Exigir termo de execução assinado') ?></span>
                             </label>
                         </template>
-                        <template #default>
+                        <template #message>
                             <?= i::__('Ao desativar a exigência, a configuração do termo de execução (janela de envio, documento-modelo e bloqueio de progressão) será removida. Deseja continuar?') ?>
                         </template>
                     </mc-confirm-button>

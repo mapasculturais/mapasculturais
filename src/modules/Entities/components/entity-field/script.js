@@ -288,6 +288,16 @@ app.component('entity-field', {
         }
     },
 
+    beforeUnmount() {
+        // Detach the global "entitySave" listener registered in created().
+        // Fields are destroyed and re-created on tab switch / collapsible toggle,
+        // so without this the stale listeners would pile up on window.
+        window.removeEventListener(
+            "entitySave",
+            this.isReadonly
+        );
+    },
+
     computed: {
         hasErrors() {
             const bag = this.entity.__validationErrors;

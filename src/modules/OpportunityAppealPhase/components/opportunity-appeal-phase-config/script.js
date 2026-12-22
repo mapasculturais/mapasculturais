@@ -67,6 +67,31 @@ app.component('opportunity-appeal-phase-config' , {
             }
         },
 
+        // Maps a create/delete rejection to the text of the single error notice the user must
+        // see, or null when the request layer (Entity.js) already showed one:
+        // - Entity.__handledError: catchErrors() already pushed the server message (5xx, 400
+        //   with error, 403). handled is reported regardless of __messagesEnabled, so this
+        //   assumes messages stay enabled on phase/appeal-phase entities (true today).
+        // - status 0: doCatch() already pushed 'erro inesperado'. Reached by destroy(), whose
+        //   await sits inside the try; POST() rejects before its try on network failure, so
+        //   there it is defensive and the raw error falls through to the fallback text.
+        // Uncaught server exceptions arrive as {error: true, message} (top-level), which
+        // catchErrors() does not read: pre-existing generic-layer limitation.
+        appealPhaseErrorMessage(error, fallbackText) {
+            if (error?.[Entity.__handledError] || error?.status === 0) {
+                return null;
+            }
+
+            // errorJson() payload: {error: true, data: <string | {message}>}
+            const data = error?.data;
+            let message = data;
+            if (data && typeof data === 'object') {
+                message = Array.isArray(data.message) ? data.message.join(', ') : data.message;
+            }
+
+            return typeof message === 'string' && message.trim() ? message : fallbackText;
+        },
+
         async createAppealPhase() {
             const messages = useMessages();
         
@@ -86,7 +111,10 @@ app.component('opportunity-appeal-phase-config' , {
                     messages.success(this.text('Fase de recurso criada com sucesso'));
                 })
                 .catch((error) => {
-                    messages.error(error.data);
+                    const message = this.appealPhaseErrorMessage(error, this.text('Não foi possível criar a fase de recurso'));
+                    if (message) {
+                        messages.error(message);
+                    }
                 });
         },
 
@@ -150,7 +178,10 @@ app.component('opportunity-appeal-phase-config' , {
                 
             } catch (error) {
                 this.entity = entity;
-                messages.error(error);
+                const message = this.appealPhaseErrorMessage(error, this.text('Não foi possível excluir a fase de recurso'));
+                if (message) {
+                    messages.error(message);
+                }
             }
         }
 
