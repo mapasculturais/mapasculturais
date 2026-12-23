@@ -264,13 +264,7 @@ class Service
 
     private function assertFeatureEnabled(): void
     {
-        $module = App::i()->modules['OpportunityAppealPhase'] ?? null;
-        $default = false;
-        if ($module instanceof Module) {
-            $default = (bool) ($module->config['featureFlag.appealScoreCorrection'] ?? false);
-        }
-
-        if (!(bool) env('APPEAL_SCORE_CORRECTION', $default)) {
+        if (!Module::isScoreCorrectionActive()) {
             throw new PermissionDenied(App::i()->user, null, 'applyCorrection');
         }
     }

@@ -6,6 +6,7 @@ use MapasCulturais\App;
 use MapasCulturais\Controller;
 use MapasCulturais\Exceptions\PermissionDenied;
 use MapasCulturais\i;
+use OpportunityAppealPhase\Module;
 use OpportunityAppealPhase\AppealReview\CorrectorEnvironment;
 use OpportunityAppealPhase\Entities\RegistrationAppealReview;
 
@@ -32,7 +33,7 @@ class AppealCorrector extends Controller
 
         $app = App::i();
 
-        if (!(bool) env('APPEAL_SCORE_CORRECTION', false)) {
+        if (!Module::isScoreCorrectionActive()) {
             $this->errorJson(i::__('Correção de notas por recurso desabilitada'), 404);
         }
 
@@ -45,7 +46,7 @@ class AppealCorrector extends Controller
 
         $app = App::i();
 
-        if (!(bool) env('APPEAL_SCORE_CORRECTION', false)) {
+        if (!Module::isScoreCorrectionActive()) {
             $this->errorJson(i::__('Correção de notas por recurso desabilitada'), 404);
         }
 
@@ -75,7 +76,7 @@ class AppealCorrector extends Controller
 
         $app = App::i();
 
-        if (!(bool) env('APPEAL_SCORE_CORRECTION', false)) {
+        if (!Module::isScoreCorrectionActive()) {
             $this->errorJson(i::__('Correção de notas por recurso desabilitada'), 404);
         }
 

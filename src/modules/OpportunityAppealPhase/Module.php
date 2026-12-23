@@ -257,11 +257,16 @@ class Module extends \MapasCulturais\Module {
          * filtragem por elas não é suportada (PropertyDoesNotExists).
          */
         $app->hook('ApiQuery(registrationevaluation).findResult', function (&$result) use ($self) {
-            $self->enrichEvaluationScoreColumns($result);
+            // Com a flag desligada, as colunas pedidas no @select ficam nulas.
+            if ($self->isAppealScoreCorrectionEnabled()) {
+                $self->enrichEvaluationScoreColumns($result);
+            }
         });
 
         $app->hook('ApiQuery(registration).findResult', function (&$result) use ($self) {
-            $self->enrichRegistrationScoreColumns($result);
+            if ($self->isAppealScoreCorrectionEnabled()) {
+                $self->enrichRegistrationScoreColumns($result);
+            }
             $self->enrichPreliminaryResultSnapshot($result);
         });
 
@@ -585,11 +590,11 @@ class Module extends \MapasCulturais\Module {
         });
 
         /* PR4 — aplica correção de nota no slot designado (APPEAL_SCORE_CORRECTION) */
-        $app->hook('POST(registrationEvaluation.applyAppealCorrection)', function () use ($app) {
+        $app->hook('POST(registrationEvaluation.applyAppealCorrection)', function () use ($app, $self) {
             /** @var Controllers\RegistrationEvaluation $this */
             $this->requireAuthentication();
 
-            if (!(bool) env('APPEAL_SCORE_CORRECTION', false)) {
+            if (!$self->isAppealScoreCorrectionEnabled()) {
                 $this->errorJson(i::__('Correção de notas por recurso desabilitada'), 404);
             }
 
@@ -1469,7 +1474,19 @@ class Module extends \MapasCulturais\Module {
 
     public function isAppealScoreCorrectionEnabled(): bool
     {
-        return (bool) env('APPEAL_SCORE_CORRECTION', $this->config['featureFlag.appealScoreCorrection']);
+        $value = env('APPEAL_SCORE_CORRECTION', $this->config['featureFlag.appealScoreCorrection']);
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * Mesma flag, para quem não tem a instância do módulo (controllers, serviços e componentes).
+     */
+    public static function isScoreCorrectionActive(): bool
+    {
+        $module = App::i()->modules['OpportunityAppealPhase'] ?? null;
+
+        return $module instanceof self && $module->isAppealScoreCorrectionEnabled();
     }
 
     /**

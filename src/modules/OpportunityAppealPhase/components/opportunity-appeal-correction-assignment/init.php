@@ -66,6 +66,7 @@
 use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\i;
 use OpportunityAppealPhase\Entities\RegistrationAppealReview;
+use OpportunityAppealPhase\Module;
 
 $config = [
     // Verdadeiro somente quando a entidade possui controller registrado
@@ -140,7 +141,12 @@ $opportunity = $requested_entity ? $this->getOpportunityFromEntity($requested_en
     seletor de escopo de critérios existe apenas para technical e documentary
     (criteriaCatalogs abaixo); nos demais, a correção é liberada integral.
 */
-if ($opportunity instanceof Opportunity && $opportunity->status === Opportunity::STATUS_APPEAL_PHASE) {
+// Com a flag desligada não há contexto: os botões de designar e autoaplicar não aparecem.
+if (
+    Module::isScoreCorrectionActive()
+    && $opportunity instanceof Opportunity
+    && $opportunity->status === Opportunity::STATUS_APPEAL_PHASE
+) {
     $appeal_phase = $opportunity;
     $main_phase = $appeal_phase->parent ?? null;
 

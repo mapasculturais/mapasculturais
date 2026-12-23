@@ -223,13 +223,7 @@ class Notifier
 
     private static function isScoreCorrectionEnabled(): bool
     {
-        $module = App::i()->modules['OpportunityAppealPhase'] ?? null;
-        $default = false;
-        if ($module instanceof Module) {
-            $default = (bool) ($module->config['featureFlag.appealScoreCorrection'] ?? false);
-        }
-
-        return (bool) env('APPEAL_SCORE_CORRECTION', $default);
+        return Module::isScoreCorrectionActive();
     }
 
     private static function isMailEnabled(): bool

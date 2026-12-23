@@ -5,6 +5,7 @@ namespace OpportunityAppealPhase\AppealReview;
 use MapasCulturais\App;
 use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\i;
+use OpportunityAppealPhase\Module;
 
 /**
  * R06 (#131) — CA-18: formatação dos resultados de correção por método de
@@ -172,6 +173,11 @@ class ResultFormatter
      */
     public static function opportunityHasAppealReviews(Opportunity $opportunity): bool
     {
+        // Flag desligada: listas e planilhas não mostram as colunas de correção.
+        if (!Module::isScoreCorrectionActive()) {
+            return false;
+        }
+
         if ($opportunity->status === Opportunity::STATUS_APPEAL_PHASE && $opportunity->parent) {
             $opportunity = $opportunity->parent;
         }

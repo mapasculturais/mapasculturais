@@ -457,7 +457,7 @@ class RegistrationAppealReview extends EntityController
 
     private function assertFeatureEnabled(): void
     {
-        if (!(bool) env('APPEAL_SCORE_CORRECTION', false)) {
+        if (!\OpportunityAppealPhase\Module::isScoreCorrectionActive()) {
             $this->errorJson(i::__('Correção de notas por recurso desabilitada'), 404);
         }
     }

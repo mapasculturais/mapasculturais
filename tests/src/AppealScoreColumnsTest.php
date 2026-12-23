@@ -50,6 +50,12 @@ class AppealScoreColumnsTest extends TestCase
         $_ENV['APPEAL_SCORE_CORRECTION'] = 'true';
     }
 
+    protected function tearDown(): void
+    {
+        unset($_ENV['APPEAL_SCORE_CORRECTION']);
+        parent::tearDown();
+    }
+
     /**
      * Dados de avaliação por método: slot A (que será corrigido), slot B
      * (intacto) e o evaluationData da correção.
@@ -603,6 +609,159 @@ class AppealScoreColumnsTest extends TestCase
             'entityClassName' => Registration::class,
             'query' => ['@select' => $select],
         ]);
+    }
+
+    // ============================================================ //
+    // APPEAL_SCORE_CORRECTION desligada
+    // ============================================================ //
+
+    function testFlagOnlyTurnsOnWithAffirmativeValues(): void
+    {
+        foreach (['true' => true, 'TRUE' => true, '1' => true, 'false' => false, '0' => false, '' => false, 'off' => false, 'no' => false, 'desativada' => false] as $value => $expected) {
+            $_ENV['APPEAL_SCORE_CORRECTION'] = (string) $value;
+            $this->assertSame($expected, \OpportunityAppealPhase\Module::isScoreCorrectionActive(), "Valor da flag: '{$value}'");
+        }
+
+        unset($_ENV['APPEAL_SCORE_CORRECTION']);
+        $this->assertFalse(\OpportunityAppealPhase\Module::isScoreCorrectionActive(), 'Sem a variável, a flag fica desligada');
+    }
+
+    /** Desligar a flag esconde as colunas, sem apagar a correção já aplicada. */
+    function testFlagOffHidesColumnsAndKeepsAppliedCorrection(): void
+    {
+        $scenario = $this->createScenario(EvaluationMethods::technical);
+        $this->applyRealCorrection($scenario);
+
+        $slot_id = $scenario['slotA']->id;
+        $registration_id = $scenario['registration1']->id;
+        $select = 'number,averageOriginalScore,averageCorrectedScore,scoreDifference';
+        $job = $this->createExportJob('registrations-spreadsheets', $scenario['opportunity'], $select);
+        $job_type = App::i()->getRegisteredJobType('registrations-spreadsheets');
+
+        foreach (['false', 'off'] as $value) {
+            $_ENV['APPEAL_SCORE_CORRECTION'] = $value;
+
+            foreach (['opportunity', 'appealPhase'] as $phase) {
+                $this->assertFalse(\OpportunityAppealPhase\AppealReview\ResultFormatter::opportunityHasAppealReviews($scenario[$phase]));
+            }
+
+            $slot = $this->findEvaluationRows($scenario, [$slot_id])[$slot_id];
+            $this->assertNull($slot['originalScore']);
+            $this->assertNull($slot['correctedScore']);
+            $this->assertNull($slot['scoreDifference']);
+
+            $registration = $this->findRegistrationRows([$registration_id])[$registration_id];
+            $this->assertNull($registration['averageOriginalScore']);
+            $this->assertNull($registration['averageCorrectedScore']);
+            $this->assertNull($registration['scoreDifference']);
+
+            $header = $job_type->getHeader($job);
+            $this->assertArrayNotHasKey('averageOriginalScore', $header);
+            $this->assertArrayNotHasKey('averageCorrectedScore', $header);
+            $this->assertArrayNotHasKey('scoreDifference', $header);
+        }
+
+        $evaluation = App::i()->repo('RegistrationEvaluation')->find($slot_id);
+        $this->assertEquals(16.0, (float) $evaluation->result, 'A nota corrigida continua valendo');
+
+        $this->enableFlag();
+        $slot = $this->findEvaluationRows($scenario, [$slot_id])[$slot_id];
+        $this->assertEquals(4.0, $slot['originalScore'], 'A nota original reaparece ao religar');
+    }
+
+    /** Planilha de avaliações: mesmo com correção aplicada, a flag desligada tira as colunas. */
+    function testFlagOffHidesColumnsInEvaluationSpreadsheets(): void
+    {
+        $app = App::i();
+
+        foreach ([
+            'technical-spreadsheets' => [EvaluationMethods::technical, 'number,result,evaluationData,originalScore,correctedScore,scoreDifference'],
+            'simple-spreadsheets' => [EvaluationMethods::simple, 'result,status,evaluationData'],
+        ] as $slug => [$method, $select]) {
+            $scenario = $this->createScenario($method);
+            $this->applyRealCorrection($scenario);
+            $this->login($scenario['admin']);
+
+            $job_type = $app->getRegisteredJobType($slug);
+            $job = $app->enqueueOrReplaceJob($slug, [
+                'owner' => $scenario['opportunity'],
+                'authenticatedUser' => $app->user,
+                'extension' => 'csv',
+                'entityClassName' => RegistrationEvaluation::class,
+                'query' => ['@select' => $select],
+            ]);
+
+            $this->assertArrayHasKey('originalScore', $job_type->getHeader($job)[1], "{$slug}: com a flag ligada a coluna existe");
+
+            foreach (['false', 'off'] as $value) {
+                $_ENV['APPEAL_SCORE_CORRECTION'] = $value;
+                $sub_header = $job_type->getHeader($job)[1];
+
+                foreach (['originalScore', 'correctedScore', 'scoreDifference'] as $column) {
+                    $this->assertArrayNotHasKey($column, $sub_header, "{$slug}: {$column} com a flag '{$value}'");
+                }
+            }
+        }
+    }
+
+    /**
+     * Os botões "Designar correção" e "Autoaplicar" dependem de appealContexts.
+     * A página só pode ser aberta uma vez por processo (init.php declara função).
+     */
+    private function assertAssignmentButtons(string $flag, bool $visible): void
+    {
+        $scenario = $this->createScenario(EvaluationMethods::simple);
+        $this->login($scenario['admin']);
+        $appeal_phase_id = $scenario['appealPhase']->id;
+        $_ENV['APPEAL_SCORE_CORRECTION'] = $flag;
+
+        $response = $this->dispatch($this->requestFactory->GET('opportunity', 'registrations', [$appeal_phase_id]));
+        $this->assertSame(200, $response['status']);
+
+        $contexts = App::i()->view->jsObject['config']['appealCorrectionAssignment']['appealContexts'];
+        $this->assertSame($visible, isset($contexts->{$appeal_phase_id}), "Valor da flag: '{$flag}'");
+    }
+
+    function testAssignmentButtonsAppearWithFlagOn(): void
+    {
+        $this->assertAssignmentButtons('true', true);
+    }
+
+    function testAssignmentButtonsHiddenWithFlagFalse(): void
+    {
+        $this->assertAssignmentButtons('false', false);
+    }
+
+    function testAssignmentButtonsHiddenWithFlagOffText(): void
+    {
+        $this->assertAssignmentButtons('off', false);
+    }
+
+    function testFlagOffRejectsAssignmentAndCorrection(): void
+    {
+        $scenario = $this->createScenario(EvaluationMethods::simple);
+        $this->login($scenario['admin']);
+
+        foreach (['false', 'off'] as $value) {
+            $_ENV['APPEAL_SCORE_CORRECTION'] = $value;
+
+            $requests = [
+                $this->requestFactory->POST('registrationappealreview', 'index', [], [
+                    'originalEvaluation' => $scenario['slotA']->id,
+                    'correctorUser' => $scenario['committeeUser']->id,
+                ]),
+                $this->requestFactory->POST('registrationevaluation', 'applyAppealCorrection', [$scenario['slotA']->id], [
+                    'evaluationData' => self::evaluationDataFor('simple')['corrected'],
+                ]),
+                $this->requestFactory->GET('appealCorrector', 'assignments'),
+            ];
+
+            foreach ($requests as $request) {
+                $this->assertSame(404, $this->dispatch($request)['status'], "Valor da flag: '{$value}'");
+            }
+        }
+
+        $this->assertSame(0, App::i()->repo(RegistrationAppealReview::class)->count(['originalEvaluation' => $scenario['slotA']]));
     }
 
     /**
