@@ -16,7 +16,7 @@
         </div>
 
         <div>
-            <p><label><?= i::__('Pontuação total: ') ?></label> <strong>{{registration.score}}</strong></p>
+            <p><label><?= i::__('Pontuação total: ') ?></label> <strong>{{consolidatedResultLabel}}</strong></p>
             <p><label><?= i::__('Pontuação máxima: ') ?></label> <strong>{{registration.consolidatedDetails.maxScore}}</strong></p>
         </div>
     </div>
@@ -88,7 +88,7 @@
                 <?= i::__('Parecerista: ') ?> #{{index+1}}
             </h4>
 
-            <p><label><?= i::__('Pontuação total: ') ?></label> <strong>{{registration.consolidatedResult}}</strong></p>    
+            <p><label><?= i::__('Pontuação total: ') ?></label> <strong>{{evaluationTotalScore(evaluation)}}</strong></p>    
         </div>
     </div>
     <div class="registration-results__card-content">

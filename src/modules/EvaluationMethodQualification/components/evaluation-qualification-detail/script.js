@@ -15,6 +15,12 @@ app.component('evaluation-qualification-detail', {
     },
 
     computed: {
+        // O JSON da inscrição envia o consolidado como `evaluationResultValue`;
+        // `consolidatedResult` só existe na entidade da página de avaliação.
+        consolidatedResult() {
+            return this.registration.evaluationResultValue ?? this.registration.consolidatedResult;
+        },
+
         evaluationDetails() {
             return this.registration.evaluationsDetails ? this.registration.evaluationsDetails : $MAPAS.config.qualificationEvaluationDetail.data?.evaluationsDetails;
         }

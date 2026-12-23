@@ -165,6 +165,26 @@ app.component('registration-status', {
             return this.registration.opportunity.statusLabels;
         },
 
+        /**
+         * Resultado consolidado vigente da inscrição da fase.
+         *
+         * Registration::jsonSerialize() expõe o resultado consolidado como
+         * `evaluationResultValue` (formato do método: técnica = nota;
+         * documental = 1/-1; simples = código do status; qualificação =
+         * valid/invalid). `consolidatedResult` não vai nesse JSON, então a
+         * leitura direta dele chega undefined e o formatNote vira NaN.
+         * Mantém o fallback para `consolidatedResult` caso algum payload
+         * ainda o traga.
+         */
+        currentEvaluationResult() {
+            const value = this.registration?.evaluationResultValue;
+            if (value !== undefined && value !== null && value !== '') {
+                return value;
+            }
+
+            return this.registration?.consolidatedResult ?? null;
+        },
+
         /*
          * R02 (#66): método da fase normalizado. No item EMC do timeline o
          * `type` vem da relação EvaluationMethodConfiguration->type
@@ -252,7 +272,8 @@ app.component('registration-status', {
                 return this.text('qualification invalid');
             }
 
-            return value ?? '—';
+            // Sem avaliação (0) ou aguardando desempate (@tiebreaker): não expõe o código interno.
+            return '—';
         },
 
         /**
@@ -326,8 +347,11 @@ app.component('registration-status', {
             return $MAPAS.config.registrationResults.shouldDisplayEvaluationResults[registration.id];
         },
 		formatNote(note) {
-			note = parseFloat(note);
-			return note.toLocaleString($MAPAS.config.locale);
+			const parsed = parseFloat(note);
+			if (!Number.isFinite(parsed)) {
+				return '—';
+			}
+			return parsed.toLocaleString($MAPAS.config.locale);
 		},
         /**
          * Retorna o status no formato esperado por <mc-status>,

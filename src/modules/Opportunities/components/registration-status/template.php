@@ -47,14 +47,14 @@ $this->import('
             preliminar), mantém o comportamento vigente (consolidado atual).
         -->
         <template v-if="preliminarySnapshotValue === null">
-            <div v-if="phaseType == 'qualification'"><?= i::__('Resultado:') ?> <strong>{{registration.consolidatedResult}}</strong></div>
-            <div v-if="phaseType == 'technical'"><?= i::__('Pontuação:') ?> <strong>{{formatNote(registration.consolidatedResult)}}</strong></div>
+            <div v-if="phaseType == 'qualification'"><?= i::__('Resultado:') ?> <strong>{{ qualificationLabel(currentEvaluationResult) }}</strong></div>
+            <div v-if="phaseType == 'technical'"><?= i::__('Pontuação:') ?> <strong>{{formatNote(currentEvaluationResult)}}</strong></div>
             <div v-if="phaseType == 'documentary'">
-                <strong v-if="registration.consolidatedResult == '1'">
+                <strong v-if="currentEvaluationResult == '1'">
                     <mc-icon name="circle" class="success__color"></mc-icon>
                     <?= i::__('Válido') ?>
                 </strong>
-                <strong v-if="registration.consolidatedResult == '-1'">
+                <strong v-if="currentEvaluationResult == '-1'">
                     <mc-icon name="circle" class="danger__color"></mc-icon>
                     <?= i::__('Inválido') ?>
                 </strong>
@@ -127,7 +127,7 @@ $this->import('
 <div v-if="publishState.final" class="opportunity-phases-timeline__box">
     <label class="semibold opportunity-phases-timeline__label"><?= i::__('Resultado final:')?></label>
     <!-- R02 (#66): com valor formatado, o resultado substitui o status da fase -->
-    <mc-status v-if="!hasMethodResult(registration.consolidatedResult)" :status-name="getStatusDisplay(registration)"></mc-status>
+    <mc-status v-if="!hasMethodResult(currentEvaluationResult)" :status-name="getStatusDisplay(registration)"></mc-status>
 
     <!--
         R02 (#66): valor final consolidado por método FORA do gate
@@ -136,14 +136,14 @@ $this->import('
         a box ficava só no mc-status). Fonte: o vigente já exposto ao dono.
     -->
     <div>
-        <div v-if="phaseType == 'qualification'"><?= i::__('Resultado:') ?> <strong :class="qualificationColor(registration.consolidatedResult)"><mc-icon name="circle" :class="qualificationColor(registration.consolidatedResult)"></mc-icon> {{ qualificationLabel(registration.consolidatedResult) }}</strong></div>
-        <div v-if="phaseType == 'technical'"><?= i::__('Pontuação:') ?> <strong>{{formatNote(registration.consolidatedResult)}}</strong></div>
+        <div v-if="phaseType == 'qualification'"><?= i::__('Resultado:') ?> <strong :class="qualificationColor(currentEvaluationResult)"><mc-icon name="circle" :class="qualificationColor(currentEvaluationResult)"></mc-icon> {{ qualificationLabel(currentEvaluationResult) }}</strong></div>
+        <div v-if="phaseType == 'technical'"><?= i::__('Pontuação:') ?> <strong>{{formatNote(currentEvaluationResult)}}</strong></div>
         <div v-if="phaseType == 'documentary'">
-            <strong v-if="registration.consolidatedResult == '1'">
+            <strong v-if="currentEvaluationResult == '1'">
                 <mc-icon name="circle" class="success__color"></mc-icon>
                 <?= i::__('Válido') ?>
             </strong>
-            <strong v-if="registration.consolidatedResult == '-1'">
+            <strong v-if="currentEvaluationResult == '-1'">
                 <mc-icon name="circle" class="danger__color"></mc-icon>
                 <?= i::__('Inválido') ?>
             </strong>

@@ -118,6 +118,12 @@ if ($MAPAS.registrationPhases) {
     const rawProcessor = (item) => {
         const instance = api.getEntityInstance(item.id);
         instance.populate(item);
+        // Campos virtuais do jsonSerialize ignorados por Entity.populate().
+        for (const field of ['evaluationResultValue', 'evaluationResultString']) {
+            if (Object.prototype.hasOwnProperty.call(item, field)) {
+                instance[field] = item[field];
+            }
+        }
         return instance;
     };
 

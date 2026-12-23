@@ -24,13 +24,13 @@ $this->import('
                 <label>
                     <?= i::__('Resultado: ') ?>
                 </label>
-                <strong v-if="registration.consolidatedResult === 'valid'" class="success__color">
+                <strong v-if="consolidatedResult === 'valid'" class="success__color">
                     <mc-icon name="circle" class="success__color"></mc-icon>{{registration.score}}
-                    {{formatConsolidatedResult(registration.consolidatedResult)}}
+                    {{formatConsolidatedResult(consolidatedResult)}}
                 </strong>
-                <strong v-if="registration.consolidatedResult === 'invalid'" class="danger__color">
+                <strong v-if="consolidatedResult === 'invalid'" class="danger__color">
                     <mc-icon name="circle" class="danger__color"></mc-icon>
-                    {{formatConsolidatedResult(registration.consolidatedResult)}}
+                    {{formatConsolidatedResult(consolidatedResult)}}
                 </strong>
             </p>
         </div>

@@ -27,6 +27,14 @@ app.component('registration-results', {
     },
 
     computed: {
+        /**
+         * Resultado consolidado já formatado pelo método de avaliação.
+         * O JSON da inscrição não traz `consolidatedResult` nem `score`.
+         */
+        consolidatedResultLabel() {
+            return this.registration.evaluationResultString || this.registration.consolidatedResult || '—';
+        },
+
         shouldDisplayEvaluationResults() {
             return $MAPAS.config.registrationResults.shouldDisplayEvaluationResults 
         },
@@ -90,6 +98,15 @@ app.component('registration-results', {
     },
 
     methods: {
+        /**
+         * Nota total de um parecer técnico: soma das seções.
+         */
+        evaluationTotalScore(evaluation) {
+            const sections = Object.values(evaluation.scores || {});
+            const total = sections.reduce((sum, section) => sum + (parseFloat(section.score) || 0), 0);
+            return sections.length ? parseFloat(total.toFixed(2)) : '—';
+        },
+
         async createAppealPhaseRegistration() {
             this.processing = true;
             const messages = useMessages();

@@ -13,6 +13,9 @@ app.component('appeal-previous-evaluation-results', {
 
         const registration = new Entity('registration');
         registration.populate(config.registration);
+        // Campos virtuais do jsonSerialize ignorados por Entity.populate().
+        registration.evaluationResultValue = config.registration.evaluationResultValue;
+        registration.evaluationResultString = config.registration.evaluationResultString;
 
         const phase = new Entity('evaluationmethodconfiguration');
         phase.populate(config.phase);
