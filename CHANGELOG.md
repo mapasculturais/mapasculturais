@@ -7,7 +7,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [UNRELEASED]
 ### Correções
+- **Nota e resultado no acompanhamento da inscrição**: a tela mostrava "Pontuação: NaN" porque lia um campo que não vem no JSON da inscrição. Agora lê o resultado consolidado enviado pelo servidor, inclusive no detalhamento da avaliação técnica (totais que ficavam vazios) e na habilitação, que mostra "Habilitada"/"Inabilitada". Com `APPEAL_TWO_STAGE_PUBLISH` desligada, aparece só a pontuação: "Válido/Inválido" e "Habilitada/Inabilitada" repetiam o status da fase.
+- **Recurso sem publicação em dois estágios**: com `APPEAL_TWO_STAGE_PUBLISH` desligada, o botão "Solicitar recurso" não aparecia e o servidor recusava o pedido por falta de resultado preliminar. Agora, com a variável desligada, recurso, acompanhamento e publicação voltam ao fluxo de estágio único da 7.8.
+- **Correção de notas por recurso desligada**: com `APPEAL_SCORE_CORRECTION` desligada, os botões de designar e autoaplicar e as colunas de nota original e corrigida continuavam visíveis. Agora somem das listas e das planilhas, sem apagar correções já aplicadas. As duas variáveis do recurso só ligam com `true`, `1`, `on` ou `yes`; antes, `off` e `no` também ligavam.
 - **Textos fixos sem tradução**: o aviso de tamanho máximo de upload do perfil do agente (edição de arquivos e de imagens) trazia o valor dentro da cadena traduzível e nunca era traduzido; agora usa `sprintf`. Passam a ser traduzíveis o link "Acesse aqui o seu painel" das notificações de solicitação, o título "Bônus por pontuação atribuídos" da planilha de avaliação técnica, a mensagem de validação "Você deve marcar ao menos uma opção.", a resposta "Edição realizada", os rótulos "Não utilizar"/"Obrigatório"/"Opcional" da relação com espaços e os textos do status da inscrição ("Solicitação de recurso criada com sucesso" e "Não enviada").
+
+### Melhorias não funcionais
+- Testes de regressão em `AppealTwoStageFlagOffTest`, `AppealTwoStagePublishTest` e `AppealScoreColumnsTest` para a nota no acompanhamento da inscrição e para `APPEAL_TWO_STAGE_PUBLISH` e `APPEAL_SCORE_CORRECTION` ligadas e desligadas: telas do proponente e da gestão, pedido de recurso, botões de designação, listas, planilhas e recusa no servidor.
 
 ## [7.9.2] - 2026-12-18
 
