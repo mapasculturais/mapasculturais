@@ -143,14 +143,14 @@ app.component('opportunity-phase-publish-config-registration' , {
             const messages = useMessages();
             this.phase.POST('publishRegistrations', this.phase).then(item => {
                 this.phase.publishedRegistrations = true;
-                messages.success(this.text('sucesso_publicar_final'));
+                messages.success(this.text($MAPAS.config.appealTwoStagePublish ? 'sucesso_publicar_final' : 'sucesso_publicar'));
             });
         },
         unpublishRegistration () {
             const messages = useMessages();
             this.phase.POST('unpublishRegistrations', this.phase).then(item => {
                 this.phase.publishedRegistrations = false;
-                messages.success(this.text('sucesso_despublicar_final'));
+                messages.success(this.text($MAPAS.config.appealTwoStagePublish ? 'sucesso_despublicar_final' : 'sucesso_despublicar'));
             });
         },
         /**

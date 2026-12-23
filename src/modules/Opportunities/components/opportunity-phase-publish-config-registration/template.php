@@ -13,6 +13,8 @@ $this->import('
     mc-alert
     mc-link
 ');
+
+$appeal_two_stage = isset($app->modules['OpportunityAppealPhase']) && $app->modules['OpportunityAppealPhase']->isTwoStagePublishEnabled();
 ?>
 <div :class="[{'col-12': !phase.isLastPhase}, {'opportunity-phase-publish-config-registration--published': phase.publishedRegistrations},'opportunity-phase-publish-config-registration']">
     
@@ -98,6 +100,38 @@ $this->import('
                             <p v-if="phase.publishedRegistrations && (!firstPhase.isContinuousFlow || (firstPhase.isContinuousFlow && firstPhase.hasEndDate))"class="bold"><?= i::__("A publicação do resultado é opcional.") ?></p>
                         </div>
                 </div>
+<?php if (!$appeal_two_stage): ?>
+                <div v-if="!phase.publishedRegistrations" :class="[{'col-12 grid-12': !phase.isLastPhase}, {'opportunity-phase-publish-config-registration__unpublishlist col-6': phase.isLastPhase}]">
+                    <div class="opportunity-phase-publish-config-registration__button " :class="{'col-6': !phase.isLastPhase}">
+                        <mc-confirm-button  yes="<?= i::__('Publicar Resultado')?>" @confirm="publishRegistration()">
+                            <template #button="modal">
+                                <button :class="['button', 'button--primary', {'button--large col-6': !phase.isLastPhase}, {'button--bg': phase.isLastPhase}]" @click="modal.open()">
+                                    <?= i::__("Publicar Resultados") ?>
+                                </button>
+                            </template>
+                            <template #message="message">
+                                <h3 class="bold"><?= i::__("Deseja publicar os resultados?")?></h3>
+                                <p class="message"><strong>
+                                    <?= i::__("Antes de publicar os resultados, verifique cuidadosamente se todas as inscrições foram avaliadas e aplicadas.") ?></strong>
+                                    <?= i::__("Com essa ação o resultado da fase ficará público.")?>
+                                </p>
+                            </template> 
+                        </mc-confirm-button>
+                    </div>
+                </div>
+                <div v-if="phase.publishedRegistrations && (!firstPhase.isContinuousFlow || (firstPhase.isContinuousFlow && firstPhase.hasEndDate))" class="published">
+                    <div class="col-4">
+                        <mc-confirm-button :message="text('despublicar')" @confirm="unpublishRegistration()">
+                            <template #button="modal">
+                                <button class="button button--primary-outline" @click="modal.open()">
+                                    <?= i::__("Despublicar") ?>
+                                </button>
+                            </template>
+                        </mc-confirm-button>
+                    </div>
+                </div>
+            </div>
+<?php else: ?>
             </div>
             <!-- R02/#65 (CA-14/CA-15 + override #7 2026-09-22): ações de publicação em
                  dois estágios, lado a lado e centralizadas, na largura plena do bloco
@@ -205,6 +239,7 @@ $this->import('
                     </mc-confirm-button>
                 </div>
             </div>
+<?php endif; ?>
         </div>
     </div>
 </div>

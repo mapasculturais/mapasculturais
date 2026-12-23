@@ -66,6 +66,23 @@ class AppealTwoStagePublishTest extends TestCase
         $opportunity->publishPreliminaryRegistrations();
     }
 
+    function testFlagOffBlocksPreliminaryUnpublish(): void
+    {
+        $this->enableTwoStagePublish();
+        ['opportunity' => $opportunity] = $this->createEvaluatedOpportunityScenario();
+        $opportunity->publishPreliminaryRegistrations();
+        $opportunity = App::i()->repo('Opportunity')->find($opportunity->id);
+
+        $this->disableTwoStagePublish();
+
+        try {
+            $opportunity->unPublishPreliminaryRegistrations();
+            $this->fail('Despublicar o preliminar deveria ser recusado com a flag desligada');
+        } catch (PermissionDenied $e) {
+            $this->assertTrue((bool) $opportunity->publishedPreliminaryRegistrations, 'O dado gravado não é alterado');
+        }
+    }
+
     function testFlagOffPreservesFinalPublish(): void
     {
         $this->disableTwoStagePublish();

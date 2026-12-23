@@ -175,6 +175,11 @@ app.component('opportunity-phases-timeline', {
 			*/
 			const isTruthyFlag = (value) => value === true || value === 1 || value === '1' || value === 'true';
 
+			// Flag de dois estágios desligada: comportamento da 7.8.27.
+			if (!$MAPAS.config.appealTwoStagePublish) {
+				return phaseOpportunity.publishedRegistrations && (isRegistrationOnly || isEvaluation) || allowProponentResponse;
+			}
+
 			/*
 				R09 (#165): o item da fase final (publicação) renderiza a caixa de
 				resultado quando a publicação FINAL está publicada. A flag final

@@ -138,6 +138,13 @@ app.component('registration-status', {
                 Upstream: deferido parcialmente (9) avança como deferido e
                 não abre novo recurso.
             */
+            if (!$MAPAS.config.appealTwoStagePublish) {
+                // Flag desligada: comportamento da 7.8.27.
+                return this.registration.status > 1
+                    && this.registration.status <= 10
+                    && this.registration.status !== 9;
+            }
+
             return this.publishState.preliminary
                 && this.registration.status !== 9;
         },
@@ -217,7 +224,8 @@ app.component('registration-status', {
          * deixam os boxes no estado vigente, nunca bloqueiam a página.
          */
         async loadPreliminaryData() {
-            if (!this.registration?.id) {
+            // Flag desligada: não há preliminar, e a tela não usa estes dados.
+            if (!$MAPAS.config.appealTwoStagePublish || !this.registration?.id) {
                 return;
             }
 

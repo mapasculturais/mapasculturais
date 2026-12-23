@@ -32,6 +32,13 @@ class Module extends \MapasCulturais\Module {
         $app = App::i();
         $self = $this;
 
+        // Expõe a flag da publicação em dois estágios para o frontend.
+        // Desligada, as telas do proponente e do gestor seguem o fluxo da 7.8.27.
+        $app->hook('mapas.printJsObject:before', function() use ($self) {
+            /** @var \MapasCulturais\Theme $this */
+            $this->jsObject['config']['appealTwoStagePublish'] = $self->isTwoStagePublishEnabled();
+        });
+
         $app->hook('entity(RegistrationEvaluation).canUser(modify)', function ($user, &$result) use ($self) {
             /** @var RegistrationEvaluation $this */
             if ($result || $user->is('guest')) {
@@ -473,7 +480,7 @@ class Module extends \MapasCulturais\Module {
                     parse booleano da metadata registrada pelo módulo
                     (default false), como os demais gates do two-stage.
                 */
-                if (!(bool) $opportunity->publishedPreliminaryRegistrations) {
+                if ($self->isTwoStagePublishEnabled() && !(bool) $opportunity->publishedPreliminaryRegistrations) {
                     $this->errorJson(i::__('O resultado preliminar precisa estar publicado para solicitar recurso'), 403);
                 }
 
@@ -690,7 +697,10 @@ class Module extends \MapasCulturais\Module {
 
     public function isTwoStagePublishEnabled(): bool
     {
-        return (bool) env('APPEAL_TWO_STAGE_PUBLISH', $this->config['featureFlag.appealTwoStagePublish']);
+        $value = env('APPEAL_TWO_STAGE_PUBLISH', $this->config['featureFlag.appealTwoStagePublish']);
+
+        // (bool) ligaria a flag com qualquer texto, inclusive "off" e "no".
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
@@ -1011,6 +1021,14 @@ class Module extends \MapasCulturais\Module {
     public function enrichPreliminaryResultSnapshot(array &$result): void
     {
         if (!$result || !array_key_exists('preliminaryResultSnapshot', $result[0])) {
+            return;
+        }
+
+        // Flag desligada depois de usada: o snapshot gravado não é exposto.
+        if (!$this->isTwoStagePublishEnabled()) {
+            foreach ($result as &$row) {
+                $row['preliminaryResultSnapshot'] = null;
+            }
             return;
         }
 

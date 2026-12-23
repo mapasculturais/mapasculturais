@@ -7,6 +7,9 @@ return [
   'publicacao_automatica' => i::__("Os resultados serão publicados automaticamente"),
   'publicacao_com_data' => i::__("Os resultados serão publicados em"),
   'publicacao_com_data_automatica' => i::__("Os resultados serão publicados automaticamente em"),
+  // Publicação em estágio único (APPEAL_TWO_STAGE_PUBLISH desligada)
+  'sucesso_publicar' => i::__("Resultado publicado com sucesso"),
+  'sucesso_despublicar' => i::__("Resultado despublicado com sucesso"),
   // R02/#65 — publicação em dois estágios (feedback por estágio)
   'despublicar_preliminar' => i::__("Tem certeza que deseja despublicar o resultado preliminar?"),
   'despublicar_final' => i::__("Tem certeza que deseja despublicar o resultado final?"),
