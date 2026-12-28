@@ -3782,4 +3782,12 @@ $$
         echo "Configurações de avaliação movidas para a coleta: {$result['moved']}\n";
     },
 
+    // Índice da lista de organizações transferidas, na edição do agente: busca as revisões pelo id do dono anterior.
+    // Em bases grandes, criar antes do deploy com CREATE INDEX CONCURRENTLY e o mesmo nome.
+    'cria índice para a busca de revisões pelo agente responsável' => function () {
+        __try("CREATE INDEX IF NOT EXISTS entity_revision_data_parent_id
+            ON entity_revision_data ((value::json->>'id'))
+            WHERE key = 'parent'");
+    },
+
 ] + $updates ;
