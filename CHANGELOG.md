@@ -5,6 +5,10 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [UNRELEASED]
+### Correções
+- **Lentidão em instalações com subsites**: o sistema deixa de recarregar o subsite a cada requisição quando a tarefa em segundo plano já está agendada
+
 ## [7.9.3] - 2026-12-23
 ### Correções
 - **Nota e resultado no acompanhamento da inscrição**: a tela mostrava "Pontuação: NaN" porque lia um campo que não vem no JSON da inscrição. Agora lê o resultado consolidado enviado pelo servidor, inclusive no detalhamento da avaliação técnica (totais que ficavam vazios) e na habilitação, que mostra "Habilitada"/"Inabilitada". Com `APPEAL_TWO_STAGE_PUBLISH` desligada, aparece só a pontuação: "Válido/Inválido" e "Habilitada/Inabilitada" repetiam o status da fase.
