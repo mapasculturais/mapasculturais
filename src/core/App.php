@@ -2307,8 +2307,6 @@ class App
 
         if ($subsite && is_numeric($subsite)) {
             $subsite = $this->repo("Subsite")->find($subsite);
-        } elseif (is_null($subsite)) {
-            $subsite = $this->subsite ? $this->subsite->refreshed() : null;
         }
 
         $type = $this->getRegisteredJobType($type_slug);
@@ -2355,6 +2353,10 @@ class App
         }
 
         $job = new Job($type);
+
+        if (is_null($subsite) && $this->subsite) {
+            $subsite = $this->subsite->refreshed();
+        }
 
         if ($subsite) {
             $job->subsite = $subsite;
