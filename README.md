@@ -161,6 +161,6 @@ Debates políticos com propósitos partidários.
   
 ## Licença de uso e desenvolvimento
 
-Mapas Culturais é um software livre licenciado com [GPLv3](http://gplv3.fsf.org). 
+Mapas Culturais é um software livre licenciado com [AGPLv3](https://www.gnu.org/licenses/agpl-3.0.html). 
 
 
