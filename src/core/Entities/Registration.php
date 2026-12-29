@@ -330,6 +330,39 @@ class Registration extends \MapasCulturais\Entity
     }
     
     function jsonSerialize(): array {
+        $public_statuses = [self::STATUS_APPROVED, self::STATUS_WAITLIST];
+        $can_view = $this->canUser('view');
+        $is_published = (bool) $this->opportunity->publishedRegistrations;
+
+        if (!$can_view) {
+            if (!$is_published || !in_array($this->status, $public_statuses, true)) {
+                return [];
+            }
+
+            $result = [
+                'id' => $this->id,
+                'opportunity' => $this->opportunity->simplify('id,name,singleUrl'),
+                'projectName' => $this->projectName,
+                'number' => $this->number,
+                'category' => $this->category,
+                'range' => $this->range,
+                'proponentType' => $this->proponentType,
+                'owner' => $this->owner->simplify('id,name,lockedFields,singleUrl'),
+                'singleUrl' => $this->singleUrl,
+                'status' => $this->status,
+            ];
+
+            if ($this->canUser('viewConsolidatedResult')) {
+                $result['evaluationResultValue'] = $this->getEvaluationResultValue();
+                $result['evaluationResultString'] = $this->getEvaluationResultString();
+            }
+
+            $app = App::i();
+            $app->applyHookBoundTo($this, "{$this->hookPrefix}.jsonSerialize", [&$result]);
+
+            return $result;
+        }
+
         $this->registerFieldsMetadata();
         
         $json = [
@@ -362,28 +395,24 @@ class Registration extends \MapasCulturais\Entity
             }
         }
 
-        if($this->opportunity->publishedRegistrations || $this->opportunity->canUser('@control') || $this->status == self::STATUS_DRAFT) {
+        if($is_published || $this->opportunity->canUser('@control') || $this->status == self::STATUS_DRAFT) {
             $json['status'] = $this->status;
         }
 
-        if($this->canUser('view') || $this->status === self::STATUS_APPROVED || $this->status === self::STATUS_WAITLIST){
-            $related_agents = $this->getRelatedAgents();
+        $related_agents = $this->getRelatedAgents();
 
-            foreach(App::i()->getRegisteredRegistrationAgentRelations() as $def){
-                $json['agentRelations'][] = [
-                    'label' => $def->label,
-                    'description' => $def->description,
-                    'agent' => isset($related_agents[$def->agentRelationGroupName]) ? $related_agents[$def->agentRelationGroupName][0]->simplify('id,name,singleUrl') : null
-                ];
-            }
+        foreach(App::i()->getRegisteredRegistrationAgentRelations() as $def){
+            $json['agentRelations'][] = [
+                'label' => $def->label,
+                'description' => $def->description,
+                'agent' => isset($related_agents[$def->agentRelationGroupName]) ? $related_agents[$def->agentRelationGroupName][0]->simplify('id,name,singleUrl') : null
+            ];
+        }
 
-            foreach($this->files as $group => $file){
-                if($file instanceof File){
-                    $json['files'][$group] = $file->simplify('id,url,name,deleteUrl');
-                }
+        foreach($this->files as $group => $file){
+            if($file instanceof File){
+                $json['files'][$group] = $file->simplify('id,url,name,deleteUrl');
             }
-        }else{
-            $json = null;
         }
         
         if($this->canUser("viewUserEvaluation") && !$this->canUser("@control")){

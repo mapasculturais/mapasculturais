@@ -471,6 +471,7 @@ class Module extends \MapasCulturais\Module{
             $this->enableCacheGetterResult('phases');
 
             $result = [];
+            $can_control = $this->firstPhase->canUser('@control');
             $app->disableAccessControl();
 
             $firstPhase = $this->firstPhase;
@@ -494,14 +495,17 @@ class Module extends \MapasCulturais\Module{
                     }
 
                     if($emc){
+                        $emc_simplify = $can_control
+                            ? "id,name,summary,currentUserPermissions,relatedAgents,agentRelations"
+                            : "id,name,summary,currentUserPermissions";
 
                         if($opportunity->isDataCollection){
-                            $mout_simplify.=",ownerId";
+                            $emc_simplify.=",ownerId";
                         }
 
-                        $app->applyHook('module(OpportunityPhases).evaluationPhaseData', [&$mout_simplify]);
+                        $app->applyHook('module(OpportunityPhases).evaluationPhaseData', [&$emc_simplify]);
 
-                        $result[] = $emc->simplify("{$mout_simplify},opportunity,infos,evaluationFrom,evaluationTo");
+                        $result[] = $emc->simplify("{$emc_simplify},opportunity,infos,evaluationFrom,evaluationTo");
                     }
                 }
             }
