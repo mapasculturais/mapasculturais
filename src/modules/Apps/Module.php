@@ -19,8 +19,14 @@ class Module extends \MapasCulturais\Module {
         // });
 
         // impossibilita que a API retorne chaves de terceiros
-        $app->hook('ApiQuery(UserApp).params', function (&$params) {
+        $app->hook('ApiQuery(Apps.Entities.UserApp).params', function (&$params) {
             $params['user'] = 'EQ(@me)';
+        });
+
+        // the filter above is combined with OR when the request sends @or; this one is always mandatory
+        $app->hook('ApiQuery(Apps.Entities.UserApp).where', function (&$where) use ($app) {
+            $user_id = (int) $app->user->id;
+            $where = "($where) AND e.user = {$user_id}";
         });
 
         // reabilita a view create para o BaseV1
