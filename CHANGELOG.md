@@ -13,8 +13,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Segurança: avaliações protegidas**: cada pessoa avaliadora recebe apenas as próprias avaliações nas consultas ao sistema. Quem administra a oportunidade continua com acesso a todas.
 - **Segurança: lista de avaliações**: os filtros da lista passam a recusar valores inválidos, que poderiam ser usados para acessar informações indevidas.
 - **Segurança: notificações e chaves de aplicativos**: cada pessoa só tem acesso às próprias notificações e às chaves dos próprios aplicativos.
+- **Lentidão em todas as páginas de subsites**: desde a 7.9.0, cada página aberta em um subsite relia do banco todos os papéis dele, duas vezes. O tempo crescia com o número de papéis e passava de 10 mil consultas em um subsite com 1.325. Agora o subsite já carregado é reaproveitado.
 
 ### Melhorias não funcionais
+- Teste de regressão em `EnqueueJobSubsiteTest` para o agendamento de jobs não consultar o banco por papel do subsite.
 - Novos testes automáticos conferem que informações privadas não aparecem para quem não tem permissão e que cada perfil continua fazendo o que já podia fazer.
 
 ## [7.9.3] - 2026-12-23
