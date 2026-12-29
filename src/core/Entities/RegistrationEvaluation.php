@@ -219,7 +219,8 @@ class RegistrationEvaluation extends \MapasCulturais\Entity {
             return false;
         }
 
-        if($user->profile->canUser('@control')){
+        // the evaluator can see their own evaluation, even after it is sent
+        if($this->user->equals($user) || $this->user->profile?->canUser('@control', $user)){
             return true;
         }
         
@@ -227,7 +228,8 @@ class RegistrationEvaluation extends \MapasCulturais\Entity {
             return true;
         }
 
-        if($this->registration->canUser('evaluate', $user) && $this->user->equals($user) && $this->status < self::STATUS_SENT){
+        // the other evaluators of the registration
+        if($this->registration->canUser('viewUserEvaluation', $user)){
             return true;
         }
 
