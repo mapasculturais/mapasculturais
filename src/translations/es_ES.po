@@ -35311,6 +35311,120 @@ msgstr "Área de actuación del agente colectivo"
 msgid "Área de atuação da instituição"
 msgstr "Área de actuación de la institución"
 
+msgid "Salvo"
+msgstr "Guardado"
+
+msgid "Campo aberto para edição"
+msgstr "Campo abierto para edición"
+
+msgid "Campo fechado para edição"
+msgstr "Campo cerrado para edición"
+
+msgid "Resultado já publicado para essa prestação de contas."
+msgstr "El resultado de esta rendición de cuentas ya fue publicado."
+
+msgid "Prestação de contas reaberta."
+msgstr "Rendición de cuentas reabierta."
+
+msgid "Resultado da inscrição publicado"
+msgstr "Resultado de la inscripción publicado"
+
+msgid "Editar rótulo"
+msgstr "Editar etiqueta"
+
+msgid "Rótulo: plano de metas"
+msgstr "Etiqueta: plan de metas"
+
+msgid "Rótulo: Meta"
+msgstr "Etiqueta: Meta"
+
+msgid "Rótulo: Entrega"
+msgstr "Etiqueta: Entrega"
+
+msgid "Mostrar todas"
+msgstr "Mostrar todas"
+
+msgid "Somente em rascunho"
+msgstr "Solo en borrador"
+
+msgid "Somente enviadas"
+msgstr "Solo enviadas"
+
+msgid "Somente inválidas"
+msgstr "Solo inválidas"
+
+msgid "Somente não selecionadas"
+msgstr "Solo no seleccionadas"
+
+msgid "Somente suplente"
+msgstr "Solo suplentes"
+
+msgid "Somente Aprovados"
+msgstr "Solo aprobadas"
+
+msgid "Resultados Verificados"
+msgstr "Resultados verificados"
+
+msgid "Expira em"
+msgstr "Expira el"
+
+msgid "Expirou em"
+msgstr "Expiró el"
+
+msgid "De"
+msgstr "Desde"
+
+msgid "Editar logo"
+msgstr "Editar logo"
+
+msgid "Editar Imagem de Fundo"
+msgstr "Editar imagen de fondo"
+
+msgid "Editar Logo Instituição"
+msgstr "Editar logo de la institución"
+
+msgid "Editar Favicon da Instalação"
+msgstr "Editar favicon de la instalación"
+
+msgid "remover do papel"
+msgstr "quitar del rol"
+
+msgid "último login:"
+msgstr "último acceso:"
+
+msgid "Info"
+msgstr "Información"
+
+msgid "Esta ação é irreversível. Deseja apagar todo conteúdo relacionado a esta conta ou transferi-lo?"
+msgstr "Esta acción es irreversible. ¿Desea eliminar todo el contenido relacionado con esta cuenta o transferirlo?"
+
+msgid "Cadastrado em"
+msgstr "Registrado el"
+
+msgid "Você não possui nenhum projeto arquivado."
+msgstr "Usted no tiene ningún proyecto archivado."
+
+msgid "Data acima do permitido"
+msgstr "Fecha posterior a la permitida"
+
+msgid "Data abaixo do permitido"
+msgstr "Fecha anterior a la permitida"
+
+msgid "Vincule um agente primeiro"
+msgstr "Vincule primero un agente"
+
+msgid "Vincule um agente coletivo primeiro"
+msgstr "Vincule primero un agente colectivo"
+
+msgid "Vincule um espaço primeiro"
+msgstr "Vincule primero un espacio"
+
+msgid "Vincule a entidade requerida primeiro"
+msgstr "Vincule primero la entidad requerida"
+
+msgid "Por favor, preencha todos os campos da faixa antes de adicionar uma nova faixa."
+msgstr "Por favor, complete todos los campos de la franja antes de agregar una nueva."
+
 #~ msgid "Autorizo o uso de imagem"
 #~ msgstr "Autorizo el uso de imagen"
 
@@ -36032,9 +36146,6 @@ msgstr "Inscripción no encontrada"
 
 #~ msgid "Você não possui nenhuma"
 #~ msgstr "Usted no posee ninguna"
-
-#~ msgid "último login:"
-#~ msgstr "último acceso:"
 
 #~ msgid "Ver Perfil"
 #~ msgstr "Ver Perfil"
