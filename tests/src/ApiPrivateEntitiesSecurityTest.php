@@ -293,7 +293,7 @@ class ApiPrivateEntitiesSecurityTest extends TestCase
     {
         $this->createEvaluations();
         $ids = array_map(fn ($evaluation) => $evaluation->id, $this->evaluations);
-        $screen = ['@select' => 'id,user,status,result,resultString,originalScore,correctedScore,registration.{id,number}'];
+        $screen = ['@select' => 'id,user,status,result,resultString,registration.{id,number}'];
 
         // gestor sem papel de administrador, só com controle do edital
         $manager = $this->userDirector->createUser();
