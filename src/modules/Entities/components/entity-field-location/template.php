@@ -22,7 +22,7 @@ $this->import('
                 <label for="cep">
                     <?= i::__('CEP') ?>
                 </label>
-                <input @change="pesquisacep(addressData.En_CEP, true);" id="cep" type="text" v-maska data-maska="#####-###" v-model="addressData.En_CEP" />
+                <input @change="pesquisacep(addressData.En_CEP, true);" id="cep" type="text" v-maska :data-maska="fieldMasks.cep" v-model="addressData.En_CEP" />
             </div>
 
             <div class="field col-8" :class="{'not-error': !hasError('En_Nome_Logradouro')}">

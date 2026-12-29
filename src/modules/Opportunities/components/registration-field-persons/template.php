@@ -49,7 +49,7 @@ $this->import('
                         <?= i::__('CPF:') ?>
                         <span v-if="isFieldRequired?.cpf" class="required">*<?= i::__('obrigatório') ?></span>
                     </label>
-                    <input type="text" v-maska data-maska="###.###.###-##" v-model="person.cpf" @change="save()" :disabled="disabled" />
+                    <input type="text" v-maska :data-maska="fieldMasks.cpf" v-model="person.cpf" @change="save()" :disabled="disabled" />
                 </div>
 
                 <div v-if="rules.cnpj" class="field col-12" :class="[{'error': fieldError(person, 'cnpj')}]">
@@ -57,7 +57,7 @@ $this->import('
                         <?= i::__('CNPJ:') ?>
                         <span v-if="isFieldRequired?.cnpj" class="required">*<?= i::__('obrigatório') ?></span>
                     </label>
-                    <input type="text" v-maska data-maska="##.###.###/####-##" v-model="person.cnpj" @change="save()" :disabled="disabled" />
+                    <input type="text" v-maska :data-maska="fieldMasks.cnpj" v-model="person.cnpj" @change="save()" :disabled="disabled" />
                 </div>
 
                 <div v-if="rules.miniCurriculum" class="field col-12" :class="[{'error': fieldError(person, 'miniCurriculum')}]">
@@ -89,7 +89,7 @@ $this->import('
                         <?= $this->text('telefone', i::__('Telefone do representante')) ?>
                         <span v-if="isFieldRequired?.telephone" class="required">*<?= i::__('obrigatório') ?></span>
                     </label>
-                    <input type="text" v-maska data-maska="(##) #####-####" v-model="person.telephone" @change="save()" :disabled="disabled" />
+                    <input type="text" v-maska :data-maska="fieldMasks.personTelephone" v-model="person.telephone" @change="save()" :disabled="disabled" />
                 </div>
 
                 <div v-if="rules.email" class="field col-12" :class="[{'error': fieldError(person, 'email')}]">

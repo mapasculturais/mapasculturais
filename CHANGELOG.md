@@ -7,6 +7,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [UNRELEASED]
 
+### Melhorias
+- **Máscaras de documentos, telefone e CEP configuráveis**: as máscaras de CPF, CNPJ, CEP, RG, CNH e telefone deixam de ser fixas nas telas e passam a vir de `app.fieldMasks` (variável `FIELD_MASKS`). O padrão continua o brasileiro; uma máscara vazia desativa o campo.
+
 ### Correções
 - **Segurança: inscrições e conversas protegidas**: uma falha permitia que pessoas sem autorização, mesmo sem entrar no sistema, vissem inscrições e mensagens de chat que deveriam ser privadas. Agora só vê essas informações quem tem permissão. Afeta as versões 5.0.25 a 5.0.32 e 5.1.55 a 7.9.3. Recomendamos atualizar o quanto antes. Falha reportada por Cosme (Cosmess).
 - **Segurança: dados pessoais protegidos na busca de inscrições**: pela busca, era possível descobrir se um e-mail, nome completo, CPF ou CNPJ pertencia a uma pessoa inscrita, mesmo sem ter acesso a esses dados. Agora a busca por dados pessoais só funciona para quem já pode vê-los, como a própria pessoa inscrita e a gestão do edital. A busca por número da inscrição e por nome público continua igual para todos.

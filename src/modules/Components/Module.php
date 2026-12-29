@@ -58,6 +58,7 @@ class Module extends \MapasCulturais\Module {
 
         $app->hook('mapas.printJsObject:before', function () use($app) {
             $this->jsObject['config']['showIds'] = $app->config['app.showEntityIds'];
+            $this->jsObject['config']['fieldMasks'] = $app->config['app.fieldMasks'];
             $roles = [];
             $user = $app->user;
 

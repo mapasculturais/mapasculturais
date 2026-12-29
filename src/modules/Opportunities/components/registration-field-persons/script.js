@@ -74,6 +74,12 @@ app.component('registration-field-persons', {
         this.normalizePersonsDeficiencies();
     },
     
+    computed: {
+        fieldMasks() {
+            return $MAPAS.config.fieldMasks;
+        },
+    },
+
     methods: {
         normalizePersonsDeficiencies() {
             const persons = this.registration?.[this.prop];
