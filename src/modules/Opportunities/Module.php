@@ -61,6 +61,42 @@ class Module extends \MapasCulturais\Module{
             }
         });
 
+        // evaluations are only available to the evaluator and to those who control the opportunity,
+        // whatever the request parameters are
+        $app->hook('ApiQuery(RegistrationEvaluation).where', function (&$where) use ($app) {
+            if (!$app->isAccessControlEnabled() || $app->user->is('saasAdmin')) {
+                return;
+            }
+
+            $user_id = (int) $app->user->id;
+
+            // admins are not in the permission cache: they control the opportunities of their subsites
+            $admin_where = '';
+            if (!$app->user->is('guest')) {
+                foreach ($app->user->roles as $role) {
+                    if (in_array($role->name, ['admin', 'superAdmin'])) {
+                        $admin_where .= $role->subsiteId ?
+                            ' OR evaluation_opportunity._subsiteId = ' . (int) $role->subsiteId :
+                            ' OR evaluation_opportunity._subsiteId IS NULL';
+                    }
+                }
+            }
+
+            $where = "($where) AND (
+                e.user = {$user_id} OR
+                e.registration IN (
+                    SELECT evaluation_registration.id
+                    FROM MapasCulturais\\Entities\\Registration evaluation_registration
+                    JOIN evaluation_registration.opportunity evaluation_opportunity
+                    WHERE evaluation_opportunity.id IN (
+                        SELECT IDENTITY(evaluation_pcache.owner)
+                        FROM MapasCulturais\\Entities\\OpportunityPermissionCache evaluation_pcache
+                        WHERE evaluation_pcache.user = {$user_id} AND evaluation_pcache.action = '@control'
+                    ) {$admin_where}
+                )
+            )";
+        });
+
         // Registro de Jobs
         $app->registerJobType(new Jobs\StartEvaluationPhase(Jobs\StartEvaluationPhase::SLUG));
         $app->registerJobType(new Jobs\StartDataCollectionPhase(Jobs\StartDataCollectionPhase::SLUG));
