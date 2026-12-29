@@ -10,7 +10,7 @@ use MapasCulturais\i;
     </h1>
     <div class="objeto-meta">
         <?php if(isset($entity->originSiteUrl)): ?>
-            <div><span class="label">Url: </span> <?php echo $entity->originSiteUrl;?></div>
+            <div><span class="label"><?= i::__('URL') ?>: </span> <?php echo $entity->originSiteUrl;?></div>
         <?php endif; ?>
         <?php if(!$entity->ownerUser->equals($app->user)): ?>
             <?php i::_e("Publicado por") ?>: <a href="<?= $entity->owner->singleUrl ?>"><?php echo $entity->owner->name ?></a>

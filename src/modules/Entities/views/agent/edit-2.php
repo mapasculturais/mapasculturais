@@ -110,7 +110,7 @@ $owner_count = $entity->parent ? 1 : 0;
 
                                     <?php $this->applyTemplateHook('edit2-entity-info-taxonomie-area', 'before') ?>
                                     <entity-terms :entity="entity" taxonomy="area" editable classes="col-12" title="<?php i::_e('Área de atuação'); ?>"></entity-terms>
-                                    <entity-terms :entity="entity" taxonomy="tag" classes="col-12" title="Tags" editable></entity-terms>
+                                    <entity-terms :entity="entity" taxonomy="tag" classes="col-12" title="<?= i::esc_attr__('Tags') ?>" editable></entity-terms>
                                     <?php $this->applyTemplateHook('edit2-entity-info-taxonomie-area', 'after') ?>
 
                                     <entity-field :entity="entity" classes="col-12" prop="shortDescription" :max-length="400"></entity-field>

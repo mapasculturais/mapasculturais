@@ -11,8 +11,8 @@ $this->import('
 ') 
 ?>
 <panel--entity-card :entity="entity" class="system-roles-card" :on-delete-remove-from-lists="false" @deleted="$emit('deleted', $event)" @published="$emit('deleted', $event)">
-    <div class="system-roles-card__info"><label class="system-roles-card__label">ID:</label><code class="system-roles-card__entityInfo">{{entity.id}}</code></div>
-    <div class="system-roles-card__slug"><label class="system-roles-card__label">Slug:</label><code class="system-roles-card__entityInfo">{{entity.slug}}</code></div>
+    <div class="system-roles-card__info"><label class="system-roles-card__label"><?= i::__('ID') ?>:</label><code class="system-roles-card__entityInfo">{{entity.id}}</code></div>
+    <div class="system-roles-card__slug"><label class="system-roles-card__label"><?= i::__('Slug') ?>:</label><code class="system-roles-card__entityInfo">{{entity.slug}}</code></div>
     <a class="system-roles-card__close" v-if="showItem" @click="toggle()"><label class="system-roles-card__permissions"><?= i::__('Permissões') ?></label><mc-icon name="arrowPoint-up"></mc-icon></a>
     <a class="system-roles-card__expand" v-if="!showItem"  @click="toggle()"><label class="system-roles-card__permissions"><?= i::__('Permissões') ?></label> <mc-icon name="arrowPoint-down"></mc-icon></a>
     <div class="system-roles-card__columns system-roles-card__content" v-if="showItem">

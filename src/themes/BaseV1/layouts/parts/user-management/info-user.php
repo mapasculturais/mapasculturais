@@ -48,7 +48,7 @@
           echo i::_e("Inativo");
         ?>
       </span> <br />
-      <span class="label">último login:</span>
+      <span class="label"><?= \MapasCulturais\i::__('último login:') ?></span>
       <span class="js-editable editable-click editable-empty" data-edit="" data-original-title="<?php i::esc_attr_e("último login"); ?>" data-emptytext="">
       <?php echo $user->lastLoginTimestamp->format(i::__('d/m/Y à\s H:i'));?>
       </span> <br />

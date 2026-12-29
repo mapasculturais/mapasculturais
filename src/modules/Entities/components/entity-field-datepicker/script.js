@@ -2,6 +2,12 @@ app.component('entity-field-datepicker', {
     template: $TEMPLATES['entity-field-datepicker'],
     emits: ['change'],
 
+    setup() {
+        // os textos estão localizados no arquivo texts.php deste componente
+        const text = Utils.getTexts('entity-field-datepicker');
+        return { text };
+    },
+
     props: {
         entity: {
             type: Entity,
@@ -156,10 +162,10 @@ app.component('entity-field-datepicker', {
         change(val) {
             this.entity.__validationErrors[this.prop] = [];
             if (this.maxDate && val > this.maxDate) {
-                this.entity.__validationErrors[this.prop].push("Data acima do permitido");
+                this.entity.__validationErrors[this.prop].push(this.text('Data acima do permitido'));
             }
             if (this.minDate && val < this.minDate) {
-                this.entity.__validationErrors[this.prop].push("Data abaixo do permitido");
+                this.entity.__validationErrors[this.prop].push(this.text('Data abaixo do permitido'));
             }
             this.$emit('change', val);
         },

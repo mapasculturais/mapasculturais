@@ -102,7 +102,7 @@ $this->import('
 
                                         <div class="criterion__buttons">
                                             <div class="field__trash">
-                                                <mc-confirm-button title="Excluir critério" @confirm="delCriteria(criteria.id)">
+                                                <mc-confirm-button title="<?= i::esc_attr__('Excluir critério') ?>" @confirm="delCriteria(criteria.id)">
                                                     <template #button="{open}">
                                                         <button class="button button--sm button--text-danger button-icon" :class="{'disabled': !canDeleteCriteriaAndSections}" @click="canDeleteCriteriaAndSections && open()">
                                                             <mc-icon class="danger__color" name="trash"></mc-icon>

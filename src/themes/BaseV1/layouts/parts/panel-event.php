@@ -15,7 +15,7 @@ $event = $app->repo('Event')->find($entity->id);
             <div><span class="label"><?php \MapasCulturais\i::_e("Classificação:");?></span> <?php echo $entity->classificacaoEtaria; ?></div>
         <?php endif; ?>
         <?php if(isset($entity->originSiteUrl) && !empty($entity->originSiteUrl)): ?>
-            <div><span class="label">Url: </span> <?php echo $entity->originSiteUrl;?></div>
+            <div><span class="label"><?= i::__('URL') ?>: </span> <?php echo $entity->originSiteUrl;?></div>
         <?php endif; ?>
 	</div>
     <div class="entity-actions">

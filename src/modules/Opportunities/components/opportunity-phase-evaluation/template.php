@@ -29,7 +29,7 @@ $userId = $app->user->id;
                         <label class="period__label">
                             <?= i::__('PERÍODO DE AVALIAÇÃO') ?>: 
                         </label>
-                        <span class="period__content">{{item.evaluationFrom?.date('numeric year')}} <?= i::__('até') ?> {{item.evaluationTo?.date('numeric year')}} as {{item.evaluationTo?.time('long year')}}</span>
+                        <span class="period__content">{{item.evaluationFrom?.date('numeric year')}} <?= i::__('até') ?> {{item.evaluationTo?.date('numeric year')}} <?= i::__('as') ?> {{item.evaluationTo?.time('long year')}}</span>
                     </div>
                 </div>
             </div>
@@ -59,7 +59,7 @@ $userId = $app->user->id;
                         {{console.log(item.opportunity)}}
                         <strong>{{item.opportunity?.parentName}}</strong>
                     </div>
-                    <div class="period"><label class="period__label"> <?= i::__('PERÍODO DE AVALIAÇÃO') ?>: </label><span class="period__content">{{item.evaluationFrom?.date('numeric year')}} <?= i::__('até') ?> {{item.evaluationTo?.date('numeric year')}} as {{item.evaluationTo?.time('long year')}}</span></div>
+                    <div class="period"><label class="period__label"> <?= i::__('PERÍODO DE AVALIAÇÃO') ?>: </label><span class="period__content">{{item.evaluationFrom?.date('numeric year')}} <?= i::__('até') ?> {{item.evaluationTo?.date('numeric year')}} <?= i::__('as') ?> {{item.evaluationTo?.time('long year')}}</span></div>
                 </div>
             </div>
             <div class="btn">

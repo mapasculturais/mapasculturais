@@ -88,7 +88,7 @@ function printSubsiteFilter($property){
     <?php $this->applyTemplateHook('subsite-filters-event','after'); ?>
     <?php $this->applyTemplateHook('subsite-filters-seal','before'); ?>
     <section class="filter-section">
-        <header>Selos Verificadores</header>
+        <header><?= i::__('Selos Verificadores') ?></header>
         <?php $this->applyTemplateHook('subsite-filters-seal','begin'); ?>
         <span class="label <?php echo ($entity->isPropertyRequired($entity, "verifiedSeals") && $editEntity ? 'required' : ''); ?>"><?php i::_e('Selos:'); ?> </span>
         <div class="subsite-related-seal-configuration" ng-controller="SealsSubSiteController">
@@ -110,12 +110,12 @@ function printSubsiteFilter($property){
                     <div class="selos clearfix">
                         <div ng-if="entity.verifiedSeals.length > 0" class="avatar-seal" ng-repeat="item in entity.verifiedSeals">
                             <img ng-if="item" class="" ng-src="{{avatarUrl(allowedSeals[getArrIndexBySealId(item)]['@files:avatar.avatarSmall'].url)}}">
-                            <div class="botoes"><a class="delete hltip js-remove-item"  data-href="" data-target="" data-confirm-message="" title="Excluir selo" ng-click="removeSeal(item)" rel='noopener noreferrer'></a></div>
+                            <div class="botoes"><a class="delete hltip js-remove-item"  data-href="" data-target="" data-confirm-message="" title="<?= i::esc_attr__('Excluir selo') ?>" ng-click="removeSeal(item)" rel='noopener noreferrer'></a></div>
                             <div ng-if="item" class="descricao-do-selo">
                                 <h1><a href="{{allowedSeals[getArrIndexBySealId(item)].singleUrl}}" class="ng-binding" rel='noopener noreferrer'>{{allowedSeals[getArrIndexBySealId(item)].name}}</a></h1>
                             </div>
                         </div>
-                        <div ng-if="seals.length > 0" ng-click="editbox.open('set-seal-subsite', $event)" class="hltip editable editable-empty" title="Adicionar selo"></div>
+                        <div ng-if="seals.length > 0" ng-click="editbox.open('set-seal-subsite', $event)" class="hltip editable editable-empty" title="<?= i::esc_attr__('Adicionar selo') ?>"></div>
                     </div>
                 </div>
             </div>

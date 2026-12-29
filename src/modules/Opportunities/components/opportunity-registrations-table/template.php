@@ -146,7 +146,7 @@ $entity = $this->controller->requestedEntity;
                     <template v-if="entity.appliedPointReward && entity.appliedPointReward.raw != null">
                         <div class="entity-table__applied-point-reward">
                             <template v-if="entity.appliedPointReward.type === 'fixed'">
-                                <span v-if="entity.appliedPointReward.fixed > 0">+{{ entity.appliedPointReward.fixed }} pt(s)</span>
+                                <span v-if="entity.appliedPointReward.fixed > 0">+{{ entity.appliedPointReward.fixed }} <?= i::__('pt(s)') ?></span>
                                 <span v-else>&nbsp;</span>
                             </template>
                             <template v-else>

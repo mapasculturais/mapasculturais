@@ -24,7 +24,7 @@ $_type = is_object($entity->type) ? $entity->type->name : "";
         <div><span class="label"><?php \MapasCulturais\i::_e("Tipo:");?></span> <?php echo $_type; ?></div>
         <div><span class="label"><?php \MapasCulturais\i::_e("Área(s) de atuação:");?></span> <?php echo implode(', ', $entity->terms['area'])?></div>
         <?php if(isset($entity->originSiteUrl)): ?>
-            <div><span class="label">Url: </span><?php echo $entity->originSiteUrl;?></div>
+            <div><span class="label"><?= \MapasCulturais\i::__('URL') ?>: </span><?php echo $entity->originSiteUrl;?></div>
         <?php endif; ?>
     </div>
 

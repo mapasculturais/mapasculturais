@@ -253,7 +253,7 @@ $app->applyHookBoundTo($this, 'opportunity.blockedFields', [$entity]);
                     <div class="js-open-editbox item">
                         <div class="label">
                             <code onclick="copyToClipboard(this)" class="hltip field-id" title="<?php i::esc_attr_e('Clique para copiar') ?>">{{field.id}}</code> {{field.title}} 
-                            <em ng-if="field.fieldType !== 'section'"><em><small>({{field.required.toString() === 'true' ? 'Obrigatório' : 'Opcional'}})</small></em>
+                            <em ng-if="field.fieldType !== 'section'"><small>({{field.required.toString() === 'true' ? data.fieldsRequiredLabel : data.fieldsOptionalLabel }})</small></em>
                         </div>
                         <span ng-if="field.categories.length" class="attachment-description">
                             <?php i::_e("Somente para"); ?> <strong>{{field.categories.join(', ')}}</strong>

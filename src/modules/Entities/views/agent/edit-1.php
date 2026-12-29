@@ -83,7 +83,7 @@ $this->breadcrumb = [
                                     <?php $this->applyTemplateHook('edit1-entity-info-taxonomie-area','before') ?>
                                         <entity-terms :entity="entity" taxonomy="area" editable classes="col-12" title="<?php i::_e('Áreas de atuação'); ?>"></entity-terms>
                                         <entity-terms :entity="entity" taxonomy="funcao" editable classes="col-12" title="<?php i::_e('Função(õs) na cultura'); ?>"></entity-terms>
-                                        <entity-terms :entity="entity" taxonomy="tag" classes="col-12" title="Tags" editable></entity-terms>
+                                        <entity-terms :entity="entity" taxonomy="tag" classes="col-12" title="<?= i::esc_attr__('Tags') ?>" editable></entity-terms>
                                     <?php $this->applyTemplateHook('edit1-entity-info-taxonomie-area','after') ?>
 
                                     <?php $this->applyTemplateHook('edit1-entity-info-shortDescription','before') ?>

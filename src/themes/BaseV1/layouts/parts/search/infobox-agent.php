@@ -16,7 +16,7 @@
                             </span>
                     </div>
                     <div ng-if="openEntity.agent.terms.tag.length > 0">
-                        <span class="label">Tags:</span>
+                        <span class="label"><?= \MapasCulturais\i::__('Tags') ?>:</span>
                         <span ng-repeat="tags in openEntity.agent.terms.tag">
                             <a class="tag tag-agent" href="<?php echo $app->createUrl('site', 'search') ?>##(agent:(keyword:'{{tags}}'),global:(enabled:(agent:!t),filterEntity:agent,viewMode:list))">{{tags}}</a>
                         </span>

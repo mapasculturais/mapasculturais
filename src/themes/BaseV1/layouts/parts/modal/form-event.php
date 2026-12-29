@@ -22,7 +22,7 @@ $app->applyHook('mapasculturais.add_entity_modal.title', [&$title]);
         <!-- Retornos/spinner -->
         <div>
             <span class="message"></span>            
-            <img src="<?php $this->asset('img/spinner_192.gif') ?>" class="spinner hidden" alt="Enviando..." style="width:5%"/>
+            <img src="<?php $this->asset('img/spinner_192.gif') ?>" class="spinner hidden" alt="<?= i::esc_attr__('Enviando...') ?>" style="width:5%"/>
             <?php $this->part('modal/feedback-event', ['entity_name' => $entity_name, 'label' => $name, 'modal_id' => $modal_id]); ?>
         </div><!-- Fim retornos/spinner -->
 

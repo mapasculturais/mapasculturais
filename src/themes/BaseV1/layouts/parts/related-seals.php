@@ -102,8 +102,8 @@ $this->addRelatedSealsToJs($entity);
 
                         <p>
                             <span ng-if="relation.toExpire === 2"><b><?php \MapasCulturais\i::_e("Não expira");?></b></span>
-                            <span ng-if="relation.toExpire === 1"><b>Expira em: {{relation.validateDate}}</b></span>
-                            <span ng-if="relation.toExpire === 0"><b>Expirou em: {{relation.validateDate}}</b></span>
+                            <span ng-if="relation.toExpire === 1"><b><?= \MapasCulturais\i::__('Expira em') ?>: {{relation.validateDate}}</b></span>
+                            <span ng-if="relation.toExpire === 0"><b><?= \MapasCulturais\i::__('Expirou em') ?>: {{relation.validateDate}}</b></span>
                         </p>
                         <p>
                             <div ng-if="relation.ownerSealUserId != <?php echo $app->user->id;?>" align="center">

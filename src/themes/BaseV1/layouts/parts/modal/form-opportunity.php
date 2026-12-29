@@ -21,22 +21,22 @@ $app->applyHook('mapasculturais.add_entity_modal.title', [&$title]);
         <p>
             <label style="margin-left: 15px;">
                 <input onclick="selectRadio('js-ownerProject')" name="objectType" type="radio" value="project" checked style="width: auto;">
-                Projeto
+                <?= i::__('Projeto') ?>
             </label>
 
             <label style="margin-left: 15px;">
                 <input onclick="selectRadio('js-ownerAgent')" name="objectType" type="radio" value="agent" style="width: auto;">
-                Agente
+                <?= i::__('Agente') ?>
             </label>
 
             <label style="margin-left: 15px;">
                 <input onclick="selectRadio('js-ownerSpace')" name="objectType" type="radio" value="space" style="width: auto;">
-                Espaço
+                <?= i::__('Espaço') ?>
             </label>
 
             <label style="margin-left: 15px;">
                 <input onclick="selectRadio('js-ownerEvent')" name="objectType" type="radio" value="event" style="width: auto;">
-                Evento
+                <?= i::__('Evento') ?>
             </label>
         </p>
 

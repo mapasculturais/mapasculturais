@@ -8,7 +8,7 @@
 	<div class="objeto-meta">
         <?php $this->applyTemplateHook('panel-new-fields-before','begin', [ $entity ]); ?>
         <?php $this->applyTemplateHook('panel-new-fields-before','end'); ?>
-		<div><span class="label">Tipo:</span> <?php echo $entity->type->name ?? \MapasCulturais\i::_e('Não informado'); ?></div>
+		<div><span class="label"><?= \MapasCulturais\i::__('Tipo') ?>:</span> <?php echo $entity->type->name ?? \MapasCulturais\i::_e('Não informado'); ?></div>
                 <?php if($entity->registrationFrom || $entity->registrationTo): ?>
                     <div>
                         <span class="label"><?php \MapasCulturais\i::_e("Inscrições:");?></span>
@@ -27,7 +27,7 @@
                 <?php endif; ?>
 		<div><span class="label"><?php \MapasCulturais\i::_e("Organização:");?></span> <?php echo $entity->owner->name; ?></div>
         <?php if(isset($entity->originSiteUrl)): ?>
-            <div><span class="label">Url: </span> <?php echo $entity->originSiteUrl;?></div>
+            <div><span class="label"><?= \MapasCulturais\i::__('URL') ?>: </span> <?php echo $entity->originSiteUrl;?></div>
         <?php endif; ?>
 	</div>
     <div class="entity-actions">

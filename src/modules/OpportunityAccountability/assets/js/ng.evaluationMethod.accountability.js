@@ -58,7 +58,7 @@
         $scope.applyEvaluations = () => {
             if(!$scope.data.applyFrom || !$scope.data.applyTo) {
                 // @todo: utilizar texto localizado
-                MapasCulturais.Messages.error("É necessário selecionar os campos Avaliação e Status");
+                MapasCulturais.Messages.error(MapasCulturais.gettext.accountability['selectEvaluationAndStatus']);
                 return;
             }
 
@@ -66,7 +66,7 @@
             ApplyAccountabilityEvaluationService.apply($scope.data.applyFrom, $scope.data.applyTo, $scope.data.status).
                 success(() => {
                     $scope.data.applying = false;
-                    MapasCulturais.Messages.success('Avaliações aplicadas com sucesso');
+                    MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['evaluationsApplied']);
                     EditBox.close('apply-consolidated-results-editbox');
                     $scope.data.applyFrom = null;
                     $scope.data.applyTo = null;
@@ -74,7 +74,7 @@
                 error((data, status) => {
                     $scope.data.applying = false;
                     $scope.data.errorMessage = data.data;
-                    MapasCulturais.Messages.success('As avaliações não foram aplicadas.');
+                    MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['evaluationsNotApplied']);
                 })
         }
     }]);
@@ -170,7 +170,7 @@
                 clearTimeout($scope.obsTimeOut)               
                 $scope.obsTimeOut = setTimeout(() => {
                     AccountabilityEvaluationService.autoSave(registrationId, $scope.evaluationData, MapasCulturais.evaluation.user).success(function () {
-                        MapasCulturais.Messages.success('Salvo');
+                        MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['saved']);
                     }).error(function (data) {
                         MapasCulturais.Messages.error(data.data[0]);
                     });
@@ -184,7 +184,7 @@
                 clearTimeout(window.saveEvaluationTimeout);
                     window.saveEvaluationTimeout = setInterval(() => {
                     AccountabilityEvaluationService.autoSave(registrationId, $scope.evaluationData, MapasCulturais.evaluation.user).success(function () {
-                        MapasCulturais.Messages.success('Salvo');
+                        MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['saved']);
                     }).error(function (data) {
                         MapasCulturais.Messages.error(data.data[0]);
                     });
@@ -232,12 +232,12 @@
             $scope.accountabilityPermissions[identifier] = $scope.openFields[identifier]; 
             if($scope.openFields[identifier]){
                 AccountabilityEvaluationService.openField(registrationId, $scope.accountabilityPermissions, MapasCulturais.evaluation.user).success(function (data) {
-                    MapasCulturais.Messages.success('Campo aberto para edição');
+                    MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['fieldOpened']);
                     return;
                 });
             }else{
                 AccountabilityEvaluationService.closeField(registrationId, $scope.accountabilityPermissions, MapasCulturais.evaluation.user).success(function (data) {
-                    MapasCulturais.Messages.success('Campo fechado para edição');
+                    MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['fieldClosed']);
                     return;
                 });
             }  
@@ -275,7 +275,7 @@
             }
 
             AccountabilityEvaluationService.send(registrationId, $scope.evaluationData, MapasCulturais.evaluation.user).success(function () {
-                MapasCulturais.Messages.success('Salvo');
+                MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['saved']);
                 setTimeout(function () {
                     location.reload();
                     return;
@@ -288,7 +288,7 @@
         $scope.reopenAccountability = function () {
 
             if(MapasCulturais.entity.isPublishedResult){
-                MapasCulturais.Messages.error("Resultado já publicado para essa prestação de contas.");
+                MapasCulturais.Messages.error(MapasCulturais.gettext.accountability['resultAlreadyPublished']);
                 return;  
             }
 
@@ -296,7 +296,7 @@
                 return;
             }
             AccountabilityEvaluationService.reopen(registrationId, $scope.evaluationData, MapasCulturais.evaluation.user).success(function () {
-                MapasCulturais.Messages.success("Prestação de contas reaberta.");
+                MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['accountabilityReopened']);
                 setTimeout(function () {
                     location.reload();
                     return;
@@ -391,7 +391,7 @@
 
             PublishedResultRegistrationService.publishedResult(registration.id).success(function (data) {
                 $scope.published = true;
-                MapasCulturais.Messages.success('Resultado da inscrição publicado');
+                MapasCulturais.Messages.success(MapasCulturais.gettext.accountability['registrationResultPublished']);
             });
         }
     }]);

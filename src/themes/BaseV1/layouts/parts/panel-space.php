@@ -23,7 +23,7 @@ $space = $app->repo('Space')->find($entity->id);
         <?php $createTimestamp = isset($entity->createTimestamp->date)? (new DateTime($entity->createTimestamp->date))->format('d/m/Y H:i:s'): $entity->createTimestamp->format('d/m/Y H:i:s'); ?>
 		<div><span class="label"><?php \MapasCulturais\i::_e("Data de Criação:");?></span> <?php echo $createTimestamp; ?></div>
         <?php if(isset($entity->originSiteUrl)): ?>
-            <div><span class="label">Url: </span> <?php echo $entity->originSiteUrl;?></div>
+            <div><span class="label"><?= \MapasCulturais\i::__('URL') ?>: </span> <?php echo $entity->originSiteUrl;?></div>
         <?php endif; ?>
 
 	</div>

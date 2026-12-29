@@ -1113,7 +1113,7 @@ class Theme extends MapasCulturais\Theme {
                 ];
 
                 $app->view->jsObject['user_filters__conf'][$entity]['verificados'] = [
-                    'label' => 'Resultados Verificados',
+                    'label' => \MapasCulturais\i::__('Resultados Verificados'),
                     'type' => 'metadata',
                     'addClass' => 'verified-filter',
                     'types' => [

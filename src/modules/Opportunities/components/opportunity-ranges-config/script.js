@@ -2,7 +2,9 @@ app.component('opportunity-ranges-config', {
     template: $TEMPLATES['opportunity-ranges-config'],
     setup() {
         const messages = useMessages();
-        return{messages};
+        // os textos estão localizados no arquivo texts.php deste componente
+        const text = Utils.getTexts('opportunity-ranges-config');
+        return{messages, text};
     },
     props: {
         entity: {
@@ -35,7 +37,7 @@ app.component('opportunity-ranges-config', {
                     }
                 });
             } else{
-               this.messages.error("Por favor, preencha todos os campos da faixa antes de adicionar uma nova faixa.");
+               this.messages.error(this.text('incomplete-range'));
             }
         },
         removeRange(item) {

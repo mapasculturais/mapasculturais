@@ -27,7 +27,7 @@ $this->addSubsiteAdminsToJs($entity);
             </div>
             <div ng-click="editbox.open('add-super-admin', $event)" class="hltip editable editable-empty" title="<?php \MapasCulturais\i::esc_attr_e('Adicionar Super Administrador'); ?>"></div>
 
-            <edit-box id="add-super-admin" position="left" title="Adicionar agente relacionado" cancel-label="Cancelar" close-on-cancel='true'>
+            <edit-box id="add-super-admin" position="left" title="<?= \MapasCulturais\i::esc_attr__('Adicionar agente relacionado') ?>" cancel-label="Cancelar" close-on-cancel='true'>
                 <find-entity entity="agent" no-results-text="Nenhum agente encontrado" description="" spinner-condition="false" select="createSuperAdminRole"></find-entity>
             </edit-box>
         </div>
@@ -54,7 +54,7 @@ $this->addSubsiteAdminsToJs($entity);
             </div>
             <div ng-click="editbox.open('add-admin', $event)" class="hltip editable editable-empty" title="<?php \MapasCulturais\i::esc_attr_e('Adicionar Administrador'); ?>"></div>
 
-            <edit-box id="add-admin" position="left" title="Adicionar agente relacionado" cancel-label="Cancelar" close-on-cancel='true'>
+            <edit-box id="add-admin" position="left" title="<?= \MapasCulturais\i::esc_attr__('Adicionar agente relacionado') ?>" cancel-label="Cancelar" close-on-cancel='true'>
                 <find-entity entity="agent" no-results-text="Nenhum agente encontrado" description="" spinner-condition="false" select="createAdminRole"></find-entity>
             </edit-box>
         </div>

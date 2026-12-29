@@ -17,7 +17,7 @@ use MapasCulturais\i;
                 <?php \MapasCulturais\i::_e("Agentes");?>
             </th>
             <th class="registration-status-col">
-                <mc-select placeholder="status" model="registrationsFilters['status']" data="data.publishedRegistrationStatuses"></mc-select>
+                <mc-select placeholder="<?= i::esc_attr__('status') ?>" model="registrationsFilters['status']" data="data.publishedRegistrationStatuses"></mc-select>
             </th>
         </tr>
     </thead>
@@ -29,7 +29,7 @@ use MapasCulturais\i;
                 <span ng-if="!usingRegistrationsFilters() && data.registrationsAPIMetadata.count === 1"><?php \MapasCulturais\i::_e("1 inscrição.");?></span>
                 <span ng-if="usingRegistrationsFilters() && data.registrationsAPIMetadata.count === 1"><?php \MapasCulturais\i::_e("1 inscrição encontrada com os filtros selecionados.");?></span>
                 <span ng-if="!usingRegistrationsFilters() && data.registrationsAPIMetadata.count > 1">                    
-                    {{data.registrations.length}} <i> de {{ data.registrationsAPIMetadata.count }}</i> <?php \MapasCulturais\i::_e("inscrições.");?>
+                    {{data.registrations.length}} <i> <?= i::__('de') ?> {{ data.registrationsAPIMetadata.count }}</i> <?php \MapasCulturais\i::_e("inscrições.");?>
                 </span>
                 <span ng-if="usingRegistrationsFilters() && data.registrationsAPIMetadata.count > 1">{{data.registrationsAPIMetadata.count}} <?php \MapasCulturais\i::_e("inscrições encontradas com os filtros selecionados.");?></span>
             </td>

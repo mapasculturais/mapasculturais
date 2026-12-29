@@ -51,7 +51,7 @@ $this->import('
             <p class="form-section__description"><?= i::__('Informações gerais que ajudam a contextualizar o projeto antes do detalhamento das metas.') ?></p>
 
             <div class="field" id="projectDuration">
-                <label><?= i::esc_attr__('Duração do projeto (meses)') ?><span class="required">obrigatório*</span></label>
+                <label><?= i::esc_attr__('Duração do projeto (meses)') ?><span class="required"><?= i::__('obrigatório') ?>*</span></label>
                 <select class="field__limits" v-model="workplan.projectDuration" @change="save_(false)">
                     <option value=""><?= i::esc_attr__('Selecione') ?></option>
                     <option v-for="n in optionsProjectDurationData()" :key="n" :value="n">{{ n }}</option>
@@ -59,7 +59,7 @@ $this->import('
             </div>
 
             <div v-if="opportunity.workplan_dataProjectInformCulturalArtisticSegment" class="field" id="culturalArtisticSegment">
-                <label><?= i::esc_attr__('Segmento artistico-cultural') ?><span v-if="opportunity.workplan_dataProjectRequireCulturalArtisticSegment" class="required">obrigatório*</span></label>
+                <label><?= i::esc_attr__('Segmento artistico-cultural') ?><span v-if="opportunity.workplan_dataProjectRequireCulturalArtisticSegment" class="required"><?= i::__('obrigatório') ?>*</span></label>
                 <select v-model="workplan.culturalArtisticSegment" @change="save_(false)">
                     <option value=""><?= i::esc_attr__('Selecione') ?></option>
                     <option v-for="n in workplanFields.culturalArtisticSegment.options" :key="n" :value="n">{{ n }}</option>
@@ -115,14 +115,14 @@ $this->import('
                             </p>
                             <div class="registration-workplan__goals-months">
                                 <div class="field">
-                                    <label><?= i::esc_attr__('Mês inicial') ?><span class="required">obrigatório*</span></label>
+                                    <label><?= i::esc_attr__('Mês inicial') ?><span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <select v-model="goal.monthInitial" id="mes-inicial">
                                         <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                         <option v-for="n in parseInt(workplan.projectDuration)" :key="n" :value="n">{{ n }}</option>
                                     </select>
                                 </div>
                                 <div class="field">
-                                    <label for="mes-final"><?= i::esc_attr__('Mês final') ?><span class="required">obrigatório*</span></label>
+                                    <label for="mes-final"><?= i::esc_attr__('Mês final') ?><span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <select v-model="goal.monthEnd" id="mes-final">
                                         <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                         <option v-for="n in range(parseInt(goal.monthInitial) || 1, parseInt(workplan.projectDuration))" :key="n" :value="n">{{ n }}</option>
@@ -135,19 +135,19 @@ $this->import('
                     <!-- Título da meta -->
                     <div v-if="opportunity.workplan_goalInformTitle" class="field">
                         <label>
-                            {{ `Título da ${getGoalLabelDefault}` }}<span v-if="opportunity.workplan_goalRequireTitle" class="required">obrigatório*</span></label>
+                            {{ `Título da ${getGoalLabelDefault}` }}<span v-if="opportunity.workplan_goalRequireTitle" class="required"><?= i::__('obrigatório') ?>*</span></label>
                         <input v-model="goal.title" type="text">
                     </div>
 
                     <!-- Descrição -->
                     <div v-if="opportunity.workplan_goalInformDescription" class="field">
-                        <label>{{ `Descrição da ${getGoalLabelDefault}` }}<span v-if="opportunity.workplan_goalRequireDescription" class="required">obrigatório*</span></label>
+                        <label>{{ `Descrição da ${getGoalLabelDefault}` }}<span v-if="opportunity.workplan_goalRequireDescription" class="required"><?= i::__('obrigatório') ?>*</span></label>
                         <textarea v-model="goal.description"></textarea>
                     </div>
 
                     <!-- Etapa do fazer cultural -->
                     <div v-if="opportunity.workplan_metaInformTheStageOfCulturalMaking" class="field">
-                        <label>{{ `Etapa do fazer cultural da ${getGoalLabelDefault}` }}<span class="required">obrigatório*</span></label>
+                        <label>{{ `Etapa do fazer cultural da ${getGoalLabelDefault}` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                         <select v-model="goal.culturalMakingStage">
                             <option value=""><?= i::esc_attr__('Selecione') ?></option>
                             <option v-for="n in workplanFields.goal?.culturalMakingStage?.options" :key="n" :value="n">{{ n }}</option>
@@ -189,18 +189,18 @@ $this->import('
                                 <p class="form-section__description">{{ `Detalhe como cada ${getDeliveryLabelDefault} será executada: tipo de ${getDeliveryLabelDefault}, público esperado, localização, orçamento e equipe remunerada.` }}</p>
 
                                 <div class="field">
-                                    <label>{{ `Nome da ${getDeliveryLabelDefault}` }}<span class="required">obrigatório*</span></label>
+                                    <label>{{ `Nome da ${getDeliveryLabelDefault}` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <input v-model="delivery.name" type="text">
                                 </div>
 
                                 <div class="field">
-                                    <label>{{ `Descrição da ${getDeliveryLabelDefault}` }}<span class="required">obrigatório*</span></label>
+                                    <label>{{ `Descrição da ${getDeliveryLabelDefault}` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <textarea v-model="delivery.description"></textarea>
                                 </div>
 
                                 <div class="field">
                                     <label>
-                                        {{ `Tipo de ${getDeliveryLabelDefault}` }}<span class="required">obrigatório*</span></label>
+                                        {{ `Tipo de ${getDeliveryLabelDefault}` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <select v-model="delivery.typeDelivery">
                                         <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                         <option v-for="n in workplanFields.goal.delivery.typeDelivery.options" :key="n" :value="n">{{ n }}</option>
@@ -210,7 +210,7 @@ $this->import('
                                 <div v-if="opportunity.workplan_registrationInformCulturalArtisticSegment" class="field">
                                     <label>
                                         {{ `Segmento artístico-cultural da ${getDeliveryLabelDefault}` }}
-                                        <span v-if="opportunity.workplan_deliveryRequireSegment" class="required">obrigatório*</span>
+                                        <span v-if="opportunity.workplan_deliveryRequireSegment" class="required"><?= i::__('obrigatório') ?>*</span>
                                     </label>
                                     <select v-model="delivery.segmentDelivery">
                                         <option value=""><?= i::esc_attr__('Selecione') ?></option>
@@ -221,14 +221,14 @@ $this->import('
                                 <div v-if="opportunity.workplan_deliveryInformDeliveryPeriod" class="registration-workplan__goals-period">
                                     <div class="registration-workplan__goals-months">
                                         <div class="field">
-                                            <label>{{ `Mês inicial da ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireDeliveryPeriod" class="required">obrigatório*</span></label>
+                                            <label>{{ `Mês inicial da ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireDeliveryPeriod" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                             <select v-model="delivery.monthInitial">
                                                 <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                                 <option v-for="n in range(parseInt(goal.monthInitial), parseInt(goal.monthEnd))" :key="n" :value="n">{{ n }}</option>
                                             </select>
                                         </div>
                                         <div class="field">
-                                            <label>{{ `Mês final da ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireDeliveryPeriod" class="required">obrigatório*</span></label>
+                                            <label>{{ `Mês final da ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireDeliveryPeriod" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                             <select v-model="delivery.monthEnd">
                                                 <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                                 <option v-for="n in range(parseInt(delivery.monthInitial || goal.monthInitial), parseInt(goal.monthEnd))" :key="n" :value="n">{{ n }}</option>
@@ -238,12 +238,12 @@ $this->import('
                                 </div>
 
                                 <div v-if="opportunity.workplan_registrationReportTheNumberOfParticipants" class="field">
-                                    <label>{{ `Qual a previsão de público da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireExpectedNumberPeople" class="required">obrigatório*</span></label>
+                                    <label>{{ `Qual a previsão de público da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireExpectedNumberPeople" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <input class="field__limits" v-model="delivery.expectedNumberPeople" min="0" type="number">
                                 </div>
                             </div>
                             <div v-if="opportunity.workplan_deliveryInformArtChainLink" class="field">
-                                <label>{{ `Principal elo das artes acionado pela ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireArtChainLink" class="required">obrigatório*</span></label>
+                                <label>{{ `Principal elo das artes acionado pela ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireArtChainLink" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                 <select v-model="delivery.artChainLink">
                                     <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                     <option v-for="n in workplanFields.goal.delivery.artChainLink.options" :key="n" :value="n">{{ n }}</option>
@@ -251,28 +251,28 @@ $this->import('
                             </div>
 
                             <div v-if="opportunity.workplan_deliveryInformTotalBudget" class="field">
-                                <label>{{ `Qual o orçamento total da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireTotalBudget" class="required">obrigatório*</span></label>
+                                <label>{{ `Qual o orçamento total da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireTotalBudget" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                 <mc-currency-input v-model="delivery.totalBudget"></mc-currency-input>
                             </div>
 
                             <div v-if="opportunity.workplan_deliveryInformNumberOfCities" class="field">
-                                <label>{{ `Em quantos municípios a ${getDeliveryLabelDefault} vai ser realizada?` }}<span v-if="opportunity.workplan_deliveryRequireNumberOfCities" class="required">obrigatório*</span></label>
+                                <label>{{ `Em quantos municípios a ${getDeliveryLabelDefault} vai ser realizada?` }}<span v-if="opportunity.workplan_deliveryRequireNumberOfCities" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                 <input class="field__limits" v-model.number="delivery.numberOfCities" type="number" min="0">
                             </div>
 
                             <div v-if="opportunity.workplan_deliveryInformNumberOfNeighborhoods" class="field">
-                                <label>{{ `Em quantos bairros a ${getDeliveryLabelDefault} vai ser realizada?` }}<span v-if="opportunity.workplan_deliveryRequireNumberOfNeighborhoods" class="required">obrigatório*</span></label>
+                                <label>{{ `Em quantos bairros a ${getDeliveryLabelDefault} vai ser realizada?` }}<span v-if="opportunity.workplan_deliveryRequireNumberOfNeighborhoods" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                 <input class="field__limits" v-model.number="delivery.numberOfNeighborhoods" type="number" min="0">
                             </div>
 
                             <div v-if="opportunity.workplan_deliveryInformMediationActions" class="field">
-                                <label>{{ `Quantas ações de mediação/formação de público estão previstas nesta ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireMediationActions" class="required">obrigatório*</span></label>
+                                <label>{{ `Quantas ações de mediação/formação de público estão previstas nesta ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireMediationActions" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                 <input class="field__limits" v-model.number="delivery.mediationActions" type="number" min="0">
                             </div>
 
                             <!-- Pessoas remuneradas por função -->
                             <div v-if="opportunity.workplan_deliveryInformPaidStaffByRole" class="field">
-                                <label>{{ `Quantas pessoas serão remuneradas, por função, nesta ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequirePaidStaffByRole" class="required">obrigatório*</span></label>
+                                <label>{{ `Quantas pessoas serão remuneradas, por função, nesta ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequirePaidStaffByRole" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                 <div v-if="!delivery.paidStaffByRole || !delivery.paidStaffByRole.length" class="field__note">
                                     <button type="button" class="button button--sm button--primary-outline" @click="addPaidStaffRole(delivery)">
                                         <?= i::__('+ Adicionar função') ?>
@@ -328,34 +328,34 @@ $this->import('
 
                                 <div v-if="delivery.generaterRevenue == 'true'" class="grid-12">
                                     <div class="field col-4 sm:col-12">
-                                        <label><?= i::esc_attr__('Previsão Quantidade') ?><span class="required">obrigatório*</span></label>
+                                        <label><?= i::esc_attr__('Previsão Quantidade') ?><span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <input v-model="delivery.renevueQtd" type="number" min="0">
                                     </div>
 
                                     <div class="field col-4 sm:col-12">
-                                        <label><?= i::esc_attr__('Previsão de valor unitário') ?><span class="required">obrigatório*</span></label>
+                                        <label><?= i::esc_attr__('Previsão de valor unitário') ?><span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <mc-currency-input v-model="delivery.unitValueForecast"></mc-currency-input>
                                     </div>
 
                                     <div class="field col-4 sm:col-12">
-                                        <label><?= i::esc_attr__('Previsão de valor total') ?><span class="required">obrigatório*</span></label>
+                                        <label><?= i::esc_attr__('Previsão de valor total') ?><span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <input readonly :model="delivery.totalValueForecast" :value="totalValueForecastToCurrency(delivery, delivery.renevueQtd, delivery.unitValueForecast)">
                                     </div>
                                 </div>
 
                                 <div v-if="opportunity.workplan_deliveryInformRevenueType" class="field">
-                                    <label>{{ `Qual o tipo de receita previsto da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireRevenueType" class="required">obrigatório*</span></label>
+                                    <label>{{ `Qual o tipo de receita previsto da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireRevenueType" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <mc-multiselect :model="delivery.revenueType" :items="workplanFields.goal.delivery.revenueType.options" hide-filter hide-button></mc-multiselect>
                                     <mc-tag-list :tags="delivery.revenueType" :labels="workplanFields.goal.delivery.revenueType.options" classes="opportunity__background" @remove="toggleRevenueType(delivery, $event)" editable></mc-tag-list>
                                 </div>
 
                                 <div v-if="opportunity.workplan_deliveryInformCommercialUnits">
                                     <div class="field">
-                                        <label>{{ `Quantidade de unidades previstas para comercialização da ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireCommercialUnits" class="required">obrigatório*</span></label>
+                                        <label>{{ `Quantidade de unidades previstas para comercialização da ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireCommercialUnits" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <input v-model.number="delivery.commercialUnits" type="number" min="0">
                                     </div>
                                     <div class="field">
-                                        <label>{{ `Valor unitário previsto (R$) da ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireUnitPrice" class="required">obrigatório*</span></label>
+                                        <label>{{ `Valor unitário previsto (R$) da ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireUnitPrice" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <mc-currency-input v-model="delivery.unitPrice"></mc-currency-input>
                                     </div>
                                 </div>
@@ -367,7 +367,7 @@ $this->import('
                                 <p class="form-section__description"><?= i::__('Composição da equipe por gênero e raça, estratégias de inclusão, acessibilidade e práticas socioambientais.') ?></p>
                                 <!-- Composição da equipe por gênero -->
                                 <div v-if="opportunity.workplan_deliveryInformTeamComposition" class="field">
-                                    <label>{{ `Composição prevista da equipe por gênero nesta ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireTeamCompositionGender" class="required">obrigatório*</span></label>
+                                    <label>{{ `Composição prevista da equipe por gênero nesta ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireTeamCompositionGender" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <div class="grid-12">
                                         <div class="col-3 sm:col-6 field">
                                             <label><?= i::esc_attr__('Mulher cisgênero') ?></label>
@@ -405,7 +405,7 @@ $this->import('
 
                                 <!-- Composição da equipe por raça/cor -->
                                 <div v-if="opportunity.workplan_deliveryInformTeamComposition" class="field">
-                                    <label>{{ `Composição prevista da equipe por raça/cor (autodeclaração) nesta ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireTeamCompositionRace" class="required">obrigatório*</span></label>
+                                    <label>{{ `Composição prevista da equipe por raça/cor (autodeclaração) nesta ${getDeliveryLabelDefault}` }}<span v-if="opportunity.workplan_deliveryRequireTeamCompositionRace" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <div class="grid-12">
                                         <div class="col-4 sm:col-6 field">
                                             <label><?= i::esc_attr__('Branca') ?></label>
@@ -439,7 +439,7 @@ $this->import('
 
                                 <div v-if="opportunity.workplan_deliveryInformCommunityCoauthors">
                                     <div class="field">
-                                        <label>{{ `A ${getDeliveryLabelDefault} prevê envolvimento de comunidades/coletivos como coautores/coexecutores}?` }}<span class="required">obrigatório*</span></label>
+                                        <label>{{ `A ${getDeliveryLabelDefault} prevê envolvimento de comunidades/coletivos como coautores/coexecutores}?` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <select v-model="delivery.hasCommunityCoauthors">
                                             <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                             <option v-for="(n, i) in workplanFields.goal.delivery.hasCommunityCoauthors.options" :key="i" :value="i">{{ n }}</option>
@@ -448,7 +448,7 @@ $this->import('
                                     <div v-if="delivery.hasCommunityCoauthors === 'true'" class="field">
                                         <label>
                                             {{ `Descreva o envolvimento das comunidades/coletivos como coautores/coexecutores desta ${getDeliveryLabelDefault}` }}
-                                            <span v-if="opportunity.workplan_deliveryRequireCommunityCoauthorsDetail" class="required">obrigatório*</span>
+                                            <span v-if="opportunity.workplan_deliveryRequireCommunityCoauthorsDetail" class="required"><?= i::__('obrigatório') ?>*</span>
                                         </label>
                                         <textarea v-model="delivery.communityCoauthorsDetail" rows="3"></textarea>
                                     </div>
@@ -456,21 +456,21 @@ $this->import('
 
                                 <div v-if="opportunity.workplan_deliveryInformTransInclusion">
                                     <div class="field">
-                                        <label>{{ `A ${getDeliveryLabelDefault} prevê estratégias voltadas à promoção do acesso de pessoas Trans e Travestis?` }}<span class="required">obrigatório*</span></label>
+                                        <label>{{ `A ${getDeliveryLabelDefault} prevê estratégias voltadas à promoção do acesso de pessoas Trans e Travestis?` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <select v-model="delivery.hasTransInclusionStrategy">
                                             <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                             <option v-for="(n, i) in workplanFields.goal.delivery.hasTransInclusionStrategy.options" :key="i" :value="i">{{ n }}</option>
                                         </select>
                                     </div>
                                     <div v-if="delivery.hasTransInclusionStrategy === 'true'" class="field">
-                                        <label>{{ `Quais ações foram previstas da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireTransInclusionActions" class="required">obrigatório*</span></label>
+                                        <label>{{ `Quais ações foram previstas da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireTransInclusionActions" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <textarea v-model="delivery.transInclusionActions" rows="3"></textarea>
                                     </div>
                                 </div>
 
                                 <div v-if="opportunity.workplan_deliveryInformAccessibilityPlan">
                                     <div class="field">
-                                        <label>{{ `A ${getDeliveryLabelDefault} prevê medidas de acessibilidade?` }}<span class="required">obrigatório*</span></label>
+                                        <label>{{ `A ${getDeliveryLabelDefault} prevê medidas de acessibilidade?` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <select v-model="delivery.hasAccessibilityPlan">
                                             <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                             <option v-for="(n, i) in workplanFields.goal.delivery.hasAccessibilityPlan.options" :key="i" :value="i">{{ n }}</option>
@@ -479,7 +479,7 @@ $this->import('
                                     <div v-if="delivery.hasAccessibilityPlan === 'true'" class="field">
                                         <label>
                                             {{ `Quais medidas de acessibilidade estão previstas` }}
-                                            <span v-if="opportunity.workplan_deliveryRequireExpectedAccessibilityMeasures" class="required">obrigatório*</span>
+                                            <span v-if="opportunity.workplan_deliveryRequireExpectedAccessibilityMeasures" class="required"><?= i::__('obrigatório') ?>*</span>
                                         </label>
                                         <mc-multiselect :model="delivery.expectedAccessibilityMeasures" :items="workplanFields.goal.delivery.expectedAccessibilityMeasures.options" hide-filter hide-button></mc-multiselect>
                                         <mc-tag-list :tags="delivery.expectedAccessibilityMeasures" :labels="workplanFields.goal.delivery.expectedAccessibilityMeasures.options" classes="opportunity__background" @remove="toggleAccessibilityMeasures(delivery, $event)" editable></mc-tag-list>
@@ -488,7 +488,7 @@ $this->import('
 
                                 <div v-if="opportunity.workplan_deliveryInformEnvironmentalPractices">
                                     <div class="field">
-                                        <label>{{ `A ${getDeliveryLabelDefault} prevê medidas ou práticas socioambientais?` }}<span class="required">obrigatório*</span></label>
+                                        <label>{{ `A ${getDeliveryLabelDefault} prevê medidas ou práticas socioambientais?` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <select v-model="delivery.hasEnvironmentalPractices">
                                             <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                             <option v-for="(n, i) in workplanFields.goal.delivery.hasEnvironmentalPractices.options" :key="i" :value="i">{{ n }}</option>
@@ -497,7 +497,7 @@ $this->import('
                                     <div v-if="delivery.hasEnvironmentalPractices === 'true'" class="field">
                                         <label>
                                             {{ `Quais medidas e práticas socioambientais estão previstas` }}
-                                            <span v-if="opportunity.workplan_deliveryRequireEnvironmentalPracticesDescription" class="required">obrigatório*</span>
+                                            <span v-if="opportunity.workplan_deliveryRequireEnvironmentalPracticesDescription" class="required"><?= i::__('obrigatório') ?>*</span>
                                         </label>
                                         <textarea v-model="delivery.environmentalPracticesDescription" rows="3"></textarea>
                                     </div>
@@ -510,7 +510,7 @@ $this->import('
                                 <p class="form-section__description"><?= i::__('Estratégias de divulgação, canais de comunicação, ações de inovação e tipos de documentação previstos.') ?></p>
 
                                 <div v-if="opportunity.workplan_deliveryInformPressStrategy" class="field">
-                                    <label>{{ `A ${getDeliveryLabelDefault} contará com estratégias de comunicação?` }}<span v-if="opportunity.workplan_deliveryRequireHasPressStrategy" class="required">obrigatório*</span></label>
+                                    <label>{{ `A ${getDeliveryLabelDefault} contará com estratégias de comunicação?` }}<span v-if="opportunity.workplan_deliveryRequireHasPressStrategy" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <select v-model="delivery.hasPressStrategy">
                                         <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                         <option v-for="(n, i) in workplanFields.goal.delivery.hasPressStrategy.options" :key="i" :value="i">{{ n }}</option>
@@ -518,28 +518,28 @@ $this->import('
                                 </div>
 
                                 <div v-if="opportunity.workplan_deliveryInformCommunicationChannels" class="field">
-                                    <label>{{ `Quais canais de comunicação estão previstos para difusão da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireCommunicationChannels" class="required">obrigatório*</span></label>
+                                    <label>{{ `Quais canais de comunicação estão previstos para difusão da ${getDeliveryLabelDefault}?` }}<span v-if="opportunity.workplan_deliveryRequireCommunicationChannels" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <mc-multiselect :model="delivery.communicationChannels" :items="workplanFields.goal.delivery.communicationChannels.options" hide-filter hide-button></mc-multiselect>
                                     <mc-tag-list :tags="delivery.communicationChannels" :labels="workplanFields.goal.delivery.communicationChannels.options" classes="opportunity__background" @remove="toggleCommunicationChannels(delivery, $event)" editable></mc-tag-list>
                                 </div>
 
                                 <div v-if="opportunity.workplan_deliveryInformInnovation">
                                     <div class="field">
-                                        <label>{{ `A ${getDeliveryLabelDefault} prevê ao menos uma ação de experimentação/inovação?` }}<span class="required">obrigatório*</span></label>
+                                        <label>{{ `A ${getDeliveryLabelDefault} prevê ao menos uma ação de experimentação/inovação?` }}<span class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <select v-model="delivery.hasInnovationAction">
                                             <option value=""><?= i::esc_attr__('Selecione') ?></option>
                                             <option v-for="(n, i) in workplanFields.goal.delivery.hasInnovationAction.options" :key="i" :value="i">{{ n }}</option>
                                         </select>
                                     </div>
                                     <div v-if="delivery.hasInnovationAction === 'true'" class="field">
-                                        <label>{{ `Quais tipos de experimentação/inovação previstos nesta ${getDeliveryLabelDefault} ?` }}<span v-if="opportunity.workplan_deliveryRequireInnovationTypes" class="required">obrigatório*</span></label>
+                                        <label>{{ `Quais tipos de experimentação/inovação previstos nesta ${getDeliveryLabelDefault} ?` }}<span v-if="opportunity.workplan_deliveryRequireInnovationTypes" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                         <mc-multiselect :model="delivery.innovationTypes" :items="workplanFields.goal.delivery.innovationTypes.options" hide-filter hide-button></mc-multiselect>
                                         <mc-tag-list :tags="delivery.innovationTypes" :labels="workplanFields.goal.delivery.innovationTypes.options" classes="opportunity__background" @remove="toggleInnovationTypes(delivery, $event)" editable></mc-tag-list>
                                     </div>
                                 </div>
 
                                 <div v-if="opportunity.workplan_deliveryInformDocumentationTypes" class="field">
-                                    <label>{{ `Tipo de documentação que será produzida nesta ${getDeliveryLabelDefault} ?` }}<span v-if="opportunity.workplan_deliveryRequireDocumentationTypes" class="required">obrigatório*</span></label>
+                                    <label>{{ `Tipo de documentação que será produzida nesta ${getDeliveryLabelDefault} ?` }}<span v-if="opportunity.workplan_deliveryRequireDocumentationTypes" class="required"><?= i::__('obrigatório') ?>*</span></label>
                                     <mc-multiselect :model="delivery.documentationTypes" :items="workplanFields.goal.delivery.documentationTypes.options" hide-filter hide-button></mc-multiselect>
                                     <mc-tag-list :tags="delivery.documentationTypes" :labels="workplanFields.goal.delivery.documentationTypes.options" classes="opportunity__background" @remove="toggleDocumentationTypes(delivery, $event)" editable></mc-tag-list>
                                 </div>

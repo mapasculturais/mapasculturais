@@ -12,7 +12,7 @@
             <div><span class="label"><?php \MapasCulturais\i::_e("Tipo");?>:</span> <a href="#" rel='noopener noreferrer'>{{opportunity.type.name}}</a></div>
             <div ng-if="readableOpportunityRegistrationDates(opportunity)"><span class="label"><?php \MapasCulturais\i::_e("Inscrições");?>:</span> {{readableOpportunityRegistrationDates(opportunity)}}</div>
             <div>
-                <span class="label">Tags:</span>
+                <span class="label"><?= \MapasCulturais\i::__('Tags') ?>:</span>
                 <span ng-repeat="tags in opportunity.terms.tag">
                     <a class="tag tag-opportunity" href="<?php echo $app->createUrl('site', 'search') ?>##(opportunity:(keyword:'{{tags}}'),global:(enabled:(opportunity:!t),filterEntity:opportunity,viewMode:list))">{{tags}}</a>
                 </span>
