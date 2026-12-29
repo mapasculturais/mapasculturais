@@ -5,7 +5,7 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [UNRELEASED]
+## [7.5.73] - 2026-12-29
 
 ### Correções
 - **Segurança: inscrições e conversas protegidas**: uma falha permitia que pessoas sem autorização, mesmo sem entrar no sistema, vissem inscrições e mensagens de chat que deveriam ser privadas. Agora só vê essas informações quem tem permissão. Afeta as versões 5.0.25 a 5.0.32 e 5.1.55 a 7.9.3. Recomendamos atualizar o quanto antes. Falha reportada por Cosme (Cosmess).
