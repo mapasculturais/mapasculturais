@@ -125,7 +125,7 @@ class RegistrationPartiallyApprovedStatusTest extends Abstract\TestCase
 
     function testPartiallyApprovedRegistrationHasSameVisibilityAsApproved()
     {
-        [, $registration] = $this->createAppealOpportunityWithSentRegistration();
+        [$opportunity, $registration] = $this->createAppealOpportunityWithSentRegistration();
 
         $this->app->disableAccessControl();
         try {
@@ -137,14 +137,34 @@ class RegistrationPartiallyApprovedStatusTest extends Abstract\TestCase
         $visitor = $this->userDirector->createUser();
         $this->login($visitor);
 
-        $json = $this->app->repo('Registration')->find($registration->id)->jsonSerialize();
-
-        $this->assertIsArray($json, 'Garantindo que a inscrição deferida parcialmente seja serializada para quem não a pode ver');
-        $this->assertArrayHasKey(
-            'agentRelations',
-            $json,
-            'Garantindo que a inscrição deferida parcialmente exponha os mesmos dados públicos da selecionada'
+        // Antes da publicação, nenhum dado da inscrição deve vazar para quem não pode vê-la
+        $jsonBeforePublish = $this->app->repo('Registration')->find($registration->id)->jsonSerialize();
+        $this->assertSame(
+            [],
+            $jsonBeforePublish,
+            'Garantindo que a inscrição deferida parcialmente não vaze antes da publicação para quem não a pode ver'
         );
+
+        // Após a publicação, expõe os mesmos dados públicos que a selecionada (sem dados privados)
+        $this->app->disableAccessControl();
+        try {
+            $opportunity = $this->app->repo('Opportunity')->find($opportunity->id);
+            $opportunity->publishRegistrations();
+        } finally {
+            $this->app->enableAccessControl();
+        }
+
+        $this->login($visitor);
+        $jsonAfterPublish = $this->app->repo('Registration')->find($registration->id)->jsonSerialize();
+
+        $this->assertSame($registration->id, $jsonAfterPublish['id'] ?? null);
+        $this->assertSame(
+            Registration::STATUS_PARTIALLY_APPROVED,
+            $jsonAfterPublish['status'] ?? null,
+            'Garantindo que a inscrição deferida parcialmente publicada exponha o status público como a selecionada'
+        );
+        $this->assertArrayNotHasKey('files', $jsonAfterPublish);
+        $this->assertArrayNotHasKey('agentRelations', $jsonAfterPublish);
     }
 
     function testPublishRegistrationsIncludesPartiallyApproved()

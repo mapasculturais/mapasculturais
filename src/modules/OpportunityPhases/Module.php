@@ -1091,6 +1091,7 @@ class Module extends \MapasCulturais\Module{
             $this->enableCacheGetterResult('phases');
 
             $result = [];
+            $can_control = $this->firstPhase->canUser('@control');
             $app->disableAccessControl();
 
             $firstPhase = $this->firstPhase;
@@ -1122,14 +1123,20 @@ class Module extends \MapasCulturais\Module{
                     }
 
                     if($emc){
+                        $emc_simplify = $can_control
+                            ? "id,name,summary,currentUserPermissions,relatedAgents,agentRelations"
+                            : "id,name,summary,currentUserPermissions";
 
                         if($opportunity->isDataCollection){
-                            $mout_simplify.=",ownerId";
+                            $emc_simplify.=",ownerId";
                         }
 
-                        $app->applyHook('module(OpportunityPhases).evaluationPhaseData', [&$mout_simplify]);
+                        $app->applyHook('module(OpportunityPhases).evaluationPhaseData', [&$emc_simplify]);
 
-                        $item = $emc->simplify("{$mout_simplify},type,opportunity,infos,evaluationFrom,evaluationTo,relatedAgents,agentRelations");
+                        $emc_fields = $can_control
+                            ? "{$emc_simplify},type,opportunity,infos,evaluationFrom,evaluationTo,relatedAgents,agentRelations"
+                            : "{$emc_simplify},type,opportunity,infos,evaluationFrom,evaluationTo";
+                        $item = $emc->simplify($emc_fields);
                         if($appeal_phase = $emc->appealPhase) {
                             $item->appealPhase = $appeal_phase;
                             $item->opportunity = $opportunity->simplify('id,isFirstPhase,isLastPhase,isReportingPhase,isLastReportingPhase,isContinuousFlow,hasEndDate,files,statusLabels,relatedAgents,agentRelations');
@@ -1138,8 +1145,10 @@ class Module extends \MapasCulturais\Module{
                             $item->opportunity->appealPhase->agentRelations = $appeal_phase->agentRelations;
                             if ($appeal_phase->evaluationMethodConfiguration) {
                                 $item->opportunity->appealPhase->evaluationMethodConfiguration = (object) $appeal_phase->evaluationMethodConfiguration->jsonSerialize();
-                                $item->opportunity->appealPhase->evaluationMethodConfiguration->relatedAgents = $appeal_phase->evaluationMethodConfiguration->relatedAgents;
-                                $item->opportunity->appealPhase->evaluationMethodConfiguration->agentRelations = $appeal_phase->evaluationMethodConfiguration->agentRelations;
+                                if ($can_control) {
+                                    $item->opportunity->appealPhase->evaluationMethodConfiguration->relatedAgents = $appeal_phase->evaluationMethodConfiguration->relatedAgents;
+                                    $item->opportunity->appealPhase->evaluationMethodConfiguration->agentRelations = $appeal_phase->evaluationMethodConfiguration->agentRelations;
+                                }
                             }
                         }
                         
