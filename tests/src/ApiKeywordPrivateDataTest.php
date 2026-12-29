@@ -223,6 +223,9 @@ class ApiKeywordPrivateDataTest extends TestCase
         $app->disableAccessControl();
         $this->opportunity->createAgentRelation($new_manager->profile, Agent::AGENT_RELATION_ADMIN_GROUP, has_control: true, save: true, flush: true);
         $app->enableAccessControl();
+        $this->opportunity->refreshed()->enqueueToPCacheRecreation([$new_manager]);
+        $this->registration->refreshed()->enqueueToPCacheRecreation([$new_manager]);
+        $this->processPCache();
 
         $this->login($new_manager);
         foreach (self::PRIVATE_KEYWORDS as $keyword) {
