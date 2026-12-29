@@ -25,7 +25,6 @@ $this->import('
     registration-evaluation-info
     registration-info
     registration-details-workplan
-    registration-workplan-form
     v1-embed-tool
 ');
 

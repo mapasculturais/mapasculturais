@@ -24,8 +24,11 @@ $this->import('
     registration-print
     registration-workplan-form
     v1-embed-tool
-    registration-evaluation-tab
 ');
+
+if ($entity->firstPhase->opportunity->canUser('@control')) {
+    $this->import('registration-evaluation-tab');
+}
 
 $owner_in_trash = $entity->isOwnerInTrash();
 $owner_label = $entity->owner
@@ -45,6 +48,9 @@ $registration = $entity ;
 $result = [];
 if($all_registrations = $app->repo('Registration')->findBy(['number' => $entity->number])) {
     foreach($all_registrations as $reg) {
+        if (!$reg->canUser('view')) {
+            continue;
+        }
         $em = $reg->evaluationMethod;
         $result[$reg->id] = $em ? $em->shouldDisplayEvaluationResults($reg) : false;
     }

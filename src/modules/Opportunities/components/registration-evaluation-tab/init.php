@@ -3,7 +3,16 @@
 use MapasCulturais\i;
 
 $requestedEntity = $this->controller->requestedEntity;
-$firstPhaseOpp = $requestedEntity->firstPhase->opportunity;
+$firstPhaseOpp = $requestedEntity?->firstPhase?->opportunity;
+
+if (!$firstPhaseOpp || !$firstPhaseOpp->canUser('@control')) {
+    $this->jsObject['config']['registrationEvaluationTab'] = [
+        'valuers' => [],
+        'evaluations' => [],
+    ];
+    return;
+}
+
 $phases = $firstPhaseOpp->phases;
 $phase_valuers = [];
 $phase_evaluations = [];
@@ -18,7 +27,7 @@ $addPhaseValuers = function ($phaseOrEmc, $opportunity, &$phase_valuers, &$phase
     $opportunityEntity = ($opportunity instanceof \MapasCulturais\Entities\Opportunity)
         ? $opportunity
         : $app->repo('Opportunity')->find($oppId);
-    if (!$opportunityEntity) {
+    if (!$opportunityEntity || !$opportunityEntity->canUser('@control')) {
         return;
     }
 

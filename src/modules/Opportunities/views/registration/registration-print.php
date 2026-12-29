@@ -40,7 +40,7 @@ $this->enqueueScript('app-v2', 'registration-print', 'js/registration-print.js')
             <div class="card owner">
 
                 <?php while($entity): $opportunity = $entity->opportunity;?>
-                    <?php if($opportunity->isDataCollection):?>
+                    <?php if($opportunity->isDataCollection && $entity->canUser('view')):?>
                         <?php if($opportunity->isFirstPhase):?>
                             <h2><?= i::__('Inscrição') ?></h2>
                         <?php else: ?>
