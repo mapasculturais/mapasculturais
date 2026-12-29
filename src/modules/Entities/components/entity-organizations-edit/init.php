@@ -59,18 +59,35 @@ if ($entity instanceof Agent) {
     $objectType = Agent::class;
     $conn = $app->em->getConnection();
 
+    // O OFFSET 0 fixa a ordem da busca: dono anterior, revisão e organização.
     $ownedRows = $conn->fetchAllAssociative(
         "SELECT DISTINCT ON (er.object_id)
             er.object_id AS org_id,
             er.create_timestamp AS last_owned_at
-        FROM entity_revision er
-        INNER JOIN entity_revision_revision_data j ON j.revision_id = er.id
-        INNER JOIN entity_revision_data erd ON erd.id = j.revision_data_id
-        INNER JOIN agent a ON a.id = er.object_id AND a.type = 2
-        WHERE er.object_type::text = :objectType
-          AND erd.key = 'parent'
+        FROM entity_revision_data erd
+        CROSS JOIN LATERAL (
+            SELECT revision_id
+            FROM entity_revision_revision_data
+            WHERE revision_data_id = erd.id
+            OFFSET 0
+        ) j
+        CROSS JOIN LATERAL (
+            SELECT object_id, create_timestamp
+            FROM entity_revision
+            WHERE id = j.revision_id
+              AND object_type = :objectType
+            OFFSET 0
+        ) er
+        CROSS JOIN LATERAL (
+            SELECT id
+            FROM agent
+            WHERE id = er.object_id
+              AND type = 2
+              AND (parent_id IS NULL OR parent_id <> :agentIdInt)
+            OFFSET 0
+        ) a
+        WHERE erd.key = 'parent'
           AND (erd.value::json->>'id') = :agentId
-          AND (a.parent_id IS NULL OR a.parent_id <> :agentIdInt)
         ORDER BY er.object_id, er.create_timestamp DESC",
         [
             'objectType' => $objectType,
