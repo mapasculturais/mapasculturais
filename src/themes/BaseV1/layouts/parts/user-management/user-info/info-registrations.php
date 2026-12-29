@@ -20,7 +20,7 @@ use MapasCulturais\App;
         <?php if ($registrations) { ?>
             <?php foreach ($registrations as $registration) { ?>
                 <?php
-                $date = ($registration->sentTimestamp ? $registration->sentTimestamp->format("d/m/y H:m:s") : null);
+                $date = ($registration->sentTimestamp ? $registration->sentTimestamp->format("d/m/y H:i:s") : null);
                 $url_reg = App::i()->createUrl('inscricao', '', [$registration->id]);
                 $url_opp = App::i()->createUrl('oportunidade', '', [$registration->opportunity->id]);
                 $url_agent = App::i()->createUrl('agente', '', [$registration->getRegistrationOwner()->id]);
