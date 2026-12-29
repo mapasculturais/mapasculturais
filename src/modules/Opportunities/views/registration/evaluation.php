@@ -22,9 +22,16 @@ $this->import('
     registration-evaluation-actions
     registration-evaluation-info
     registration-info
-    registration-workplan-form
     v1-embed-tool
 ');
+
+$showWorkplanForm = $entity->opportunity->isReportingPhase
+    && $entity->opportunity->parent
+    && $entity->opportunity->parent->enableWorkplan;
+
+if ($showWorkplanForm) {
+    $this->import('registration-workplan-form');
+}
 
 $referer = $app->request->getReferer();
 

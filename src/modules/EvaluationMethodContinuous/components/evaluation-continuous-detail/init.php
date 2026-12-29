@@ -19,6 +19,9 @@ if($class == Registration::class) {
     $registrations = [];
 
     foreach($all_registrations as $reg) {
+        if (!$reg->canUser('view')) {
+            continue;
+        }
         if ($reg->evaluationMethod && $reg->evaluationMethod->slug == 'continuous') {
             $registrations[] = $reg;
             
