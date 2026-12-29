@@ -1235,7 +1235,15 @@ class Opportunity extends EntityController {
 
         if ($opportunity->canUser('@control')) {
             if(isset($this->data['@evaluationId'])) {
-                $users = [$this->data['@evaluationId']];
+                $evaluation_id = $this->data['@evaluationId'];
+
+                // the value goes straight into the SQL: only user ids are allowed
+                if(!is_scalar($evaluation_id) || !preg_match('#^\d+(,\d+)*$#D', (string) $evaluation_id)) {
+                    $this->apiErrorResponse('parameter @evaluationId is invalid');
+                    return;
+                }
+
+                $users = [$evaluation_id];
             }else {
                 $users = implode(',', array_map(function ($el){ return $el['user']; }, $committee));
             }
@@ -1262,6 +1270,13 @@ class Opportunity extends EntityController {
 
         if(isset($this->data['@filterStatus'])){
             $filter = $this->data['@filterStatus'];
+
+            // the value goes straight into the SQL: only the known options and status numbers are allowed
+            if(!is_scalar($filter) || !preg_match('#^(all|pending|-?\d{1,4})$#D', (string) $filter)) {
+                $this->apiErrorResponse('parameter @filterStatus is invalid');
+                return;
+            }
+
             if($filter != 'all') {
                 if($filter === 'pending') {
                     $complement_where = "evaluation_id IS NULL AND ";
