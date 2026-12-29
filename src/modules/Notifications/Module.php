@@ -45,6 +45,16 @@ class Module extends \MapasCulturais\Module{
                 $this->jsObject['EntitiesDescription']['notification'] = Notification::getPropertiesMetadata();
         }, 100);
 
+        // each user only gets their own notifications from the API, whatever the request parameters are
+        $app->hook('ApiQuery(Notification).where', function (&$where) use ($app) {
+            if (!$app->isAccessControlEnabled()) {
+                return;
+            }
+
+            $user_id = (int) $app->user->id;
+            $where = "($where) AND e.user = {$user_id}";
+        });
+
         // adiciona a contagem de notificações no header e no jsObject
         $app->hook('mapasculturais.run:before', function () use($app) {
             if($app->user->is('guest')) {
