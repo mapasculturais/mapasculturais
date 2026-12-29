@@ -32,8 +32,8 @@ $this->import('
     <h4 class="bold opportunity-enable-workplan__title">
         {{ getWorkplanLabelDefault }}
    
-        <mc-modal title="Editar rótulo" v-if="entity.enableWorkplan">
-            <h4>Rótulo: plano de metas</h4>
+        <mc-modal title="<?= i::esc_attr__('Editar rótulo') ?>" v-if="entity.enableWorkplan">
+            <h4><?= i::__('Rótulo: plano de metas') ?></h4>
             <div class="field col-12">
                 <div class="field__group">
                     <label class="field__group">
@@ -92,8 +92,8 @@ $this->import('
             <div id="data-metas" class="opportunity-enable-workplan__block col-12">
                 <h4 class="bold opportunity-enable-workplan__title">
                     {{ getGoalLabelDefault }}  
-                    <mc-modal title="Editar rótulo">
-                        <h4>Rótulo: Meta</h4>
+                    <mc-modal title="<?= i::esc_attr__('Editar rótulo') ?>">
+                        <h4><?= i::__('Rótulo: Meta') ?></h4>
                         <div class="field col-12">
                             <div class="field__group">
                                 <label class="field__group">
@@ -159,8 +159,8 @@ $this->import('
             <div id="data-delivery" class="opportunity-enable-workplan__block  col-12">
                 <h4 class="bold opportunity-enable-workplan__title">
                     {{ `${getDeliveryLabelDefault}` }}
-                    <mc-modal title="Editar rótulo">
-                        <h4>Rótulo: Entrega</h4>
+                    <mc-modal title="<?= i::esc_attr__('Editar rótulo') ?>">
+                        <h4><?= i::__('Rótulo: Entrega') ?></h4>
                         <div class="field col-12">
                             <div class="field__group">
                                 <label class="field__group">

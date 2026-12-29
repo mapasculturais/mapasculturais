@@ -80,7 +80,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformTheFormOfAvailability && (editable || proxy.availabilityType)">
-            <label :for="`${vid}__availabilityType`"><?= i::__('Forma de disponibilização') ?><span v-if="opportunity.workplan_monitoringRequireAvailabilityType" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__availabilityType`"><?= i::__('Forma de disponibilização') ?><span v-if="opportunity.workplan_monitoringRequireAvailabilityType" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <select v-if="editable" :id="`${vid}__availabilityType`" v-model="proxy.availabilityType">
                 <option key="" value=""><?= i::esc_attr__('Selecione') ?></option>
                 <option v-for="(value, label) of availabilityOptions" :key="value" :value="value">{{ label }}</option>
@@ -90,28 +90,28 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformAccessibilityMeasures && (editable || accessibilityMeasures.length > 0)">
-            <label :for="`${vid}__accessibilityMeasures`"><?= i::__('Medidas de acessibilidade') ?><span v-if="opportunity.workplan_monitoringRequireAccessibilityMeasures" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__accessibilityMeasures`"><?= i::__('Medidas de acessibilidade') ?><span v-if="opportunity.workplan_monitoringRequireAccessibilityMeasures" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <mc-multiselect v-if="editable" :id="`${vid}__accessibilityMeasures`" :model="accessibilityMeasures" :items="accessibilityOptions" hide-filter hide-button></mc-multiselect>
             <mc-tag-list classes="primary__background" :tags="accessibilityMeasures" :labels="accessibilityOptions" editable></mc-tag-list>
             <small class="field__error" v-if="validationErrors.accessibilityMeasures">{{ validationErrors.accessibilityMeasures.join('; ') }}</small>
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringProvideTheProfileOfParticipants && (editable || proxy.participantProfile)">
-            <label :for="`${vid}__participantProfile`"><?= i::__('Perfil dos participantes') ?><span v-if="opportunity.workplan_monitoringRequireParticipantProfile" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__participantProfile`"><?= i::__('Perfil dos participantes') ?><span v-if="opportunity.workplan_monitoringRequireParticipantProfile" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <input v-if="editable" :id="`${vid}__participantProfile`" type="text" v-model="proxy.participantProfile">
             <span v-else>{{ proxy.participantProfile }}</span>
             <small class="field__error" v-if="validationErrors.participantProfile">{{ validationErrors.participantProfile.join('; ') }}</small>
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformThePriorityAudience && (editable || priorityAudience.length > 0)">
-            <label :for="`${vid}__priorityAudience`"><?= i::__('Territórios prioritários') ?><span v-if="opportunity.workplan_monitoringRequirePriorityAudience" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__priorityAudience`"><?= i::__('Territórios prioritários') ?><span v-if="opportunity.workplan_monitoringRequirePriorityAudience" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <mc-multiselect v-if="editable" :id="`${vid}__priorityAudience`" :model="priorityAudience" :items="audienceOptions" hide-filter hide-button></mc-multiselect>
             <mc-tag-list classes="primary__background" :tags="priorityAudience" :labels="audienceOptions" editable></mc-tag-list>
             <small class="field__error" v-if="validationErrors.priorityAudience">{{ validationErrors.priorityAudience.join('; ') }}</small>
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformNumberOfParticipants && (editable || hasValue(proxy.numberOfParticipants))">
-            <label :for="`${vid}__numberOfParticipants`"><?= i::__('Número de participantes') ?><span v-if="opportunity.workplan_monitoringRequireNumberOfParticipants" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__numberOfParticipants`"><?= i::__('Número de participantes') ?><span v-if="opportunity.workplan_monitoringRequireNumberOfParticipants" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.expectedNumberPeople)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.expectedNumberPeople }}
             </div>
@@ -121,7 +121,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringReportExecutedRevenue && (editable || hasExecutedRevenue)">
-            <label :for="`${vid}__executedRevenue`"><?= i::__('Receita executada') ?><span v-if="opportunity.workplan_monitoringRequireExecutedRevenue" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedRevenue`"><?= i::__('Receita executada') ?><span v-if="opportunity.workplan_monitoringRequireExecutedRevenue" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasPlannedRevenueInfo" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <ul>
@@ -145,7 +145,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformSegmentDelivery && (editable || proxy.executedSegmentDelivery)">
-            <label :for="`${vid}__executedSegmentDelivery`"><?= i::__('Segmento artístico-cultural executado') ?><span v-if="opportunity.workplan_monitoringRequireSegmentDelivery" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedSegmentDelivery`"><?= i::__('Segmento artístico-cultural executado') ?><span v-if="opportunity.workplan_monitoringRequireSegmentDelivery" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="delivery.segmentDelivery" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.segmentDelivery }}
             </div>
@@ -158,7 +158,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformExecutedDeliveryPeriod && (editable || proxy.executedMonthInitial || proxy.executedMonthEnd)">
-            <label><?= i::__('Período executado de realização') ?><span v-if="opportunity.workplan_monitoringRequireExecutedDeliveryPeriod" class="required">obrigatório*</span></label>
+            <label><?= i::__('Período executado de realização') ?><span v-if="opportunity.workplan_monitoringRequireExecutedDeliveryPeriod" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="delivery.monthInitial || delivery.monthEnd" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> <?= i::__('mês') ?> {{ delivery.monthInitial }} <?= i::__('a') ?> {{ delivery.monthEnd }}
             </div>
@@ -185,7 +185,7 @@ $this->import('
 
         <!-- Elo das artes executado -->
         <div class="field" v-if="opportunity.workplan_monitoringInformArtChainLink && (editable || proxy.executedArtChainLink)">
-            <label :for="`${vid}__executedArtChainLink`"><?= i::__('Principal elo das artes acionado (executado)') ?><span v-if="opportunity.workplan_monitoringRequireArtChainLink" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedArtChainLink`"><?= i::__('Principal elo das artes acionado (executado)') ?><span v-if="opportunity.workplan_monitoringRequireArtChainLink" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="delivery.artChainLink" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.artChainLink }}
             </div>
@@ -198,7 +198,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformExecutedTotalBudget && (editable || proxy.executedTotalBudget !== null && proxy.executedTotalBudget !== '')">
-            <label :for="`${vid}__executedTotalBudget`"><?= i::__('Orçamento total executado') ?><span v-if="opportunity.workplan_monitoringRequireExecutedTotalBudget" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedTotalBudget`"><?= i::__('Orçamento total executado') ?><span v-if="opportunity.workplan_monitoringRequireExecutedTotalBudget" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.totalBudget)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ convertToCurrency(delivery.totalBudget) }}
             </div>
@@ -208,7 +208,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformNumberOfCities && (editable || hasValue(proxy.executedNumberOfCities))">
-            <label :for="`${vid}__executedNumberOfCities`"><?= i::__('Municípios realizados') ?><span v-if="opportunity.workplan_monitoringRequireNumberOfCities" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedNumberOfCities`"><?= i::__('Municípios realizados') ?><span v-if="opportunity.workplan_monitoringRequireNumberOfCities" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.numberOfCities)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.numberOfCities }}
             </div>
@@ -218,7 +218,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformNumberOfNeighborhoods && (editable || hasValue(proxy.executedNumberOfNeighborhoods))">
-            <label :for="`${vid}__executedNumberOfNeighborhoods`"><?= i::__('Bairros realizados') ?><span v-if="opportunity.workplan_monitoringRequireNumberOfNeighborhoods" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedNumberOfNeighborhoods`"><?= i::__('Bairros realizados') ?><span v-if="opportunity.workplan_monitoringRequireNumberOfNeighborhoods" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.numberOfNeighborhoods)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.numberOfNeighborhoods }}
             </div>
@@ -228,7 +228,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformMediationActions && (editable || hasValue(proxy.executedMediationActions))">
-            <label :for="`${vid}__executedMediationActions`"><?= i::__('Ações de mediação realizadas') ?><span v-if="opportunity.workplan_monitoringRequireMediationActions" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedMediationActions`"><?= i::__('Ações de mediação realizadas') ?><span v-if="opportunity.workplan_monitoringRequireMediationActions" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.mediationActions)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.mediationActions }}
             </div>
@@ -238,7 +238,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformRevenueType && (editable || hasExecutedRevenueType)">
-            <label :for="`${vid}__executedRevenueType`"><?= i::__('Tipo de receita executada') ?><span v-if="opportunity.workplan_monitoringRequireRevenueType" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedRevenueType`"><?= i::__('Tipo de receita executada') ?><span v-if="opportunity.workplan_monitoringRequireRevenueType" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="plannedRevenueType.length > 0" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <mc-tag-list :tags="plannedRevenueType" :labels="revenueTypeOptions" classes="opportunity__background" :editable="false"></mc-tag-list>
@@ -252,7 +252,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformCommercialUnits && (editable || hasValue(proxy.executedCommercialUnits))">
-            <label :for="`${vid}__executedCommercialUnits`"><?= i::__('Unidades comercializadas') ?><span v-if="opportunity.workplan_monitoringRequireCommercialUnits" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedCommercialUnits`"><?= i::__('Unidades comercializadas') ?><span v-if="opportunity.workplan_monitoringRequireCommercialUnits" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.commercialUnits)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.commercialUnits }}
             </div>
@@ -262,7 +262,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformCommercialUnits && (editable || hasValue(proxy.executedUnitPrice))">
-            <label :for="`${vid}__executedUnitPrice`"><?= i::__('Valor unitário praticado (R$)') ?><span v-if="opportunity.workplan_monitoringRequireUnitPrice" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedUnitPrice`"><?= i::__('Valor unitário praticado (R$)') ?><span v-if="opportunity.workplan_monitoringRequireUnitPrice" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.unitPrice)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ convertToCurrency(delivery.unitPrice) }}
             </div>
@@ -281,7 +281,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformPaidStaffByRole && (editable || (executedPaidStaffByRole && executedPaidStaffByRole.length > 0))">
-            <label :for="`${vid}__executedPaidStaffByRole`"><?= i::__('Pessoas remuneradas por função (executado)') ?><span v-if="opportunity.workplan_monitoringRequirePaidStaffByRole" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedPaidStaffByRole`"><?= i::__('Pessoas remuneradas por função (executado)') ?><span v-if="opportunity.workplan_monitoringRequirePaidStaffByRole" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="plannedPaidStaffByRole.length > 0" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <ul>
@@ -343,7 +343,7 @@ $this->import('
 
         <!-- Composição da equipe por gênero (executado) -->
         <div class="field" v-if="opportunity.workplan_monitoringInformTeamComposition && (editable || hasExecutedGenderData)">
-            <label><?= i::__('Composição da equipe por gênero (executado)') ?><span v-if="opportunity.workplan_monitoringRequireTeamCompositionGender" class="required">obrigatório*</span></label>
+            <label><?= i::__('Composição da equipe por gênero (executado)') ?><span v-if="opportunity.workplan_monitoringRequireTeamCompositionGender" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="plannedTeamCompositionGender" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <?= i::__('Mulher cisg.') ?>: {{ plannedTeamCompositionGender.cisgenderWoman || 0 }},
@@ -405,7 +405,7 @@ $this->import('
 
         <!-- Composição da equipe por raça/cor (executado) -->
         <div class="field" v-if="opportunity.workplan_monitoringInformTeamComposition && (editable || hasExecutedRaceData)">
-            <label><?= i::__('Composição da equipe por raça/cor (executado)') ?><span v-if="opportunity.workplan_monitoringRequireTeamCompositionRace" class="required">obrigatório*</span></label>
+            <label><?= i::__('Composição da equipe por raça/cor (executado)') ?><span v-if="opportunity.workplan_monitoringRequireTeamCompositionRace" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="plannedTeamCompositionRace" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <?= i::__('Branca') ?>: {{ plannedTeamCompositionRace.white || 0 }},
@@ -460,7 +460,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformCommunityCoauthors && (editable || hasValue(proxy.executedHasCommunityCoauthors) || proxy.executedCommunityCoauthorsDetail)">
-            <label :for="`${vid}__executedHasCommunityCoauthors`"><?= i::__('Houve coautoria/coexecução com comunidades/coletivos?') ?><span v-if="opportunity.workplan_monitoringRequireHasCommunityCoauthors" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedHasCommunityCoauthors`"><?= i::__('Houve coautoria/coexecução com comunidades/coletivos?') ?><span v-if="opportunity.workplan_monitoringRequireHasCommunityCoauthors" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.hasCommunityCoauthors)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ booleanOptions[delivery.hasCommunityCoauthors] ?? delivery.hasCommunityCoauthors }}
             </div>
@@ -473,7 +473,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformCommunityCoauthors && proxy.executedHasCommunityCoauthors === 'true' && (editable || proxy.executedCommunityCoauthorsDetail)">
-            <label :for="`${vid}__executedCommunityCoauthorsDetail`"><?= i::__('Descreva a coautoria/coexecução realizada') ?><span v-if="opportunity.workplan_monitoringRequireCommunityCoauthorsDetail" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedCommunityCoauthorsDetail`"><?= i::__('Descreva a coautoria/coexecução realizada') ?><span v-if="opportunity.workplan_monitoringRequireCommunityCoauthorsDetail" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="delivery.communityCoauthorsDetail" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.communityCoauthorsDetail }}
             </div>
@@ -483,7 +483,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformTransInclusion && (editable || hasValue(proxy.executedHasTransInclusionStrategy) || proxy.executedTransInclusionActions)">
-            <label :for="`${vid}__executedHasTransInclusionStrategy`"><?= i::__('Houve estratégias executadas de inclusão Trans e Travestis?') ?><span v-if="opportunity.workplan_monitoringRequireHasTransInclusionStrategy" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedHasTransInclusionStrategy`"><?= i::__('Houve estratégias executadas de inclusão Trans e Travestis?') ?><span v-if="opportunity.workplan_monitoringRequireHasTransInclusionStrategy" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.hasTransInclusionStrategy)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ booleanOptions[delivery.hasTransInclusionStrategy] ?? delivery.hasTransInclusionStrategy }}
             </div>
@@ -496,7 +496,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformTransInclusion && proxy.executedHasTransInclusionStrategy === 'true' && (editable || proxy.executedTransInclusionActions)">
-            <label :for="`${vid}__executedTransInclusionActions`"><?= i::__('Quais ações foram executadas?') ?><span v-if="opportunity.workplan_monitoringRequireTransInclusionActions" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedTransInclusionActions`"><?= i::__('Quais ações foram executadas?') ?><span v-if="opportunity.workplan_monitoringRequireTransInclusionActions" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="delivery.transInclusionActions" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.transInclusionActions }}
             </div>
@@ -506,7 +506,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformAccessibilityPlan && (editable || hasValue(proxy.executedHasAccessibilityPlan) || hasExecutedExpectedAccessibilityMeasures)">
-            <label :for="`${vid}__executedHasAccessibilityPlan`"><?= i::__('Houve medidas de acessibilidade executadas?') ?><span v-if="opportunity.workplan_monitoringRequireHasAccessibilityPlan" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedHasAccessibilityPlan`"><?= i::__('Houve medidas de acessibilidade executadas?') ?><span v-if="opportunity.workplan_monitoringRequireHasAccessibilityPlan" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.hasAccessibilityPlan)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ booleanOptions[delivery.hasAccessibilityPlan] ?? delivery.hasAccessibilityPlan }}
             </div>
@@ -519,7 +519,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformAccessibilityPlan && proxy.executedHasAccessibilityPlan === 'true' && (editable || hasExecutedExpectedAccessibilityMeasures)">
-            <label :for="`${vid}__executedExpectedAccessibilityMeasures`"><?= i::__('Quais medidas de acessibilidade foram executadas?') ?><span v-if="opportunity.workplan_monitoringRequireExpectedAccessibilityMeasures" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedExpectedAccessibilityMeasures`"><?= i::__('Quais medidas de acessibilidade foram executadas?') ?><span v-if="opportunity.workplan_monitoringRequireExpectedAccessibilityMeasures" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="plannedExpectedAccessibilityMeasures.length > 0" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <mc-tag-list :tags="plannedExpectedAccessibilityMeasures" :labels="accessibilityPlanOptions" classes="opportunity__background" :editable="false"></mc-tag-list>
@@ -533,7 +533,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformEnvironmentalPractices && (editable || hasValue(proxy.executedHasEnvironmentalPractices) || proxy.executedEnvironmentalPracticesDescription)">
-            <label :for="`${vid}__executedHasEnvironmentalPractices`"><?= i::__('Houve medidas ou práticas socioambientais executadas?') ?><span v-if="opportunity.workplan_monitoringRequireHasEnvironmentalPractices" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedHasEnvironmentalPractices`"><?= i::__('Houve medidas ou práticas socioambientais executadas?') ?><span v-if="opportunity.workplan_monitoringRequireHasEnvironmentalPractices" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.hasEnvironmentalPractices)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ booleanOptions[delivery.hasEnvironmentalPractices] ?? delivery.hasEnvironmentalPractices }}
             </div>
@@ -546,7 +546,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformEnvironmentalPractices && proxy.executedHasEnvironmentalPractices === 'true' && (editable || proxy.executedEnvironmentalPracticesDescription)">
-            <label :for="`${vid}__executedEnvironmentalPracticesDescription`"><?= i::__('Quais práticas socioambientais foram executadas?') ?><span v-if="opportunity.workplan_monitoringRequireEnvironmentalPracticesDescription" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedEnvironmentalPracticesDescription`"><?= i::__('Quais práticas socioambientais foram executadas?') ?><span v-if="opportunity.workplan_monitoringRequireEnvironmentalPracticesDescription" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="delivery.environmentalPracticesDescription" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ delivery.environmentalPracticesDescription }}
             </div>
@@ -556,7 +556,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformPressStrategy && (editable || hasValue(proxy.executedHasPressStrategy))">
-            <label :for="`${vid}__executedHasPressStrategy`"><?= i::__('Houve estratégia de relacionamento com a imprensa?') ?><span v-if="opportunity.workplan_monitoringRequireHasPressStrategy" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedHasPressStrategy`"><?= i::__('Houve estratégia de relacionamento com a imprensa?') ?><span v-if="opportunity.workplan_monitoringRequireHasPressStrategy" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.hasPressStrategy)" class="field__note">
                 <strong><?= i::__('Estratégia de imprensa prevista:') ?></strong> {{ booleanOptions[delivery.hasPressStrategy] ?? delivery.hasPressStrategy }}
             </div>
@@ -569,7 +569,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformExecutedCommunicationStrategies && (editable || proxy.executedCommunicationStrategies)">
-            <label :for="`${vid}__executedCommunicationStrategies`"><?= i::__('Estratégias de comunicação executadas') ?><span v-if="opportunity.workplan_monitoringRequireExecutedCommunicationStrategies" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedCommunicationStrategies`"><?= i::__('Estratégias de comunicação executadas') ?><span v-if="opportunity.workplan_monitoringRequireExecutedCommunicationStrategies" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.hasPressStrategy)" class="field__note">
                 <strong><?= i::__('Estratégia de imprensa prevista:') ?></strong> {{ booleanOptions[delivery.hasPressStrategy] ?? delivery.hasPressStrategy }}
             </div>
@@ -580,7 +580,7 @@ $this->import('
 
         <!-- Canais de comunicação executados -->
         <div class="field" v-if="opportunity.workplan_monitoringInformCommunicationChannels && (editable || executedCommunicationChannels.length > 0)">
-            <label :for="`${vid}__executedCommunicationChannels`"><?= i::__('Canais de comunicação utilizados (executado)') ?><span v-if="opportunity.workplan_monitoringRequireCommunicationChannels" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedCommunicationChannels`"><?= i::__('Canais de comunicação utilizados (executado)') ?><span v-if="opportunity.workplan_monitoringRequireCommunicationChannels" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="plannedCommunicationChannels.length > 0" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <mc-tag-list :tags="plannedCommunicationChannels" :labels="communicationChannelsOptions" classes="opportunity__background" :editable="false"></mc-tag-list>
@@ -594,7 +594,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformInnovation && (editable || hasValue(proxy.executedHasInnovationAction) || hasExecutedInnovationTypes)">
-            <label :for="`${vid}__executedHasInnovationAction`"><?= i::__('Houve ação de experimentação/inovação executada?') ?><span v-if="opportunity.workplan_monitoringRequireHasInnovationAction" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedHasInnovationAction`"><?= i::__('Houve ação de experimentação/inovação executada?') ?><span v-if="opportunity.workplan_monitoringRequireHasInnovationAction" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="hasValue(delivery.hasInnovationAction)" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong> {{ booleanOptions[delivery.hasInnovationAction] ?? delivery.hasInnovationAction }}
             </div>
@@ -607,7 +607,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformInnovation && proxy.executedHasInnovationAction === 'true' && (editable || hasExecutedInnovationTypes)">
-            <label :for="`${vid}__executedInnovationTypes`"><?= i::__('Quais tipos de experimentação/inovação foram executados?') ?><span v-if="opportunity.workplan_monitoringRequireInnovationTypes" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedInnovationTypes`"><?= i::__('Quais tipos de experimentação/inovação foram executados?') ?><span v-if="opportunity.workplan_monitoringRequireInnovationTypes" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="plannedInnovationTypes.length > 0" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <mc-tag-list :tags="plannedInnovationTypes" :labels="innovationTypeOptions" classes="opportunity__background" :editable="false"></mc-tag-list>
@@ -621,7 +621,7 @@ $this->import('
         </div>
 
         <div class="field" v-if="opportunity.workplan_monitoringInformDocumentationTypes && (editable || hasExecutedDocumentationTypes)">
-            <label :for="`${vid}__executedDocumentationTypes`"><?= i::__('Tipos de documentação produzida') ?><span v-if="opportunity.workplan_monitoringRequireDocumentationTypes" class="required">obrigatório*</span></label>
+            <label :for="`${vid}__executedDocumentationTypes`"><?= i::__('Tipos de documentação produzida') ?><span v-if="opportunity.workplan_monitoringRequireDocumentationTypes" class="required"><?= i::__('obrigatório') ?>*</span></label>
             <div v-if="plannedDocumentationTypes.length > 0" class="field__note">
                 <strong><?= i::__('Previsto:') ?></strong>
                 <mc-tag-list :tags="plannedDocumentationTypes" :labels="documentationTypeOptions" classes="opportunity__background" :editable="false"></mc-tag-list>

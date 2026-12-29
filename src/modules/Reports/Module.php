@@ -164,6 +164,13 @@ class Module extends \MapasCulturais\Module
 
         $app->view->localizeScript('reports', [
             'confirmDeleteChart' => i::__('Você tem certeza que deseja deletar esse gráfico?'),
+            'filterAll' => i::__('Mostrar todas'),
+            'filterDraft' => i::__('Somente em rascunho'),
+            'filterSent' => i::__('Somente enviadas'),
+            'filterInvalid' => i::__('Somente inválidas'),
+            'filterNotApproved' => i::__('Somente não selecionadas'),
+            'filterWaitlist' => i::__('Somente suplente'),
+            'filterApproved' => i::__('Somente Aprovados'),
         ]);
     }
 

@@ -2,7 +2,7 @@
   <div class="objeto-header">
     <h1><a href="{{event.singleUrl}}" rel='noopener noreferrer'>{{event.name}}</a></h1>
     <div class="objeto-header-actions">
-      <a class="btn btn-default icon icon-user" href="<?php echo $app->createUrl('panel', 'userManagement')?>/?userId={{event.owner.userId}}">Info</a>
+      <a class="btn btn-default icon icon-user" href="<?php echo $app->createUrl('panel', 'userManagement')?>/?userId={{event.owner.userId}}"><?= \MapasCulturais\i::__('Info') ?></a>
     </div>
   </div>
 

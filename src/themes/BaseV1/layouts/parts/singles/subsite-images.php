@@ -18,7 +18,7 @@
 
             <?php if($this->isEditable()): ?>
                 <a class="btn btn-default edit js-open-editbox" data-target="#editbox-change-logo" href="#" rel='noopener noreferrer'><?php \MapasCulturais\i::_e('Editar'); ?></a>
-                <div id="editbox-change-logo" class="js-editbox mc-right" title="Editar logo">
+                <div id="editbox-change-logo" class="js-editbox mc-right" title="<?= \MapasCulturais\i::esc_attr__('Editar logo') ?>">
                     <?php $this->ajaxUploader($entity, 'logo', 'image-src', 'div.logo img.js-logo-img', '', 'logo'); ?>
                 </div>
             <?php endif; ?>
@@ -45,7 +45,7 @@
 
             <?php if($this->isEditable()): ?>
                 <a class="btn btn-default edit js-open-editbox" data-target="#editbox-change-background" href="#" rel='noopener noreferrer'><?php \MapasCulturais\i::_e('Editar'); ?></a>
-                <div id="editbox-change-background" class="js-editbox mc-right" title="Editar Imagem de Fundo">
+                <div id="editbox-change-background" class="js-editbox mc-right" title="<?= \MapasCulturais\i::esc_attr__('Editar Imagem de Fundo') ?>">
                     <?php $this->ajaxUploader($entity, 'background', 'image-src', 'div.background img.js-background-img', '', 'background'); ?>
                 </div>
             <?php endif; ?>
@@ -74,7 +74,7 @@
 
             <?php if($this->isEditable()): ?>
                 <a class="btn btn-default edit js-open-editbox" data-target="#editbox-change-institute" href="#" rel='noopener noreferrer'><?php \MapasCulturais\i::_e('Editar'); ?></a>
-                <div id="editbox-change-institute" class="js-editbox mc-right" title="Editar Logo Instituição">
+                <div id="editbox-change-institute" class="js-editbox mc-right" title="<?= \MapasCulturais\i::esc_attr__('Editar Logo Instituição') ?>">
                     <?php $this->ajaxUploader($entity, 'institute', 'image-src', 'div.institute img.js-institute-img', '', 'institute'); ?>
                 </div>
             <?php endif; ?>
@@ -104,7 +104,7 @@
 
             <?php if($this->isEditable()): ?>
                 <a class="btn btn-default edit js-open-editbox" data-target="#editbox-change-share" href="#" rel='noopener noreferrer'><?php \MapasCulturais\i::_e('Editar'); ?></a>
-                <div id="editbox-change-share" class="js-editbox mc-right" title="Editar Logo Instituição">
+                <div id="editbox-change-share" class="js-editbox mc-right" title="<?= \MapasCulturais\i::esc_attr__('Editar Logo Instituição') ?>">
                     <?php $this->ajaxUploader($entity, 'share', 'image-src', 'div.share img.js-share-img', '', 'share'); ?>
                 </div>
             <?php endif; ?>
@@ -133,7 +133,7 @@
 
             <?php if($this->isEditable()): ?>
                 <a class="btn btn-default edit js-open-editbox" data-target="#editbox-change-favicon" href="#" rel='noopener noreferrer'><?php \MapasCulturais\i::_e('Editar'); ?></a>
-                <div id="editbox-change-favicon" class="js-editbox mc-right" title="Editar Favicon da Instalação">
+                <div id="editbox-change-favicon" class="js-editbox mc-right" title="<?= \MapasCulturais\i::esc_attr__('Editar Favicon da Instalação') ?>">
                     <?php $this->ajaxUploader($entity, 'favicon', 'image-src', 'div.favicon img.js-favicon-img', '', 'favicon',false,false,".ico/.icon/.jpg/.png"); ?>
                 </div>
             <?php endif; ?>

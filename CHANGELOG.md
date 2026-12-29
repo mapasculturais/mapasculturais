@@ -5,6 +5,11 @@ Todas as mudanças notáveis no projeto serão documentadas neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/)
 e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [UNRELEASED]
+
+### Correções
+- **Textos fixos sem tradução**: textos visíveis que estavam fixos em templates, componentes e scripts ("obrigatório" no plano de metas, "Tamanho máximo do arquivo", rótulos "Url", "Tipo" e "Tags", filtro de relatórios, avisos de prestação de contas, entre outros) passam a usar o catálogo de traduções, com as respectivas entradas em `es_ES`.
+
 ## [7.9.4] - 2026-12-29
 
 ### Correções

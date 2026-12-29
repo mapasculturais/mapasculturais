@@ -21,5 +21,5 @@ use MapasCulturais\i;
         <input type="file" :id="propId" class="mc-file__input" rel="newFile" name="newFile" :accept="accept" @change="setFile($event)">
     </label>
 
-    <small class="mc-file__field-rules">Tamanho máximo do arquivo: <strong>{{maxFileSize}}</strong></small>
+    <small class="mc-file__field-rules"><?= i::__('Tamanho máximo do arquivo:') ?> <strong>{{maxFileSize}}</strong></small>
 </div>

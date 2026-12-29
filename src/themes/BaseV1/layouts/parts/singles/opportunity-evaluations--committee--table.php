@@ -46,7 +46,7 @@ $em = $entity->evaluationMethodConfiguration;
                 <?php \MapasCulturais\i::_e("Inscrição");?>
             </th>
             <th ng-if="data.entity.registrationCategories" class="registration-option-col">
-                <mc-select placeholder="status" model="evaluationsFilters['registration:category']" data="data.registrationCategoriesToFilter"></mc-select>
+                <mc-select placeholder="<?= \MapasCulturais\i::esc_attr__('status') ?>" model="evaluationsFilters['registration:category']" data="data.registrationCategoriesToFilter"></mc-select>
             </th>
             <th class="registration-agents-col">
                 <?php \MapasCulturais\i::_e("Agentes");?>
@@ -70,7 +70,7 @@ $em = $entity->evaluationMethodConfiguration;
                 <span ng-if="data.evaluations.length === 1"><?php \MapasCulturais\i::_e("1 avaliação encontrada.");?></span>                
                 <span ng-if="data.evaluations.length > 1">{{data.evaluations.length}}
                     <span ng-if="data.evaluationsAPIMetadata.count > 0">
-                        <i> de {{ data.evaluationsAPIMetadata.count }}</i>
+                        <i> <?= \MapasCulturais\i::__('de') ?> {{ data.evaluationsAPIMetadata.count }}</i>
                     </span>
                  <?php \MapasCulturais\i::_e("Avaliações");?>
              </span>   

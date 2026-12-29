@@ -61,7 +61,7 @@ $arquivo_num = count($user->archivedProjects);
             <?php $this->part('panel-project', array('entity' => $entity)); ?>
         <?php endforeach; ?>
         <?php if(!$user->archivedProjects): ?>
-            <div class="alert info">Você não possui nenhum projeto arquivado.</div>
+            <div class="alert info"><?= i::__('Você não possui nenhum projeto arquivado.') ?></div>
         <?php endif; ?>
     </div>
     <!-- #arquivo-->

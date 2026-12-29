@@ -35,13 +35,13 @@
         };
 
         $scope.statuses = [
-            {value : 'all', title : 'Mostrar todas'},
-            {value : 'draft', title : 'Somente em rascunho'},
-            {value : 'send', title : 'Somente enviadas'},
-            {value : 'invalid', title : 'Somente inválidas'},
-            {value : 'notapproved', title : 'Somente não selecionadas'},
-            {value : 'waitlist', title : 'Somente suplente'},
-            {value : 'approved', title : 'Somente Aprovados'},
+            {value : 'all', title : MapasCulturais.gettext.reports['filterAll']},
+            {value : 'draft', title : MapasCulturais.gettext.reports['filterDraft']},
+            {value : 'send', title : MapasCulturais.gettext.reports['filterSent']},
+            {value : 'invalid', title : MapasCulturais.gettext.reports['filterInvalid']},
+            {value : 'notapproved', title : MapasCulturais.gettext.reports['filterNotApproved']},
+            {value : 'waitlist', title : MapasCulturais.gettext.reports['filterWaitlist']},
+            {value : 'approved', title : MapasCulturais.gettext.reports['filterApproved']},
         ];
 
         $scope.reportFilter = MapasCulturais.reportStatus;

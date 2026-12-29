@@ -64,6 +64,15 @@ class EvaluationMethod extends \MapasCulturais\EvaluationMethod {
             'confirmFinishTechnicalOpinion' => i::__("Você tem certeza que deseja finalizer o parecer técnico?\n\nApós a finalização não será mais possível modificar o parecer."),
             'confirmReopenAccountability' => i::__("Você tem certeza que deseja reabrir a prestação de contas?\n\nA abertura dos campos para edição deverá ser feita manualmente."),
             'confirmPublishResult' => i::__('ATENÇÃO, essa ação é irreversível! Você tem certeza que deseja publicar o resultado dessa inscrição?'),
+            'selectEvaluationAndStatus' => i::__('É necessário selecionar os campos Avaliação e Status'),
+            'evaluationsApplied' => i::__('Avaliações aplicadas com sucesso'),
+            'evaluationsNotApplied' => i::__('As avaliações não foram aplicadas.'),
+            'saved' => i::__('Salvo'),
+            'fieldOpened' => i::__('Campo aberto para edição'),
+            'fieldClosed' => i::__('Campo fechado para edição'),
+            'resultAlreadyPublished' => i::__('Resultado já publicado para essa prestação de contas.'),
+            'accountabilityReopened' => i::__('Prestação de contas reaberta.'),
+            'registrationResultPublished' => i::__('Resultado da inscrição publicado'),
         ]);
     }
 

@@ -52,7 +52,7 @@ $evaluation_url = $app->createUrl('registration', 'evaluation');
                 <span ng-if="data.evaluations.length === 1"><?php \MapasCulturais\i::_e("1 avaliação encontrada.");?></span>
                 <span ng-if="data.evaluations.length > 1">{{data.evaluations.length}}
                     <span ng-if="data.evaluationsAPIMetadata.count > 0">
-                        <i> de {{ data.evaluationsAPIMetadata.count }}</i>
+                        <i> <?= \MapasCulturais\i::__('de') ?> {{ data.evaluationsAPIMetadata.count }}</i>
                     </span>
                  <?php \MapasCulturais\i::_e("Avaliações");?>
              </span>                

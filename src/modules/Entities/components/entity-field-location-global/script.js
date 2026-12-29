@@ -2,6 +2,12 @@ app.component('entity-field-location-global', {
     template: $TEMPLATES['entity-field-location-global'],
     emits: [],
 
+    setup() {
+        // os textos estão localizados no arquivo texts.php deste componente
+        const text = Utils.getTexts('entity-field-location-global');
+        return { text };
+    },
+
     props: {
         entity: {
             type: Entity,
@@ -208,11 +214,11 @@ app.component('entity-field-location-global', {
                 }
                 const ft = this.configs?.fieldType;
                 const msgMap = {
-                    'agent-owner-field': 'Vincule um agente primeiro',
-                    'agent-collective-field': 'Vincule um agente coletivo primeiro',
-                    'space-field': 'Vincule um espaço primeiro',
+                    'agent-owner-field': this.text('Vincule um agente primeiro'),
+                    'agent-collective-field': this.text('Vincule um agente coletivo primeiro'),
+                    'space-field': this.text('Vincule um espaço primeiro'),
                 };
-                this.feedback = msgMap[ft] || 'Vincule a entidade requerida primeiro';
+                this.feedback = msgMap[ft] || this.text('Vincule a entidade requerida primeiro');
             }
         },
     },

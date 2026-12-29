@@ -21,7 +21,7 @@ if ($registration['to'] instanceof DateTime) {
     <div class="objeto-meta">
         <?php $this->applyTemplateHook('panel-new-fields-before', 'begin', [$entity]); ?>
         <?php $this->applyTemplateHook('panel-new-fields-before', 'end'); ?>
-        <div> <span class="label">Tipo:</span> <?php echo $entity->type->name ?> </div>
+        <div> <span class="label"><?= \MapasCulturais\i::__('Tipo') ?>:</span> <?php echo $entity->type->name ?> </div>
         <br>
 
         <?php if (is_array($registration) && ($registration['from'] || $registration['to'])) : ?>
@@ -45,7 +45,7 @@ if ($registration['to'] instanceof DateTime) {
 
         <div><span class="label"><?php \MapasCulturais\i::_e("Organização:"); ?></span> <?php echo $entity->owner->name; ?></div>
         <?php if ($entity->originSiteUrl) : ?>
-            <div><span class="label">Url: </span> <?php echo $entity->originSiteUrl; ?></div>
+            <div><span class="label"><?= \MapasCulturais\i::__('URL') ?>: </span> <?php echo $entity->originSiteUrl; ?></div>
         <?php endif; ?>
     </div>
     <div class="entity-actions">

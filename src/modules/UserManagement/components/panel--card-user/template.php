@@ -32,7 +32,7 @@ $this->import('
     <template #subtitle>
         <?php $this->applyComponentHook('subtitle', 'begin') ?>
         <slot v-if="global.showIds[entity.__objectType]" name="subtitle" :entity="entity">
-            <code>ID: {{entity.id}}</code>
+            <code><?= i::__('ID') ?>: {{entity.id}}</code>
         </slot>
         <?php $this->applyComponentHook('subtitle', 'end') ?>
     </template>

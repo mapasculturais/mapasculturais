@@ -95,7 +95,7 @@ $this->import('
                         <template #body>
                             <div class="grid-12">
                                 <link-opportunity :entity="entity" editable class="col-12"></link-opportunity>
-                                <entity-owner :entity="entity" classes="col-12" title="Publicado por" editable></entity-owner>
+                                <entity-owner :entity="entity" classes="col-12" title="<?= i::esc_attr__('Publicado por') ?>" editable></entity-owner>
                                 <entity-admins :entity="entity" classes="col-12" editable></entity-admins>
                                 <entity-related-agents :entity="entity" classes="col-12" title="<?php i::esc_attr_e('Agentes Relacionados'); ?>" editable></entity-related-agents>
                                 <entity-seals :entity="entity" :editable="entity.currentUserPermissions?.createSealRelation" classes="col-12" title="<?php i::esc_attr_e('Verificações'); ?>"></entity-seals>

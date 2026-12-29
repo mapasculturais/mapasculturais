@@ -52,7 +52,7 @@ use MapasCulturais\i;
                     <?php i::_e("Inscrição"); ?>
                 </th>
                 <th ng-show="data.registrationTableColumns.category" ng-if="data.entity.registrationCategories" class="registration-option-col" title="{{data.registrationCategory}}">
-                    <mc-select class="left transparent-placeholder" placeholder="status" model="registrationsFilters['category']" data="data.registrationCategoriesToFilter" title="{{data.registrationCategory}}"></mc-select>
+                    <mc-select class="left transparent-placeholder" placeholder="<?= i::esc_attr__('status') ?>" model="registrationsFilters['category']" data="data.registrationCategoriesToFilter" title="{{data.registrationCategory}}"></mc-select>
                 </th>
                 <th ng-repeat="field in data.opportunitySelectFields" ng-show="data.registrationTableColumns[field.fieldName]" class="registration-option-col">
                     <mc-select class="left transparent-placeholder" placeholder="{{field.title}}" model="registrationsFilters[field.fieldName]" data="field.options" title="{{field.title}}"></mc-select>
@@ -67,7 +67,7 @@ use MapasCulturais\i;
                     <?php i::_e("Avaliação"); ?>
                 </th>
                 <th ng-show="data.registrationTableColumns.status" class="registration-status-col">
-                    <mc-select placeholder="Status" model="registrationsFilters['status']" data="data.registrationStatusesToFilter"></mc-select>
+                    <mc-select placeholder="<?= i::esc_attr__('Status') ?>" model="registrationsFilters['status']" data="data.registrationStatusesToFilter"></mc-select>
                 </th>
 
                 <?php $this->applyTemplateHook('registration-list-header', 'end'); ?>
@@ -80,7 +80,7 @@ use MapasCulturais\i;
                 <span ng-if="!usingRegistrationsFilters() && data.registrationsAPIMetadata.count === 1"><?php i::_e("1 inscrição."); ?></span>
                 <span ng-if="usingRegistrationsFilters() && data.registrationsAPIMetadata.count === 1"><?php i::_e("1 inscrição encontrada com os filtros selecionados."); ?></span>
                 <span ng-if="!usingRegistrationsFilters() && data.registrationsAPIMetadata.count > 1">
-                    {{data.registrations.length}} <i> de {{ data.registrationsAPIMetadata.count }}</i> <?php i::_e("inscrições."); ?>
+                    {{data.registrations.length}} <i> <?= i::__('de') ?> {{ data.registrationsAPIMetadata.count }}</i> <?php i::_e("inscrições."); ?>
                     <?php if ($entity->registrationLimit > 0) : ?>
                         | <?php i::_e("Número máximo de vagas na oportunidade:"); ?> <?php echo $entity->registrationLimit; ?>
                     <?php endif; ?>
@@ -91,7 +91,7 @@ use MapasCulturais\i;
                     </div>
                     <div ng-if="data.registrations.length >= 1 ">
                         <strong> {{ data.registrations.length }} </strong>
-                        <span ng-if="data.registrationsAPIMetadata.count > 1"> de {{ data.registrationsAPIMetadata.count }}</i> </span>
+                        <span ng-if="data.registrationsAPIMetadata.count > 1"> <?= i::__('de') ?> {{ data.registrationsAPIMetadata.count }}</i> </span>
                         <span ng-if="data.registrations.length === 1"> <?php i::_e("inscrição encontrada"); ?> </span>
                         <span ng-if="data.registrations.length > 1"> <?php i::_e("inscrições encontradas"); ?> </span>
                         <?php i::_e(" com os filtros selecionados."); ?>

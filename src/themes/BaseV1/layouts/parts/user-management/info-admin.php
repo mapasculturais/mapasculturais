@@ -112,7 +112,7 @@ use MapasCulturais\i;
           <td style="width: 30%;">
             <a class="btn btn-small btn-danger js-confirm-before-go icon icon-minus" ng-if="usr.removeRoleUrl"
               data-confirm-text="<?php \MapasCulturais\i::esc_attr_e('Você tem certeza que deseja remover este usuário da lista'); ?>" 
-              href="{{usr.removeRoleUrl}}" title="remover do papel"> <?php \MapasCulturais\i::_e('Excluir'); ?>
+              href="{{usr.removeRoleUrl}}" title="<?= i::esc_attr__('remover do papel') ?>"> <?php \MapasCulturais\i::_e('Excluir'); ?>
             </a>
           </td>
         </tr>
