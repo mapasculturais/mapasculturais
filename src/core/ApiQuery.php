@@ -3577,7 +3577,9 @@ class ApiQuery {
             } elseif (strtolower($key) == '@keyword') {
                 $this->_keyword = $value;
             } elseif (strtolower($key) == '@permissionsuser') {
-                $this->_permissionsUser = $value;
+                if ($this->canFilterByPermissionsOf($value)) {
+                    $this->_permissionsUser = $value;
+                }
             } elseif (strtolower($key) == '@permissions') {
                 $this->_addFilterByPermissions($value);
             } elseif (strtolower($key) == '@seals') {
@@ -3645,6 +3647,32 @@ class ApiQuery {
 
     protected function _setPermissionsUser($value) {
         $this->_permissionsUser = $value;
+    }
+
+    /**
+     * Informa se o usuário logado pode filtrar pelas permissões do usuário informado em `@permissionsUser`
+     *
+     * O parâmetro vem da requisição e troca o usuário usado no filtro de permissão. A gestão de usuários
+     * depende dele para os administradores; de qualquer outra pessoa é ignorado e a consulta segue com as
+     * permissões do usuário logado. Um saasAdmin não tem filtro, por isso só outro saasAdmin pode informá-lo.
+     *
+     * @param string $user_id
+     * @return bool
+     */
+    protected function canFilterByPermissionsOf($user_id) {
+        $app = App::i();
+
+        if ($user_id === (string) $app->user->id || $app->user->is('saasAdmin')) {
+            return true;
+        }
+
+        if (!$app->user->is('admin') || !ctype_digit($user_id)) {
+            return false;
+        }
+
+        $target_user = $app->repo('User')->find($user_id);
+
+        return $target_user && !$target_user->is('saasAdmin');
     }
 
     /**
