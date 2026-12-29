@@ -839,7 +839,15 @@ class Opportunity extends EntityController {
 
         if ($opportunity->canUser('@control')) {
             if(isset($this->data['@evaluationId'])) {
-                $users = [$this->data['@evaluationId']];
+                $evaluation_id = $this->data['@evaluationId'];
+
+                // the value goes straight into the SQL: only user ids are allowed
+                if(!is_scalar($evaluation_id) || !preg_match('#^\d+(,\d+)*$#D', (string) $evaluation_id)) {
+                    $this->apiErrorResponse('parameter @evaluationId is invalid');
+                    return;
+                }
+
+                $users = [$evaluation_id];
             }else {
                 $users = implode(',', array_map(function ($el){ return $el['user']; }, $committee));
             }
@@ -866,6 +874,13 @@ class Opportunity extends EntityController {
 
         if(isset($this->data['@filterStatus'])){
             $filter = $this->data['@filterStatus'];
+
+            // the value goes straight into the SQL: only the known options and status numbers are allowed
+            if(!is_scalar($filter) || !preg_match('#^(all|pending|-?\d{1,4})$#D', (string) $filter)) {
+                $this->apiErrorResponse('parameter @filterStatus is invalid');
+                return;
+            }
+
             if($filter != 'all') {
                 if($filter === 'pending') {
                     $complement_where = "evaluation_id IS NULL AND ";
@@ -924,20 +939,23 @@ class Opportunity extends EntityController {
         ];
 
         foreach($this->data as $k => $v){
-            if(strtolower(substr($k, 0, 13)) === 'registration:'){
+            if(strtolower(substr($k, 0, 13)) === 'registration:' && strtolower(substr($k, 13)) !== '@permissionsuser'){
                 $rdata[substr($k, 13)] = $v;
             }
         }
       
-        if(isset($this->data['valuer:id'])){
+        $permissions_user = null;
+        if($opportunity->canUser('@control') && isset($this->data['valuer:id'])){
             if(preg_match('#EQ\( *(\d+) *\)#', $this->data['valuer:id'], $matches)) {
                 $valuer_id = $matches[1];
                 $valuer = $app->repo("Agent")->find($valuer_id);
-                $rdata['@permissionsuser'] = $valuer->userId;
+                if ($valuer) {
+                    $permissions_user = $valuer->userId;
+                }
             }
         }
 
-        $registrations_query = new ApiQuery('MapasCulturais\Entities\Registration', $rdata);
+        $registrations_query = new ApiQuery('MapasCulturais\Entities\Registration', $rdata, permissions_user: $permissions_user);
 
         $registration_ids = implode(",", $registrations_query->findIds() ?: [-1]);
 
