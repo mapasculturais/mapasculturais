@@ -860,20 +860,23 @@ class Opportunity extends EntityController {
         ];
 
         foreach($this->data as $k => $v){
-            if(strtolower(substr($k, 0, 13)) === 'registration:'){
+            if(strtolower(substr($k, 0, 13)) === 'registration:' && strtolower(substr($k, 13)) !== '@permissionsuser'){
                 $rdata[substr($k, 13)] = $v;
             }
         }
       
-        if(isset($this->data['valuer:id'])){
+        $permissions_user = null;
+        if($opportunity->canUser('@control') && isset($this->data['valuer:id'])){
             if(preg_match('#EQ\( *(\d+) *\)#', $this->data['valuer:id'], $matches)) {
                 $valuer_id = $matches[1];
                 $valuer = $app->repo("Agent")->find($valuer_id);
-                $rdata['@permissionsuser'] = $valuer->userId;
+                if ($valuer) {
+                    $permissions_user = $valuer->userId;
+                }
             }
         }
 
-        $registrations_query = new ApiQuery('MapasCulturais\Entities\Registration', $rdata);
+        $registrations_query = new ApiQuery('MapasCulturais\Entities\Registration', $rdata, permissions_user: $permissions_user);
 
         $registration_ids = implode(",", $registrations_query->findIds() ?: [-1]);
 
