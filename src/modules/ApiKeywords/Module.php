@@ -213,7 +213,7 @@ class Module extends \MapasCulturais\Module {
             FROM registration r
                 JOIN pcache p ON p.object_type = :type AND p.object_id = r.id
             WHERE p.user_id = :user AND p.action IN ('view', 'viewUserEvaluation')", [
-                'type' => Registration::getPCacheObjectType(),
+                'type' => Registration::class,
                 'user' => $app->user->id,
             ]);
 
