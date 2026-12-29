@@ -212,8 +212,16 @@ class Module extends \MapasCulturais\Module {
             SELECT DISTINCT r.opportunity_id
             FROM registration r
                 JOIN pcache p ON p.object_type = :type AND p.object_id = r.id
-            WHERE p.user_id = :user AND p.action IN ('view', 'viewUserEvaluation')", [
+            WHERE p.user_id = :user AND p.action IN ('view', 'viewUserEvaluation')
+            UNION
+            SELECT DISTINCT ar.object_id
+            FROM agent_relation ar
+                JOIN agent a ON a.id = ar.agent_id
+            WHERE ar.object_type = :opp_type
+                AND a.user_id = :user
+                AND (ar.has_control = true OR ar.type = 'support')", [
                 'type' => Registration::class,
+                'opp_type' => Opportunity::class,
                 'user' => $app->user->id,
             ]);
 
