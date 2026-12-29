@@ -11,6 +11,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Segurança: dados pessoais protegidos na busca de inscrições**: pela busca, era possível descobrir se um CPF ou CNPJ pertencia a uma pessoa inscrita, mesmo sem ter acesso a esses dados. Agora a busca por documento só funciona para quem já pode vê-lo, como a própria pessoa inscrita e a gestão do edital.
 - **Segurança: avaliações protegidas**: cada pessoa avaliadora recebe apenas as próprias avaliações nas consultas ao sistema. Quem administra a oportunidade continua com acesso a todas.
 - **Segurança: notificações e chaves de aplicativos**: cada pessoa só tem acesso às próprias notificações e às chaves dos próprios aplicativos.
+- **Segurança: fases subsequentes protegidas no acompanhamento da inscrição**: ao abrir uma inscrição, a página enviava no navegador dados de fases posteriores às quais a pessoa avaliadora não tinha acesso — incluindo campos preenchidos e nomes de arquivos anexados — mesmo antes da publicação. Agora cada pessoa recebe apenas as fases que tem permissão para ver e a serialização da inscrição não libera dados privados sem permissão e publicação. Falha reportada por Leo Trujillo.
+- **Segurança: impressão da inscrição protegida por permissão**: a rota de impressão da inscrição passa a exigir permissão de visualização e a incluir apenas as fases autorizadas.
 
 ## [7.0.9] - 2026-11-19
 ### Melhorias
