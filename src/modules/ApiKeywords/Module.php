@@ -3,6 +3,8 @@
 namespace ApiKeywords;
 
 use MapasCulturais\App;
+use MapasCulturais\Entities\Opportunity;
+use MapasCulturais\Entities\Registration;
 
 class Module extends \MapasCulturais\Module {
     public function register() {
@@ -10,6 +12,7 @@ class Module extends \MapasCulturais\Module {
 
     public function _init() {
         $app = App::i();
+        $self = $this;
 
         $format_doc = function ($documento) {
             $documento = preg_replace('#[^\d]*#', '', $documento);
@@ -39,10 +42,17 @@ class Module extends \MapasCulturais\Module {
             }
         });
 
-        $app->hook('repo(Registration).getIdsByKeywordDQL.where', function (&$where, $keyword) use ($format_doc) {
+        $app->hook('repo(Registration).getIdsByKeywordDQL.where', function (&$where, $keyword) use ($format_doc, $self) {
             if ($doc = $format_doc($keyword)) {
-                $doc2 = trim(str_replace(['%', '.', '/', '-'], '', $keyword));
-                $where .= " OR doc.value = '$doc' OR doc.value = '$doc2'";
+                $doc2 = preg_replace('#[^\d]#', '', $keyword);
+                $doc_where = "doc.value = '$doc' OR doc.value = '$doc2'";
+
+                // sem isso a busca confirmaria dados privados que o usuário não pode ver
+                if ($condition = $self->getRegistrationPrivateDataCondition()) {
+                    $doc_where = "($doc_where) AND ($condition)";
+                }
+
+                $where .= " OR ($doc_where)";
             }
         });
 
@@ -85,5 +95,123 @@ class Module extends \MapasCulturais\Module {
             $where .= " OR unaccent(lower(m.value)) LIKE unaccent(lower(:keyword))";
             $where .= " OR unaccent(lower(sp.name)) LIKE unaccent(lower(:keyword))";
         });
+    }
+
+    /**
+     * Condição DQL das inscrições cujos dados privados dos agentes o usuário logado pode ver
+     *
+     * Usa os aliases da busca por palavra-chave das inscrições: `e` (inscrição) e `o` (agente responsável).
+     *
+     * @return string|null null quando não há restrição
+     */
+    public function getRegistrationPrivateDataCondition(): ?string {
+        $app = App::i();
+        $user = $app->user;
+
+        if ($user->is('saasAdmin')) {
+            return null;
+        }
+
+        if ($user->is('guest')) {
+            return '1 = 0';
+        }
+
+        $user_id = (int) $user->id;
+
+        // responsável pela inscrição e quem controla a inscrição, o agente responsável ou um agente relacionado
+        $conditions = [
+            "IDENTITY(o.user) = {$user_id}",
+            "EXISTS (
+                SELECT kw_rpc.id FROM MapasCulturais\\Entities\\RegistrationPermissionCache kw_rpc
+                WHERE IDENTITY(kw_rpc.owner) = e.id AND kw_rpc.userId = {$user_id} AND kw_rpc.action = '@control'
+            )",
+            "EXISTS (
+                SELECT kw_apc.id FROM MapasCulturais\\Entities\\AgentPermissionCache kw_apc
+                WHERE IDENTITY(kw_apc.owner) = o.id AND kw_apc.userId = {$user_id} AND kw_apc.action = '@control'
+            )",
+            "EXISTS (
+                SELECT kw_rel.id FROM MapasCulturais\\Entities\\RegistrationAgentRelation kw_rel
+                JOIN kw_rel.agent kw_agent
+                WHERE IDENTITY(kw_rel.owner) = e.id AND (
+                    IDENTITY(kw_agent.user) = {$user_id} OR
+                    EXISTS (
+                        SELECT kw_rapc.id FROM MapasCulturais\\Entities\\AgentPermissionCache kw_rapc
+                        WHERE IDENTITY(kw_rapc.owner) = kw_agent.id AND kw_rapc.userId = {$user_id} AND kw_rapc.action = '@control'
+                    )
+                )
+            )",
+        ];
+
+        // administradores não dependem do cache de permissões: controlam as inscrições dos seus subsites
+        foreach ($user->roles as $role) {
+            if (in_array($role->name, ['admin', 'superAdmin'])) {
+                $conditions[] = $role->subsiteId ? 'e._subsiteId = ' . (int) $role->subsiteId : 'e._subsiteId IS NULL';
+            }
+        }
+
+        if ($opportunity_ids = $this->getOpportunityIdsWithVisiblePrivateData()) {
+            $conditions[] = 'IDENTITY(e.opportunity) IN (' . implode(',', $opportunity_ids) . ')';
+        }
+
+        return implode("\n OR ", $conditions);
+    }
+
+    /**
+     * Ids das oportunidades em que o usuário logado pode ver os dados privados dos agentes inscritos: as que ele
+     * controla ou dá suporte e as que exibem o resumo dos agentes aos avaliadores
+     *
+     * @return int[]
+     */
+    protected function getOpportunityIdsWithVisiblePrivateData(): array {
+        $app = App::i();
+
+        $ids = $app->em->getConnection()->fetchFirstColumn("
+            SELECT DISTINCT r.opportunity_id
+            FROM registration r
+                JOIN pcache p ON p.object_type = :type AND p.object_id = r.id
+            WHERE p.user_id = :user AND p.action IN ('view', 'viewUserEvaluation')
+            UNION
+            SELECT DISTINCT ar.object_id
+            FROM agent_relation ar
+                JOIN agent a ON a.id = ar.agent_id
+            WHERE ar.object_type = :opp_type
+                AND a.user_id = :user
+                AND (ar.has_control = true OR ar.type = 'support')", [
+                'type' => Registration::class,
+                'opp_type' => Opportunity::class,
+                'user' => $app->user->id,
+            ]);
+
+        // a listagem de avaliações faz a consulta com o controle de acesso desligado, quando o canUser sempre permite
+        $disabled_count = 0;
+        while (!$app->isAccessControlEnabled()) {
+            $app->enableAccessControl();
+            $disabled_count++;
+        }
+
+        try {
+            return array_values(array_filter(array_map('intval', $ids), function ($id) use ($app) {
+                $opportunity = $app->repo('Opportunity')->find($id);
+
+                return $opportunity && (
+                    $this->isAgentsSummaryVisible($opportunity) ||
+                    $opportunity->canUser('@control') ||
+                    $opportunity->canUser('support')
+                );
+            }));
+        } finally {
+            while ($disabled_count-- > 0) {
+                $app->disableAccessControl();
+            }
+        }
+    }
+
+    /**
+     * Mesma regra de Registration::canSee('agentsSummary')
+     */
+    protected function isAgentsSummaryVisible(Opportunity $opportunity): bool {
+        $fields = (array) $opportunity->avaliableEvaluationFields;
+
+        return in_array($fields['agentsSummary'] ?? false, [true, 'true'], true);
     }
 }
