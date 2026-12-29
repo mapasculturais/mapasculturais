@@ -467,13 +467,17 @@ class ApiQuery {
     public $__cacheTLS;
     public $__useDQLCache;
     
-    public function __construct($entity_class_name, $api_params, $is_subsite_filter = false, $select_all = false, $disable_access_control = false, $parentQuery = null) {
+    public function __construct($entity_class_name, $api_params, $is_subsite_filter = false, $select_all = false, $disable_access_control = false, $parentQuery = null, $permissions_user = null) {
         if($disable_access_control){
             $this->_accessControlEnabled = false;
         }
 
         if($parentQuery){
             $this->parentQuery = $parentQuery;
+        }
+
+        if($permissions_user !== null){
+            $this->_permissionsUser = $permissions_user;
         }
 
         $this->_subsiteId = $is_subsite_filter;
@@ -988,6 +992,8 @@ class ApiQuery {
             }
         }
 
+        App::i()->applyHookBoundTo($this, "{$this->hookPrefix}.where", [&$where]);
+
         return $where;
     }
 
@@ -1164,6 +1170,14 @@ class ApiQuery {
                     }
                     $entity['location']->latitude = 0;
                     $entity['location']->longitude = 0;
+                }
+            }
+
+            if($this->permissionCacheClassName && !($permissions[$entity[$this->pk]] ?? false)){
+                foreach(['agentsData', '_spaceData'] as $snapshot){
+                    if(isset($entity[$snapshot])){
+                        $entity[$snapshot] = [];
+                    }
                 }
             }
 
@@ -2791,7 +2805,9 @@ class ApiQuery {
             } elseif (strtolower($key) == '@keyword') {
                 $this->_keyword = $value;
             } elseif (strtolower($key) == '@permissionsuser') {
-                $this->_permissionsUser = $value;
+                if ($this->canFilterByPermissionsOf($value)) {
+                    $this->_permissionsUser = $value;
+                }
             } elseif (strtolower($key) == '@permissions') {
                 $this->_addFilterByPermissions($value);
             } elseif (strtolower($key) == '@seals') {
@@ -2822,7 +2838,9 @@ class ApiQuery {
             }
         }
         
-        if($class::isPrivateEntity() && !isset($this->apiParams['@permissions'])){
+        // Private entities must always filter by permission. Covers missing,
+        // empty, "0" and whitespace @permissions (trim makes _addFilter no-op).
+        if($class::isPrivateEntity() && !$this->_filteringByPermissions){
             $this->_addFilterByPermissions('view');
         }
     }
@@ -2845,6 +2863,32 @@ class ApiQuery {
 
     protected function _setPermissionsUser($value) {
         $this->_permissionsUser = $value;
+    }
+
+    /**
+     * Informa se o usuário logado pode filtrar pelas permissões do usuário informado em `@permissionsUser`
+     *
+     * O parâmetro vem da requisição e troca o usuário usado no filtro de permissão. A gestão de usuários
+     * depende dele para os administradores; de qualquer outra pessoa é ignorado e a consulta segue com as
+     * permissões do usuário logado. Um saasAdmin não tem filtro, por isso só outro saasAdmin pode informá-lo.
+     *
+     * @param string $user_id
+     * @return bool
+     */
+    protected function canFilterByPermissionsOf($user_id) {
+        $app = App::i();
+
+        if ($user_id === (string) $app->user->id || $app->user->is('saasAdmin')) {
+            return true;
+        }
+
+        if (!$app->user->is('admin') || !ctype_digit($user_id)) {
+            return false;
+        }
+
+        $target_user = $app->repo('User')->find($user_id);
+
+        return $target_user && !$target_user->is('saasAdmin');
     }
 
     protected function _addFilterByPermissions($value) {
