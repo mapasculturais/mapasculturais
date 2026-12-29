@@ -13,9 +13,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Segurança: avaliações protegidas**: cada pessoa avaliadora recebe apenas as próprias avaliações nas consultas ao sistema. Quem administra a oportunidade continua com acesso a todas.
 - **Segurança: lista de avaliações**: os filtros da lista passam a recusar valores inválidos, que poderiam ser usados para acessar informações indevidas.
 - **Segurança: notificações e chaves de aplicativos**: cada pessoa só tem acesso às próprias notificações e às chaves dos próprios aplicativos.
+- **Segurança: fases subsequentes protegidas na avaliação e no acompanhamento da inscrição**: ao abrir a avaliação ou o acompanhamento de uma fase, a página enviava no navegador dados de fases posteriores às quais a pessoa avaliadora não tinha acesso — incluindo status não publicado, campos preenchidos e nomes de arquivos anexados. Agora cada pessoa recebe apenas as fases que tem permissão para ver, e o status real da inscrição deixa de ser exposto antes da publicação para quem não gerencia o edital. Falha reportada por Leo Trujillo.
+- **Segurança: comissão, pareceres e impressão da inscrição protegidos por permissão**: na tela de acompanhamento da inscrição, a lista de avaliadores e os pareceres de todas as fases deixam de ser enviados para quem não administra o edital, e os dados das fases da oportunidade deixam de expor a composição das comissões de avaliação para quem não tem controle. A rota de impressão da inscrição passa a exigir permissão de visualização e a incluir apenas as fases autorizadas.
 
 ### Melhorias não funcionais
 - Novos testes automáticos conferem que informações privadas não aparecem para quem não tem permissão e que cada perfil continua fazendo o que já podia fazer.
+- Novos testes de privacidade em `RegistrationPhasesPrivacyTest` cobrindo o isolamento entre fases nas telas de avaliação, acompanhamento, impressão e serialização da inscrição, antes e depois da publicação.
 
 ## [7.7.67] - 2026-12-18
 ### Correções
