@@ -195,6 +195,10 @@ class Module extends \MapasCulturais\Module{
             $this->layout = "registration";
 
             $entity = $this->requestedEntity;
+            if (!$entity) {
+                $app->pass();
+            }
+            $entity->checkPermission('view');
             
             $this->layout = 'print-layout';
 
@@ -291,6 +295,9 @@ class Module extends \MapasCulturais\Module{
 
             foreach($registrations as $reg) {
                 /** @var \MapasCulturais\Entities\Registration $reg */
+                if (!$reg->canUser('view')) {
+                    continue;
+                }
                 $phases[$reg->opportunity->id] = $reg->jsonSerialize();
             }
 
