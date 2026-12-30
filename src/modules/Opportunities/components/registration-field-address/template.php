@@ -32,7 +32,7 @@ $this->import('
                     <label>
                         <?= $this->text('cep', i::__('CEP')) ?>
                     </label>
-                    <input type="text" v-model="address.cep" @change="save()" @input="buscarEnderecoPorCep(address)" max-lenght="9" v-maska data-maska="#####-###" :disabled="disabled" />
+                    <input type="text" v-model="address.cep" @change="save()" @input="buscarEnderecoPorCep(address)" max-lenght="9" v-maska :data-maska="fieldMasks.cep" :disabled="disabled" />
                 </div>
 
                 <div class="field col-8">

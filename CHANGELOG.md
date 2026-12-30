@@ -7,6 +7,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [UNRELEASED]
 
+### Melhorias
+- **Máscaras de documentos, telefone e CEP configuráveis**: as máscaras de CPF, CNPJ, CEP, RG, CNH e telefone deixam de ser fixas nas telas e passam a vir de `app.fieldMasks` (variável `FIELD_MASKS`). O padrão continua o brasileiro; uma máscara vazia desativa o campo.
+
 ### Correções
 - **Layout da seção de redes sociais**: na edição de agente, o conteúdo da seção de redes sociais vazava para fora do card, a descrição e os rótulos dos campos ficavam excessivamente afastados e o ícone de expandir/recolher ficava longe da borda direita (o desalinhamento do ícone também ocorria na visualização pública da ficha). Agora o bloco recolhível ocupa toda a largura do card, a descrição acompanha o cabeçalho no mesmo padrão das demais seções e os rótulos mantêm o espaçamento padrão dos campos.
 

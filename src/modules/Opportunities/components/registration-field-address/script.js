@@ -64,6 +64,9 @@ app.component('registration-field-address', {
     },
 
     computed: {
+        fieldMasks() {
+            return $MAPAS.config.fieldMasks;
+        },
         states() {
             const states = Object.keys(this.statesAndCities);
             return states.map(estado => this.statesAndCities[estado].label);

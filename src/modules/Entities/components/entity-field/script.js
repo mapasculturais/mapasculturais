@@ -299,6 +299,9 @@ app.component('entity-field', {
     },
 
     computed: {
+        fieldMasks() {
+            return $MAPAS.config.fieldMasks;
+        },
         hasErrors() {
             const bag = this.entity.__validationErrors;
             const errors = (bag && typeof bag === 'object' && !Array.isArray(bag))

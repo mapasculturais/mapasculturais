@@ -3,6 +3,9 @@ app.component('entity-field-location', {
     template: $TEMPLATES['entity-field-location'],
 
     computed: {
+        fieldMasks() {
+            return $MAPAS.config.fieldMasks;
+        },
         cities(){
             return this.addressData.En_Estado ? this.statesAndCities[this.addressData.En_Estado]?.cities : null;
         },
