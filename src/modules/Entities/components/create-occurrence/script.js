@@ -13,6 +13,17 @@ app.component('create-occurrence', {
             "label": ""
         }
 
+        // não é uma coluna da entidade: precisa ser descrita para que Entity.data() a envie ao salvar
+        $DESCRIPTIONS.eventoccurrence.duration =
+        {
+            "isMetadata": false,
+            "isEntityRelation": false,
+            "required": false,
+            "type": "integer",
+            "length": null,
+            "label": ""
+        }
+
         const text = Utils.getTexts('create-occurrence');
         return {
             text,
@@ -31,7 +42,6 @@ app.component('create-occurrence', {
             startsOn: null,
             startsAt: null,
             endsAt: null,
-            duration: 0,
             dateRange: {
                 start: null,
                 end: null,
@@ -66,6 +76,20 @@ app.component('create-occurrence', {
     },
 
     computed: {
+        // Duração em minutos: é a partir dela que o servidor calcula a hora final da ocorrência
+        duration() {
+            if (!this.startsAt || !this.endsAt) {
+                return 0;
+            }
+
+            const startMinutes = Number(this.startsAt.hours) * 60 + Number(this.startsAt.minutes);
+            const endMinutes = Number(this.endsAt.hours) * 60 + Number(this.endsAt.minutes);
+            const duration = endMinutes - startMinutes;
+
+            // hora final menor que a inicial: a ocorrência termina no dia seguinte
+            return duration < 0 ? duration + 24 * 60 : duration;
+        },
+
         updateDescription() {
             const { start, end } = this.dateRange || { start: '', end: '' };
 
@@ -229,6 +253,8 @@ app.component('create-occurrence', {
                 this.newOccurrence['endsAt'] = String(this.endsAt.hours).padStart(2, "0") + ':' + String(this.endsAt.minutes).padStart(2, "0");
             }
 
+            this.newOccurrence['duration'] = this.duration;
+
             this.newOccurrence['description'] = this.description ?? '';
             this.newOccurrence['price'] = this.free ? __('Gratuito', 'create-occurrence') : this.price;
             this.newOccurrence['priceInfo'] = this.priceInfo ?? '';
@@ -250,7 +276,6 @@ app.component('create-occurrence', {
             this.startsOn = null;
             this.startsAt = null;
             this.endsAt = null;
-            this.duration = 0;
             this.dateRange = {
                 start: null,
                 end: null,
