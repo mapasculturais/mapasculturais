@@ -69,10 +69,23 @@
                 font-weight: 600;
             }
         }
+    }
 
-        .tabs-component__header--right {
+    &__steps > .tabs-component__header {
+        @include mobile {
+            align-items: stretch;
+            flex-direction: column;
+            overflow: visible;
+        }
+
+        > .tabs-component__header--right {
             position: sticky;
             right: 0;
+
+            @include mobile {
+                align-self: flex-end;
+                position: static;
+            }
         }
     }
 

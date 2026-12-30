@@ -103,7 +103,7 @@ $this->import('
     </div>
 
     <div class="col-12">
-        <mc-tabs ref="tabs" v-model:draggable="draggableSteps">
+        <mc-tabs ref="tabs" v-model:draggable="draggableSteps" class="form-builder__steps">
             <template #default>
                 <mc-tab v-for="(step, index) of steps" :label="`${index + 1}. ${step.name ?? ''}`" :key="step.id" :slug="`section-${step.id}`" :cache="false">
                     <div class="form-builder__step-config">
