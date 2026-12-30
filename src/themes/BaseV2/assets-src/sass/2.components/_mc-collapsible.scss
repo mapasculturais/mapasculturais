@@ -1,6 +1,10 @@
 @use '../0.settings/mixins' as *;
 
 .mc-collapsible {
+    width: 100%;
+    float: none;
+    box-sizing: border-box;
+
     &__header {
         display: flex;
         align-items: center;

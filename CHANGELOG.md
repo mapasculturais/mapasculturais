@@ -7,6 +7,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [UNRELEASED]
 
+### Correções
+- **Layout da seção de redes sociais**: na edição de agente, o conteúdo da seção de redes sociais vazava para fora do card, a descrição e os rótulos dos campos ficavam excessivamente afastados e o ícone de expandir/recolher ficava longe da borda direita (o desalinhamento do ícone também ocorria na visualização pública da ficha). Agora o bloco recolhível ocupa toda a largura do card, a descrição acompanha o cabeçalho no mesmo padrão das demais seções e os rótulos mantêm o espaçamento padrão dos campos.
+
 ### Melhorias
 - Melhora a navegação entre etapas na configuração do formulário de inscrição no celular. Deslizar sobre o nome de uma etapa rola a lista, e arrastar pelo ícone ao lado do nome muda a ordem. O botão "Adicionar etapa" fica em uma linha própria.
 

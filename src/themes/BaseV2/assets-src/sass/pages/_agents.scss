@@ -2886,24 +2886,18 @@
         }
 
         &--social {
-            .mc-collapsible__header {
-                align-items: center;
-            }
-
             .mc-title {
                 margin: 0;
+                padding: 0;
                 font-size: size(16);
                 font-weight: 700;
                 line-height: size(22);
                 color: var(--mc-low-500);
             }
 
-            .mc-collapsible__body {
-                padding-top: size(8);
-            }
-
             .entity-social-media__description {
-                margin: 0 0 size(16);
+                margin: 0;
+                padding: 0;
                 font-size: size(14);
                 font-weight: 400;
                 line-height: size(19);
@@ -2917,8 +2911,7 @@
                 }
 
                 .field__title {
-                    min-height: size(40);
-                    margin-bottom: size(8);
+                    margin-bottom: 0;
                     font-size: size(14);
                     font-weight: 700;
                     line-height: size(19);

@@ -48,8 +48,20 @@
         gap: size(12);
     }
 
+    &__heading {
+        display: flex;
+        flex-direction: column;
+        gap: size(4);
+        min-width: 0;
+    }
+
     &__description {
-        margin-bottom: 17px;
+        margin: 0;
+        padding: 0;
+        font-size: size(14);
+        font-weight: 400;
+        line-height: size(19);
+        color: var(--mc-gray-700);
     }
 
     &__edit {

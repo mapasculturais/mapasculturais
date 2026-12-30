@@ -16,9 +16,14 @@ $this->import('
 
 <mc-collapsible v-if="editable || hasSocialMedia" :open="show" :classes="classes">
     <template #header>
-        <mc-title tag="h4" size="medium" class="bold">
-            <?= i::__("Redes sociais") ?>
-        </mc-title>
+        <div class="entity-social-media__heading">
+            <mc-title tag="h4" size="medium" class="bold">
+                <?= i::__("Redes sociais") ?>
+            </mc-title>
+            <p v-if="editable" class="entity-social-media__description">
+                <?= i::__("Os dados inseridos abaixo serão exibidos para todos os usuários da plataforma.") ?>
+            </p>
+        </div>
     </template>
 
     <template #body>
@@ -104,10 +109,6 @@ $this->import('
                     </div>
                 </div>
             </div>
-
-            <p v-if="editable" class="entity-social-media__description">
-                <?= i::__("Os dados inseridos abaixo serão exibidos para todos os usuários da plataforma.") ?>
-            </p>
 
             <div v-if="editable" class="entity-social-media__edit grid-12">
                 <div class="entity-social-media__edit--link col-4 sm:col-12">
